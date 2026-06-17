@@ -1,7 +1,7 @@
 name: appuniparthenope
 description: "The official app of the University of Naples 'Parthenope,' developed by students, offers a tailored experience for the academic community. Whether you are a student, teacher, or part of the administrative staff, you will have quick and easy access to all essential university information. Explore the new minimalist interface inspired by our university's colors, designed to make navigation intuitive and enjoyable. Keep track of your academic activities, available rooms, and university events all in one place."
 
-version: 4.1.4+40
+version: 4.1.7+43
 
 environment:
   sdk: '>=3.3.1 <4.0.0'
@@ -11,7 +11,7 @@ dependencies:
   flutter:
     sdk: flutter
   provider: ^6.1.2
-  get_it: ^7.7.0
+  get_it: ^9.2.1
   logger: ^2.4.0
   
   animated_notch_bottom_bar: ^1.0.4
@@ -20,23 +20,19 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.9
   http: ^1.6.0
-  flutter_riverpod: ^2.6.1
   table_calendar: ^3.2.0
-  path_provider: ^2.1.5
-  flutter_svg: ^2.2.4
-  easy_search_bar: ^2.5.0
+  path_provider: ^2.1.6
+  flutter_svg: ^2.3.0
   intl: ^0.20.2
-  url_launcher: ^6.2.6
-  font_awesome_flutter: ^10.12.0
-  geolocator: ^12.0.0
-  local_auth: ^2.2.0
+  url_launcher: ^6.3.2
+  font_awesome_flutter: ^11.0.0
+  local_auth: ^3.0.1
   shared_preferences: ^2.5.5
-  dots_indicator: ^3.1.0
-  location: ^6.0.2
-  package_info_plus: ^8.3.1
-  device_info_plus: ^10.1.2
+  location: ^8.0.1
+  package_info_plus: ^10.1.0
+  device_info_plus: ^13.1.0
   yaml: ^3.1.3
-  flutter_local_notifications: ^17.1.2
+  flutter_local_notifications: ^22.0.1
   flutter_localizations:
     sdk: flutter
 
@@ -49,8 +45,8 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^3.0.2
-  flutter_native_splash: ^2.4.7
+  flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
 
 flutter_native_splash:
   color: "#458bb1" # colore di sfondo blu

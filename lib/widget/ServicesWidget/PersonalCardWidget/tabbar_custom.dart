@@ -54,6 +54,10 @@ class CustomTabBar extends StatelessWidget {
 }
 
 class _ProfileTabButton extends StatelessWidget {
+  static const double _iconSize = 18;
+  static const double _textSize = 13;
+  static const double _tabHeight = 40;
+
   final String text;
   final IconData icon;
   final bool selected;
@@ -74,6 +78,7 @@ class _ProfileTabButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
+          height: _tabHeight,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? AppColors.primaryColor : Colors.transparent,
@@ -81,21 +86,29 @@ class _ProfileTabButton extends StatelessWidget {
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 17,
-                color: selected ? Colors.white : AppColors.primaryColor,
+              SizedBox(
+                width: _iconSize,
+                height: _iconSize,
+                child: Icon(
+                  icon,
+                  size: _iconSize,
+                  color: selected ? Colors.white : AppColors.primaryColor,
+                ),
               ),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   text,
                   overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                   style: TextStyle(
                     color: selected ? Colors.white : AppColors.primaryColor,
                     fontWeight: FontWeight.w700,
-                    fontSize: 13,
+                    fontSize: _textSize,
+                    height: 1,
                   ),
                 ),
               ),

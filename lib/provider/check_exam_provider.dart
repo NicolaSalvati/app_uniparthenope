@@ -9,7 +9,9 @@ import '../model/studentService/student_course_data.dart';
 
 class CheckDateExamProvider extends ChangeNotifier {
   final ApiCheckExamService _apiService = getIt<ApiCheckExamService>();
+  static const Duration _appelliCacheTtl = Duration(seconds: 45);
   Map<int, int> _prenotabiliByAdId = const {};
+  _CachedAppelliPayload? _cachedPayload;
 
   List<CheckAppello> _allAppelliStudent = [];
   List<CheckAppello> get allAppelliStudent => _allAppelliStudent;
@@ -46,7 +48,27 @@ class CheckDateExamProvider extends ChangeNotifier {
     required String password,
     required int cdsId,
     required List<CourseInfo> courseList,
+    bool forceRefresh = false,
   }) async {
+    final cacheKey = _buildCacheKey(
+      userId: userId,
+      cdsId: cdsId,
+      courseList: courseList,
+    );
+    final cachedPayload = !forceRefresh ? _cachedPayload : null;
+    if (cachedPayload != null &&
+        cachedPayload.cacheKey == cacheKey &&
+        DateTime.now().difference(cachedPayload.savedAt) <= _appelliCacheTtl) {
+      _errorMessage = null;
+      _warningMessage = cachedPayload.warningMessage;
+      _lastFetchSummary = cachedPayload.summary;
+      _prenotabiliByAdId = {
+        for (final c in courseList) c.adId: c.numAppelliPrenotabili,
+      };
+      setAllAppelliStudent(List<CheckAppello>.from(cachedPayload.appelli));
+      return Result.success(_allAppelliStudent);
+    }
+
     _isLoading = true;
     _errorMessage = null;
     _warningMessage = null;
@@ -71,6 +93,13 @@ class CheckDateExamProvider extends ChangeNotifier {
           _warningMessage =
               'Alcuni insegnamenti non sono verificabili ora, riprova più tardi.';
         }
+        _cachedPayload = _CachedAppelliPayload(
+          cacheKey: cacheKey,
+          appelli: List<CheckAppello>.from(response.appelli),
+          summary: response.summary,
+          warningMessage: _warningMessage,
+          savedAt: DateTime.now(),
+        );
         setAllAppelliStudent(response.appelli);
         _isLoading = false;
         notifyListeners();
@@ -147,6 +176,7 @@ class CheckDateExamProvider extends ChangeNotifier {
           password: password,
           cdsId: cdsId,
           courseList: courseList,
+          forceRefresh: true,
         );
       }
 
@@ -238,6 +268,7 @@ class CheckDateExamProvider extends ChangeNotifier {
   }
 
   void clearAppelli() {
+    _cachedPayload = null;
     _allAppelliStudent = [];
     _errorMessage = null;
     _warningMessage = null;
@@ -304,7 +335,8 @@ class CheckDateExamProvider extends ChangeNotifier {
     // alcuni account Esse3 restituiscono solo stati non "P" anche per appelli
     // operativi. In questo caso evitiamo lista vuota usando solo appelli futuri
     // con stato "attivo" lato sessione (es. I/P).
-    final fallback = _allAppelliStudent.where(_isLikelyBookableFallback).toList();
+    final fallback =
+        _allAppelliStudent.where(_isLikelyBookableFallback).toList();
     if (fallback.isNotEmpty) {
       _allAppelliStudent = fallback;
       _warningMessage ??=
@@ -373,8 +405,8 @@ class CheckDateExamProvider extends ChangeNotifier {
   void _updateSummaryWithStateFiltering() {
     final summary = _lastFetchSummary;
     if (summary == null) return;
-    final discardedForState =
-        summary.totalReceivedWithStatoNonP + summary.discardedForNonPrenotabileState;
+    final discardedForState = summary.totalReceivedWithStatoNonP +
+        summary.discardedForNonPrenotabileState;
     _lastFetchSummary = AppelliFetchSummary(
       totalCourses: summary.totalCourses,
       successCourses: summary.successCourses,
@@ -389,4 +421,31 @@ class CheckDateExamProvider extends ChangeNotifier {
       diagnostics: summary.diagnostics,
     );
   }
+
+  String _buildCacheKey({
+    required String userId,
+    required int cdsId,
+    required List<CourseInfo> courseList,
+  }) {
+    final coursesSignature = courseList
+        .map((course) => '${course.adId}:${course.adsceId}:${course.nome}')
+        .join('|');
+    return '$userId::$cdsId::$coursesSignature';
+  }
+}
+
+class _CachedAppelliPayload {
+  const _CachedAppelliPayload({
+    required this.cacheKey,
+    required this.appelli,
+    required this.summary,
+    required this.warningMessage,
+    required this.savedAt,
+  });
+
+  final String cacheKey;
+  final List<CheckAppello> appelli;
+  final AppelliFetchSummary? summary;
+  final String? warningMessage;
+  final DateTime savedAt;
 }

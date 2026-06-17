@@ -122,7 +122,8 @@ class _HomePageState extends State<HomePage> {
         // Priorità media/bassa in background: non bloccare percezione startup.
         unawaited(
           AuthUtilsFunction.userImg(context).catchError((e, stackTrace) {
-            AppLogger.warning('HOME LOAD user image background failure', e, stackTrace);
+            AppLogger.warning(
+                'HOME LOAD user image background failure', e, stackTrace);
           }),
         );
         unawaited(
@@ -145,7 +146,8 @@ class _HomePageState extends State<HomePage> {
         if (!mounted) return;
         unawaited(
           AuthUtilsFunction.userImg(context).catchError((e, stackTrace) {
-            AppLogger.warning('HOME LOAD teacher image background failure', e, stackTrace);
+            AppLogger.warning(
+                'HOME LOAD teacher image background failure', e, stackTrace);
           }),
         );
         AppLogger.info('HOME LOAD docenti data completed');
@@ -199,6 +201,8 @@ class _HomePageState extends State<HomePage> {
       } else {
         CustomLoadingIndicator(
           text: AppLocalizations.of(context).translate('loading_personal_date'),
+          slowText: AppLocalizations.of(context)
+              .translate('loading_personal_date_slow'),
           myColor: AppColors.primaryColor,
         );
       }

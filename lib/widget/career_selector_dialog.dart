@@ -2,6 +2,7 @@ import 'package:appuniparthenope/main.dart';
 import 'package:flutter/material.dart';
 
 import '../app_localizations.dart';
+import '../controller/auth_controller.dart';
 
 class CustomCareerSelectionDialog extends StatelessWidget {
   final List<Map<String, dynamic>> careers;
@@ -78,51 +79,62 @@ class CustomCareerSelectionDialog extends StatelessWidget {
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
+                      child: Material(
                         color: const Color(0xFFF8FBFF),
                         borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: AppColors.primaryColor.withValues(alpha: 0.10),
-                        ),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        title: Text(
-                          _toCamelCase(career['cdsDes']),
-                          style: const TextStyle(
-                            color: AppColors.primaryDarkColor,
-                            fontWeight: FontWeight.w800,
+                        child: Ink(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color:
+                                  AppColors.primaryColor.withValues(alpha: 0.10),
+                            ),
+                          ),
+                          child: ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            title: Text(
+                              _toCamelCase(career['cdsDes']),
+                              style: const TextStyle(
+                                color: AppColors.primaryDarkColor,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  _CareerMetaChip(
+                                    icon: Icons.badge_outlined,
+                                    text:
+                                        '${AppLocalizations.of(context).translate('studentid')}: ${career['matricola']}',
+                                  ),
+                                  _CareerStatusChip(
+                                    text: career['staStuDes'].toString(),
+                                    isActive: isActive,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            trailing: const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 16,
+                              color: AppColors.primaryColor,
+                            ),
+                            onTap: () {
+                              Navigator.of(context).pop(
+                                AuthController.buildCareerSelectionKey(career),
+                              );
+                            },
                           ),
                         ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              _CareerMetaChip(
-                                icon: Icons.badge_outlined,
-                                text:
-                                    '${AppLocalizations.of(context).translate('studentid')}: ${career['matricola']}',
-                              ),
-                              _CareerStatusChip(
-                                text: career['staStuDes'].toString(),
-                                isActive: isActive,
-                              ),
-                            ],
-                          ),
-                        ),
-                        trailing: const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 16,
-                          color: AppColors.primaryColor,
-                        ),
-                        onTap: () {
-                          Navigator.of(context).pop(career['cdsId'].toString());
-                        },
                       ),
                     );
                   },

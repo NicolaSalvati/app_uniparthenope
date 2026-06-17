@@ -30,7 +30,7 @@ class NotificationService {
       iOS: iosInitSettings,
     );
 
-    await _notificationsPlugin.initialize(initSettings);
+    await _notificationsPlugin.initialize(settings: initSettings);
   }
 
   /// Richiede i permessi per le notifiche (iOS 13+)
@@ -77,10 +77,10 @@ class NotificationService {
     );
 
     await _notificationsPlugin.show(
-      DateTime.now().millisecondsSinceEpoch.remainder(1000000),
-      '📚 Nuovo voto inserito',
-      'Insegnamento: $courseName\nVoto: $grade\nData: $date',
-      notificationDetails,
+      id: DateTime.now().millisecondsSinceEpoch.remainder(1000000),
+      title: '📚 Nuovo voto inserito',
+      body: 'Insegnamento: $courseName\nVoto: $grade\nData: $date',
+      notificationDetails: notificationDetails,
       payload: 'grade-$courseName',
     );
   }
@@ -114,10 +114,10 @@ class NotificationService {
     );
 
     await _notificationsPlugin.show(
-      id ?? DateTime.now().millisecondsSinceEpoch.remainder(1000000),
-      title,
-      body,
-      notificationDetails,
+      id: id ?? DateTime.now().millisecondsSinceEpoch.remainder(1000000),
+      title: title,
+      body: body,
+      notificationDetails: notificationDetails,
       payload: payload,
     );
   }
@@ -152,10 +152,10 @@ class NotificationService {
     );
 
     await _notificationsPlugin.show(
-      999,
-      '🔄 Aggiornamento disponibile',
-      'Nuova versione: $newVersion\n$releaseNotes',
-      notificationDetails,
+      id: 999,
+      title: '🔄 Aggiornamento disponibile',
+      body: 'Nuova versione: $newVersion\n$releaseNotes',
+      notificationDetails: notificationDetails,
       payload: 'update-$newVersion',
     );
   }
@@ -167,6 +167,6 @@ class NotificationService {
 
   /// Cancella una specifica notifica
   Future<void> cancel(int id) async {
-    await _notificationsPlugin.cancel(id);
+    await _notificationsPlugin.cancel(id: id);
   }
 }

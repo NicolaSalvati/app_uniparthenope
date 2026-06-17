@@ -91,6 +91,21 @@ class AuthProvider with ChangeNotifier {
 
   // Metodo per effettuare il logout
   Future<void> logout(BuildContext context) async {
+    final examDataProvider =
+        Provider.of<ExamDataProvider>(context, listen: false);
+    final checkDateExamProvider =
+        Provider.of<CheckDateExamProvider>(context, listen: false);
+    final professorProvider =
+        Provider.of<ProfessorDataProvider>(context, listen: false);
+    final weatherProvider =
+        Provider.of<WeatherDataProvider>(context, listen: false);
+    final taxesProvider =
+        Provider.of<TaxesDataProvider>(context, listen: false);
+    final roomsProvider = Provider.of<RoomsProvider>(context, listen: false);
+    final updateProvider = Provider.of<UpdateProvider>(context, listen: false);
+    final bottomNavBarProvider =
+        Provider.of<BottomNavBarProvider>(context, listen: false);
+
     _authenticatedUser = null;
     _password = null;
     _authToken = null;
@@ -101,15 +116,14 @@ class AuthProvider with ChangeNotifier {
     _selectedCareer = null;
 
     // Ripulisci provider stato/sessione
-    Provider.of<ExamDataProvider>(context, listen: false).clearCareerData();
-    Provider.of<CheckDateExamProvider>(context, listen: false).clearAppelli();
-    Provider.of<ProfessorDataProvider>(context, listen: false)
-        .clearProfessorData();
-    Provider.of<WeatherDataProvider>(context, listen: false).clearWeather();
-    Provider.of<TaxesDataProvider>(context, listen: false).clearTaxes();
-    Provider.of<RoomsProvider>(context, listen: false).clearRooms();
-    Provider.of<UpdateProvider>(context, listen: false).reset();
-    Provider.of<BottomNavBarProvider>(context, listen: false).reset();
+    examDataProvider.clearCareerData();
+    checkDateExamProvider.clearAppelli();
+    professorProvider.clearProfessorData();
+    weatherProvider.clearWeather();
+    taxesProvider.clearTaxes();
+    roomsProvider.clearRooms();
+    updateProvider.reset();
+    bottomNavBarProvider.reset();
 
     // Ripulisci cache locale voti + notifiche
     await getIt<LocalGradesService>().clearAllScopedGrades();

@@ -378,8 +378,9 @@ class _CourseStudentState extends State<CourseStudentPage> {
       final tabTitles = getTabTitles(context);
 
       Widget courseContent;
-      final hasInconsistentPayloadError =
-          (courseLoadError ?? '').toLowerCase().contains('payload corsi inconsistente');
+      final hasInconsistentPayloadError = (courseLoadError ?? '')
+          .toLowerCase()
+          .contains('payload corsi inconsistente');
       final listBottomPadding = kBottomNavigationBarHeight +
           MediaQuery.viewPaddingOf(context).bottom +
           _courseListBottomSpacing;
@@ -435,6 +436,8 @@ class _CourseStudentState extends State<CourseStudentPage> {
         courseContent = Center(
           child: CustomLoadingIndicator(
             text: AppLocalizations.of(context).translate('loading_courses'),
+            slowText:
+                AppLocalizations.of(context).translate('loading_courses_slow'),
             myColor: AppColors.primaryColor,
           ),
         );

@@ -78,6 +78,8 @@ class _ClassroomTeacherPageState extends State<ClassroomTeacherPage> {
                     ? CustomLoadingIndicator(
                         text: AppLocalizations.of(context)
                             .translate('loading_classroom'),
+                        slowText: AppLocalizations.of(context)
+                            .translate('loading_classroom_slow'),
                         myColor: AppColors.primaryColor,
                       )
                     : _isFilterSelected

@@ -53,11 +53,25 @@ class AverageInfo {
 
   String toRawJson() => json.encode(toJson());
 
+  static double _parseDouble(dynamic value) {
+    if (value == null) return 0;
+    if (value is num) return value.toDouble();
+    final normalized = value.toString().replaceAll(',', '.').trim();
+    return double.tryParse(normalized) ?? 0;
+  }
+
+  static int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString().trim()) ?? 0;
+  }
+
   factory AverageInfo.fromJson(Map<String, dynamic> json) => AverageInfo(
-        trenta: json["trenta"]?.toDouble(),
-        baseTrenta: json["base_trenta"],
-        baseCentodieci: json["base_centodieci"],
-        centodieci: json["centodieci"]?.toDouble(),
+        trenta: _parseDouble(json["trenta"]),
+        baseTrenta: _parseInt(json["base_trenta"]),
+        baseCentodieci: _parseInt(json["base_centodieci"]),
+        centodieci: _parseDouble(json["centodieci"]),
       );
 
   Map<String, dynamic> toJson() => {

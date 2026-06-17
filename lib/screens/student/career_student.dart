@@ -46,6 +46,12 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
     final weightedAverageStats =
         Provider.of<ExamDataProvider>(context).weightedAverageStatsStudent;
     final allExamInfo = Provider.of<ExamDataProvider>(context).allExamStudent;
+    final averageLoadWarningKey =
+        Provider.of<ExamDataProvider>(context).averageLoadWarningKey;
+    final resolvedTotalExamStats =
+        _resolveTotalExamStats(totalExamStats, allExamInfo);
+    final resolvedWeightedAverageStats =
+        _resolveAverageStats(weightedAverageStats);
 
     // Verifica lo stato della carriera
     CareerState careerState = checkCareerState(
@@ -64,6 +70,8 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
           body: Center(
             child: CustomLoadingIndicator(
               text: AppLocalizations.of(context).translate('loading_career'),
+              slowText:
+                  AppLocalizations.of(context).translate('loading_career_slow'),
               myColor: AppColors.primaryColor,
             ),
           ),
@@ -118,29 +126,34 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
           body: _useModernCareerExperience
               ? _buildModernCareer(
                   context,
-                  totalExamStats: totalExamStats!,
-                  weightedAverageStats: weightedAverageStats!,
+                  totalExamStats: resolvedTotalExamStats,
+                  weightedAverageStats: resolvedWeightedAverageStats,
                   allExamInfo: allExamInfo!,
+                  averageLoadWarningKey: averageLoadWarningKey,
                 )
               : Column(
                   mainAxisAlignment: MainAxisAlignment.start,
                   children: [
+                    if (averageLoadWarningKey != null)
+                      _CareerWarningBanner(
+                        message: AppLocalizations.of(context)
+                            .translate(averageLoadWarningKey),
+                      ),
                     const SizedBox(height: 10),
                     Center(
                       child: TotalExamStudentCard(
-                        mediaTrentesimi: (weightedAverageStats!.trenta
-                              ..toStringAsFixed(1))
-                            .toString(),
+                        mediaTrentesimi:
+                            _formatAverageTrenta(weightedAverageStats),
                         mediaCentesimi:
-                            weightedAverageStats.centodieci.toString(),
+                            _formatAverageCentodieci(weightedAverageStats),
                         totTrentesimi:
-                            weightedAverageStats.baseTrenta.toString(),
+                            _formatAverageBaseTrenta(weightedAverageStats),
                         totCentesimi:
-                            weightedAverageStats.baseCentodieci.toString(),
-                        cfuPar: '${totalExamStats!.cfuPar.toInt()}',
-                        cfuTot: '${totalExamStats.cfuTot.toInt()}',
-                        examSuperati: totalExamStats.numAdSuperate,
-                        examTotali: totalExamStats.totAdSuperate,
+                            _formatAverageBaseCentodieci(weightedAverageStats),
+                        cfuPar: '${resolvedTotalExamStats.cfuPar.toInt()}',
+                        cfuTot: '${resolvedTotalExamStats.cfuTot.toInt()}',
+                        examSuperati: resolvedTotalExamStats.numAdSuperate,
+                        examTotali: resolvedTotalExamStats.totAdSuperate,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -194,16 +207,25 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
     required dynamic totalExamStats,
     required dynamic weightedAverageStats,
     required List<dynamic> allExamInfo,
+    required String? averageLoadWarningKey,
   }) {
     return Column(
       children: [
+        if (averageLoadWarningKey != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: _CareerWarningBanner(
+              message:
+                  AppLocalizations.of(context).translate(averageLoadWarningKey),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
           child: TotalExamStudentCard(
-            mediaTrentesimi: weightedAverageStats.trenta.toStringAsFixed(1),
-            mediaCentesimi: weightedAverageStats.centodieci.toStringAsFixed(1),
-            totTrentesimi: weightedAverageStats.baseTrenta.toString(),
-            totCentesimi: weightedAverageStats.baseCentodieci.toString(),
+            mediaTrentesimi: _formatAverageTrenta(weightedAverageStats),
+            mediaCentesimi: _formatAverageCentodieci(weightedAverageStats),
+            totTrentesimi: _formatAverageBaseTrenta(weightedAverageStats),
+            totCentesimi: _formatAverageBaseCentodieci(weightedAverageStats),
             cfuPar: '${(totalExamStats.cfuPar as num).toInt()}',
             cfuTot: '${(totalExamStats.cfuTot as num).toInt()}',
             examSuperati: totalExamStats.numAdSuperate,
@@ -249,33 +271,128 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
       ],
     );
   }
+
+  dynamic _resolveTotalExamStats(
+    dynamic totalExamStats,
+    List<dynamic>? allExamInfo,
+  ) {
+    if (totalExamStats != null) return totalExamStats;
+
+    final exams = allExamInfo ?? const [];
+    final passedExams =
+        exams.where((exam) => exam.status.esito == 'S').toList(growable: false);
+    final completedCfu = passedExams.fold<double>(
+      0,
+      (sum, exam) => sum + ((exam.cfu as num?)?.toDouble() ?? 0),
+    );
+    final totalCfu = exams.fold<double>(
+      0,
+      (sum, exam) => sum + ((exam.cfu as num?)?.toDouble() ?? 0),
+    );
+
+    return _CareerSummaryData(
+      totAdSuperate: exams.length,
+      numAdSuperate: passedExams.length,
+      cfuPar: completedCfu,
+      cfuTot: totalCfu,
+    );
+  }
+
+  dynamic _resolveAverageStats(dynamic weightedAverageStats) {
+    return weightedAverageStats;
+  }
+
+  String _formatAverageTrenta(dynamic weightedAverageStats) {
+    if (weightedAverageStats == null) return '--';
+    return (weightedAverageStats.trenta as num).toStringAsFixed(1);
+  }
+
+  String _formatAverageCentodieci(dynamic weightedAverageStats) {
+    if (weightedAverageStats == null) return '--';
+    return (weightedAverageStats.centodieci as num).toStringAsFixed(1);
+  }
+
+  String _formatAverageBaseTrenta(dynamic weightedAverageStats) {
+    if (weightedAverageStats == null) return '30';
+    return weightedAverageStats.baseTrenta.toString();
+  }
+
+  String _formatAverageBaseCentodieci(dynamic weightedAverageStats) {
+    if (weightedAverageStats == null) return '110';
+    return weightedAverageStats.baseCentodieci.toString();
+  }
 }
 
 enum CareerState { loading, empty, populated }
 
 CareerState checkCareerState({
-  required totalExamStats,
-  required aritmeticAverageStats,
-  required weightedAverageStats,
-  required allExamInfo,
+  required dynamic totalExamStats,
+  required dynamic aritmeticAverageStats,
+  required dynamic weightedAverageStats,
+  required dynamic allExamInfo,
 }) {
-  // Se i dati non sono ancora caricati
-  if (totalExamStats == null || allExamInfo == null) {
+  if (allExamInfo == null) {
     return CareerState.loading;
   }
 
-  // Se la lista degli esami è vuota oppure se le medie sono nulle o pari a 0
-  if (allExamInfo.isEmpty ||
-      (aritmeticAverageStats == null && weightedAverageStats == null) ||
-      (aritmeticAverageStats != null &&
-          aritmeticAverageStats.trenta == 0 &&
-          weightedAverageStats != null &&
-          weightedAverageStats.trenta == 0)) {
+  if (allExamInfo.isEmpty) {
     return CareerState.empty;
   }
 
-  // Se ci sono esami nella lista e medie valide
   return CareerState.populated;
+}
+
+class _CareerSummaryData {
+  final int totAdSuperate;
+  final int numAdSuperate;
+  final double cfuPar;
+  final double cfuTot;
+
+  const _CareerSummaryData({
+    required this.totAdSuperate,
+    required this.numAdSuperate,
+    required this.cfuPar,
+    required this.cfuTot,
+  });
+}
+
+class _CareerWarningBanner extends StatelessWidget {
+  final String message;
+
+  const _CareerWarningBanner({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7E8),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFF3C46D)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.info_outline,
+            color: Color(0xFF9A6700),
+            size: 18,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFF7A5100),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ModernCareerExamCard extends StatelessWidget {
@@ -402,8 +519,9 @@ class _ModernCareerExamCard extends StatelessWidget {
                 child: Text(
                   '${AppLocalizations.of(context).translate('completed')}: $completedDate',
                   style: TextStyle(
-                    color:
-                        isPassed ? AppColors.successColor : AppColors.primaryDarkColor,
+                    color: isPassed
+                        ? AppColors.successColor
+                        : AppColors.primaryDarkColor,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

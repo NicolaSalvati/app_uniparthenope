@@ -73,6 +73,8 @@ class _ReservationPageState extends State<ReservationPage>
                 child: CustomLoadingIndicator(
                   text: AppLocalizations.of(context)
                       .translate('loading_reservation'),
+                  slowText: AppLocalizations.of(context)
+                      .translate('loading_reservation_slow'),
                   myColor: AppColors.primaryColor,
                 ),
               ),
@@ -92,11 +94,13 @@ class _ReservationPageState extends State<ReservationPage>
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.event_note_rounded, color: Colors.white),
+                          const Icon(Icons.event_note_rounded,
+                              color: Colors.white),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              AppLocalizations.of(context).translate('reservation'),
+                              AppLocalizations.of(context)
+                                  .translate('reservation'),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,

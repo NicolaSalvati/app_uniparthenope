@@ -14,6 +14,7 @@ class ExamDataProvider extends ChangeNotifier {
   TotalExamStudent? _totalExamStatsStudent;
   AverageInfo? _aritmeticAverageStatsStudent;
   AverageInfo? _weightedAverageStatsStudent;
+  String? _averageLoadWarningKey;
   List<ExamData>? _allExamStudent;
   List<CourseInfo>? _allCourseStudent; //this is the list of courses
   String? _courseLoadError;
@@ -30,6 +31,7 @@ class ExamDataProvider extends ChangeNotifier {
       _aritmeticAverageStatsStudent;
 
   AverageInfo? get weightedAverageStatsStudent => _weightedAverageStatsStudent;
+  String? get averageLoadWarningKey => _averageLoadWarningKey;
 
   List<ExamData>? get allExamStudent => _allExamStudent;
 
@@ -60,6 +62,12 @@ class ExamDataProvider extends ChangeNotifier {
       AverageInfo weightedAverageStatsStudent) {
     _aritmeticAverageStatsStudent = aritmeticAverageStatsStudent;
     _weightedAverageStatsStudent = weightedAverageStatsStudent;
+    _averageLoadWarningKey = null;
+    notifyListeners();
+  }
+
+  void setAverageLoadWarningKey(String? warningKey) {
+    _averageLoadWarningKey = warningKey;
     notifyListeners();
   }
 
@@ -137,6 +145,7 @@ class ExamDataProvider extends ChangeNotifier {
     _totalExamStatsStudent = null;
     _aritmeticAverageStatsStudent = null;
     _weightedAverageStatsStudent = null;
+    _averageLoadWarningKey = null;
     _allExamStudent = null;
     _allCourseStudent = null;
     _courseLoadError = null;

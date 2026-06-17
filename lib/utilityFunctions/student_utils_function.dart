@@ -11,6 +11,7 @@ import 'package:appuniparthenope/provider/rooms_provider.dart';
 import 'package:appuniparthenope/provider/taxes_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../model/studentService/student_career_data.dart';
 
 /// Classe di utility per le operazioni legate agli studenti.
 class StudentUtils {
@@ -39,9 +40,9 @@ class StudentUtils {
     try {
       await totalExamStats(context, authenticatedUser);
       if (!context.mounted) return;
-      await averageStats(context, authenticatedUser);
-      if (!context.mounted) return;
       await allExamStudent(context, authenticatedUser);
+      if (!context.mounted) return;
+      await averageStats(context, authenticatedUser);
     } catch (_) {
       return;
     }
@@ -70,38 +71,116 @@ class StudentUtils {
   static Future<void> averageStats(
       BuildContext context, User authenticatedUser) async {
     final StudentController totalExamController = StudentController();
+    final examDataProvider =
+        Provider.of<ExamDataProvider>(context, listen: false);
     try {
-      // Stampa un messaggio di avvio
-
       // Ottiene la media aritmetica degli esami dello studente.
       final aritmeticAverageStudent = await totalExamController.averageStudent(
           context, authenticatedUser, "A");
       if (!context.mounted) return;
-
-      // Verifica se i dati della media sono validi
-      if (aritmeticAverageStudent.trenta == 0 &&
-          aritmeticAverageStudent.centodieci == 0) {
-        return; // Esci dal metodo se non ci sono dati
-      }
 
       // Ottiene la media ponderata degli esami dello studente.
       final weightedAverageStudent = await totalExamController.averageStudent(
           context, authenticatedUser, "P");
       if (!context.mounted) return;
 
-      if (weightedAverageStudent.trenta == 0 &&
-          weightedAverageStudent.centodieci == 0) {
-        return; // Esci dal metodo se non ci sono dati
+      final localFallback =
+          _computeAverageFromExams(examDataProvider.allExamStudent);
+      final endpointLooksInvalid = _isInvalidAverageResponse(
+        weightedAverageStudent: weightedAverageStudent,
+        allExamStudent: examDataProvider.allExamStudent,
+      );
+
+      if (endpointLooksInvalid && localFallback != null) {
+        AppLogger.warning(
+          'AVERAGE API returned inconsistent zero values; using local fallback from exams',
+        );
+        examDataProvider.setTotalAverageExamStudent(localFallback, localFallback);
+        examDataProvider.setAverageLoadWarningKey(
+          'career_avg_fallback_from_exams',
+        );
+        return;
       }
 
       // Aggiorna il provider con le statistiche medie degli esami dello studente.
-      final examDataProvider =
-          Provider.of<ExamDataProvider>(context, listen: false);
       examDataProvider.setTotalAverageExamStudent(
           aritmeticAverageStudent, weightedAverageStudent);
-    } catch (_) {
+    } catch (e, stackTrace) {
+      final fallbackAverage =
+          _computeAverageFromExams(examDataProvider.allExamStudent);
+      if (fallbackAverage != null) {
+        AppLogger.warning(
+          'AVERAGE API failed; using local fallback from loaded exams',
+          e,
+          stackTrace,
+        );
+        examDataProvider.setTotalAverageExamStudent(
+            fallbackAverage, fallbackAverage);
+        examDataProvider.setAverageLoadWarningKey(
+          'career_avg_fallback_from_exams',
+        );
+        return;
+      }
+      examDataProvider.setAverageLoadWarningKey(
+        'career_avg_unavailable',
+      );
+      AppLogger.error('AVERAGE load failed without fallback', e, stackTrace);
       return;
     }
+  }
+
+  static bool _isInvalidAverageResponse({
+    required AverageInfo weightedAverageStudent,
+    required List<dynamic>? allExamStudent,
+  }) {
+    final gradedExams = (allExamStudent ?? [])
+        .where((exam) =>
+            exam.status.esito == 'S' &&
+            exam.status.voto != null &&
+            exam.status.voto! > 0)
+        .toList(growable: false);
+
+    if (gradedExams.isEmpty) return false;
+
+    return weightedAverageStudent.trenta == 0 &&
+        weightedAverageStudent.centodieci == 0;
+  }
+
+  static AverageInfo? _computeAverageFromExams(List<dynamic>? allExamStudent) {
+    final gradedExams = (allExamStudent ?? [])
+        .where((exam) =>
+            exam.status.esito == 'S' &&
+            exam.status.voto != null &&
+            exam.status.voto! > 0)
+        .toList(growable: false);
+
+    if (gradedExams.isEmpty) return null;
+
+    final arithmeticSum = gradedExams.fold<double>(
+      0,
+      (sum, exam) => sum + (exam.status.voto as double),
+    );
+    final arithmeticAverage = arithmeticSum / gradedExams.length;
+
+    double weightedNumerator = 0;
+    double weightedDenominator = 0;
+    for (final exam in gradedExams) {
+      final cfu = (exam.cfu as num?)?.toDouble() ?? 0;
+      if (cfu <= 0) continue;
+      weightedNumerator += (exam.status.voto as double) * cfu;
+      weightedDenominator += cfu;
+    }
+
+    final weightedAverage = weightedDenominator > 0
+        ? weightedNumerator / weightedDenominator
+        : arithmeticAverage;
+
+    return AverageInfo(
+      trenta: weightedAverage,
+      baseTrenta: 30,
+      baseCentodieci: 110,
+      centodieci: (weightedAverage / 30) * 110,
+    );
   }
 
   /// Ottiene e imposta tutti gli esami dello studente.
@@ -116,6 +195,10 @@ class StudentUtils {
       // Ottiene tutti gli esami dello studente.
       final allExamStudent = await totalExamController.fetchAllExamStudent(
           authenticatedUser, context);
+
+      AppLogger.info(
+        'CAREER EXAMS loaded count=${allExamStudent.length} userId=${authenticatedUser.userId}',
+      );
 
       // Aggiorna il provider con tutti gli esami dello studente.
       examDataProvider.setAllExamStudent(

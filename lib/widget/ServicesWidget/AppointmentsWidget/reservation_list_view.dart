@@ -1,6 +1,7 @@
 import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/widget/ServicesWidget/AppointmentsWidget/single_appointment_card.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../main.dart';
 import '../../../provider/exam_provider.dart';
@@ -23,8 +24,8 @@ class ReservationListWidget extends StatelessWidget {
     // Ottieni tutte le informazioni sulle prenotazioni dal provider
     final reservations =
         Provider.of<ExamDataProvider>(context).allReservationInfo;
-
-    final now = DateTime.now(); // Data e ora attuali
+    final now = DateTime.now();
+    final pastCutoff = DateTime(now.year, now.month - 3, now.day);
 
     // Filtra le prenotazioni in base alla query di ricerca e al tipo di filtro (passato o futuro)
     final filteredReservations = reservations!.where((reservation) {
@@ -33,18 +34,13 @@ class ReservationListWidget extends StatelessWidget {
               .contains(searchQuery.toLowerCase()) ??
           false;
 
-      // Converte la stringa dataEsa in DateTime e gestisce eventuali errori di conversione
-      DateTime? reservationDate;
-      try {
-        reservationDate =
-            DateTime.parse(reservation.dataEsa!.replaceAll('/', '-'));
-      } catch (e) {
-        // Se la conversione fallisce, considera la data nulla.
-        reservationDate = null;
-      }
+      final reservationDate = _parseReservationDate(reservation.dataEsa);
 
       // Determina se la prenotazione è passata o futura
-      final isPast = reservationDate != null && reservationDate.isBefore(now);
+      final normalizedReservationDate =
+          reservationDate == null ? null : _normalizeDate(reservationDate);
+      final isPast = normalizedReservationDate != null &&
+          !normalizedReservationDate.isBefore(pastCutoff);
       final isUpcoming = reservationDate != null &&
           (reservationDate.isAfter(now) ||
               reservationDate.isAtSameMomentAs(now));
@@ -56,6 +52,22 @@ class ReservationListWidget extends StatelessWidget {
         return isMatch && isUpcoming;
       }
     }).toList();
+
+    final hiddenPastReservationsCount = filterType == FilterType.past
+        ? reservations.where((reservation) {
+            final isMatch = reservation.nomeAppello
+                    ?.toLowerCase()
+                    .contains(searchQuery.toLowerCase()) ??
+                false;
+            final reservationDate = _parseReservationDate(reservation.dataEsa);
+            final normalizedReservationDate = reservationDate == null
+                ? null
+                : _normalizeDate(reservationDate);
+            return isMatch &&
+                normalizedReservationDate != null &&
+                normalizedReservationDate.isBefore(pastCutoff);
+          }).length
+        : 0;
 
     // Messaggi di testo e icone per il caso in cui non ci siano prenotazioni
     String emptyMessage = '';
@@ -72,57 +84,98 @@ class ReservationListWidget extends StatelessWidget {
 
     // Restituisce il widget principale, decorato e contenente la lista di prenotazioni filtrate
     if (!_useModernReservationListUi) {
-      return _buildLegacyList(context, filteredReservations, emptyMessage, emptyIcon);
+      return _buildLegacyList(
+          context, filteredReservations, emptyMessage, emptyIcon);
     }
 
     return Container(
       color: const Color(0xFFF4F8FC),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      child: filteredReservations.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    emptyIcon,
-                    size: 44,
-                    color: AppColors.primaryColor,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    emptyMessage,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primaryDarkColor,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            )
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                0,
-                4,
-                0,
-                MediaQuery.paddingOf(context).bottom + 112,
-              ),
-              children: [
-                ...filteredReservations.map((reservation) {
-                  return Container(
-                    margin: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 6),
-                    child: SingleAppointmentCard(
-                      iconData: Icons.school,
-                      reservation: reservation,
-                      canCancel: filterType == FilterType.upcoming,
-                    ),
-                  );
-                }),
-              ],
+      child: Column(
+        children: [
+          if (filterType == FilterType.past)
+            _PastReservationsNote(
+              hiddenCount: hiddenPastReservationsCount,
             ),
+          Expanded(
+            child: filteredReservations.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          emptyIcon,
+                          size: 44,
+                          color: AppColors.primaryColor,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          emptyMessage,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDarkColor,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      0,
+                      4,
+                      0,
+                      MediaQuery.paddingOf(context).bottom + 112,
+                    ),
+                    children: [
+                      ...filteredReservations.map((reservation) {
+                        return Container(
+                          margin: const EdgeInsets.symmetric(
+                              vertical: 6.0, horizontal: 6),
+                          child: SingleAppointmentCard(
+                            iconData: Icons.school,
+                            reservation: reservation,
+                            canCancel: filterType == FilterType.upcoming,
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
+
+  DateTime? _parseReservationDate(String? rawDate) {
+    if (rawDate == null || rawDate.trim().isEmpty) return null;
+
+    final value = rawDate.trim();
+    final parsedIso = DateTime.tryParse(value.replaceAll('/', '-'));
+    if (parsedIso != null) return parsedIso;
+
+    try {
+      return DateFormat('yyyy/MM/dd HH:mm').parseStrict(value);
+    } catch (_) {}
+
+    try {
+      return DateFormat('yyyy-MM-dd HH:mm').parseStrict(value);
+    } catch (_) {}
+
+    try {
+      return DateFormat('yyyy/MM/dd').parseStrict(value);
+    } catch (_) {}
+
+    try {
+      return DateFormat('yyyy-MM-dd').parseStrict(value);
+    } catch (_) {}
+
+    return null;
+  }
+
+  DateTime _normalizeDate(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
 
   Widget _buildLegacyList(
     BuildContext context,
@@ -193,6 +246,69 @@ class ReservationListWidget extends StatelessWidget {
                 }),
               ],
             ),
+    );
+  }
+}
+
+class _PastReservationsNote extends StatelessWidget {
+  final int hiddenCount;
+
+  const _PastReservationsNote({required this.hiddenCount});
+
+  @override
+  Widget build(BuildContext context) {
+    if (hiddenCount <= 0) {
+      return const SizedBox.shrink();
+    }
+
+    final localizations = AppLocalizations.of(context);
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppColors.primaryColor.withValues(alpha: 0.10),
+            Colors.white,
+          ],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.primaryColor.withValues(alpha: 0.14),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.primaryColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.info_outline_rounded,
+              size: 18,
+              color: AppColors.primaryColor,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              localizations.translate('past_reservations_note'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.3,
+                color: AppColors.primaryDarkColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

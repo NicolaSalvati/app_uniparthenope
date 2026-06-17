@@ -98,10 +98,29 @@ class _CourseFetchAttemptData {
   final List<CheckAppello> appelli;
 }
 
+class _CourseFetchOutcome {
+  const _CourseFetchOutcome({
+    required this.appelli,
+    required this.diagnostic,
+    required this.status,
+    required this.failed500CourseName,
+    required this.receivedWithStatoP,
+    required this.receivedWithStatoNonP,
+  });
+
+  final List<CheckAppello> appelli;
+  final CourseAppelliFetchDiagnostic diagnostic;
+  final CourseAppelliFetchStatus status;
+  final String? failed500CourseName;
+  final int receivedWithStatoP;
+  final int receivedWithStatoNonP;
+}
+
 class ApiCheckExamService {
   final String baseUrl = "https://api.uniparthenope.it";
   static const int _max500Attempts = 3;
   static const Duration _retryDelay = Duration(milliseconds: 350);
+  static const int _maxConcurrentCourseRequests = 6;
 
   /// Ottiene tutti gli appelli disponibili per gli esami dello studente
   ///
@@ -150,101 +169,51 @@ class ApiCheckExamService {
       int totalReceivedWithStatoP = 0;
       int totalReceivedWithStatoNonP = 0;
 
-      for (final course in courseList) {
-        final stopwatch = Stopwatch()..start();
-        int attempts = 0;
-        int finalStatusCode = 0;
-        int acceptedCount = 0;
-        int discardedCount = 0;
-        CourseAppelliFetchStatus finalStatus = CourseAppelliFetchStatus.errorOther;
+      final outcomes = <_CourseFetchOutcome>[];
+      final effectiveConcurrency = math.max(
+        1,
+        math.min(_maxConcurrentCourseRequests, courseList.length),
+      );
 
-        AppLogger.debug(
-            '🔎 Fetch appelli corso="${course.nome}" adId=${course.adId} adsceId=${course.adsceId} cdsId=$cdsId');
+      for (var i = 0; i < courseList.length; i += effectiveConcurrency) {
+        final batch = courseList.skip(i).take(effectiveConcurrency);
+        final batchOutcomes = await Future.wait(
+          batch.map(
+            (course) => _fetchCourseOutcome(
+              authHeader: authHeader,
+              cdsId: cdsId,
+              course: course,
+            ),
+          ),
+        );
+        outcomes.addAll(batchOutcomes);
+      }
 
-        final idsToTry = <int>{course.adId};
-        if (course.adsceId > 0) {
-          idsToTry.add(course.adsceId);
-        }
+      for (final outcome in outcomes) {
+        diagnostics.add(outcome.diagnostic);
+        allAppelli.addAll(outcome.appelli);
+        totalReceivedWithStatoP += outcome.receivedWithStatoP;
+        totalReceivedWithStatoNonP += outcome.receivedWithStatoNonP;
 
-        final attemptsById = <_CourseFetchAttemptData>[];
-        for (final idToTry in idsToTry) {
-          final attempt = await _fetchCourseByIdentifier(
-            authHeader: authHeader,
-            cdsId: cdsId,
-            identifier: idToTry,
-            expectedCourse: course,
-          );
-          attemptsById.add(attempt);
-        }
-
-        final chosen = _selectBestAttempt(attemptsById);
-        if (chosen != null) {
-          attempts = attemptsById.fold<int>(0, (sum, a) => sum + a.attempts);
-          finalStatusCode = chosen.statusCode;
-          acceptedCount = chosen.acceptedCount;
-          discardedCount = chosen.discardedCount;
-          finalStatus = chosen.status;
-
-          if (chosen.status == CourseAppelliFetchStatus.success) {
-            for (final appello in chosen.appelli) {
-              if (_isPrenotabileState(appello.stato)) {
-                totalReceivedWithStatoP++;
-              } else {
-                totalReceivedWithStatoNonP++;
-              }
-            }
-            if (chosen.appelli.isNotEmpty) {
-              final preview = chosen.appelli
-                  .take(3)
-                  .map((a) =>
-                      '[esame="${a.esame}", stato="${a.stato}", statoDes="${a.statoDes}", dataEsame="${a.dataEsame}", dataFine="${a.dataFine}"]')
-                  .join(' ');
-              AppLogger.debug(
-                  'Dettaglio appelli corso="${course.nome}" adId=${course.adId} fonteId=${chosen.identifier}: $preview');
-            }
-            if (chosen.identifier != course.adId) {
-              AppLogger.info(
-                  'Selezionato risultato alternativo per corso="${course.nome}": fonteId=${chosen.identifier} al posto di adId=${course.adId}');
-            }
-            allAppelli.addAll(chosen.appelli);
-            successCourses++;
-          } else if (chosen.status == CourseAppelliFetchStatus.noAppelli) {
-            noAppelliCourses++;
-          } else if (chosen.status == CourseAppelliFetchStatus.error500) {
-            error500Courses++;
-            failed500CourseNames.add(course.nome);
-          } else {
-            errorOtherCourses++;
+        if (outcome.status == CourseAppelliFetchStatus.success) {
+          successCourses++;
+        } else if (outcome.status == CourseAppelliFetchStatus.noAppelli) {
+          noAppelliCourses++;
+        } else if (outcome.status == CourseAppelliFetchStatus.error500) {
+          error500Courses++;
+          if (outcome.failed500CourseName != null) {
+            failed500CourseNames.add(outcome.failed500CourseName!);
           }
         } else {
           errorOtherCourses++;
         }
-
-        stopwatch.stop();
-        diagnostics.add(
-          CourseAppelliFetchDiagnostic(
-            courseName: course.nome,
-            adId: course.adId,
-            adsceId: course.adsceId,
-            cdsId: cdsId,
-            status: finalStatus,
-            statusCode: finalStatusCode,
-            attempts: attempts,
-            durationMs: stopwatch.elapsedMilliseconds,
-            acceptedCount: acceptedCount,
-            discardedCount: discardedCount,
-          ),
-        );
-
-        AppLogger.debug(
-            '📌 Esito corso="${course.nome}" adId=${course.adId}: status=$finalStatusCode attempts=$attempts accepted=$acceptedCount discarded=$discardedCount elapsedMs=${stopwatch.elapsedMilliseconds}');
       }
 
       AppLogger.info(
           '📊 Riepilogo fetch appelli: totCorsi=${courseList.length}, ok=$successCourses, noAppelli403=$noAppelliCourses, error500=$error500Courses, errorOther=$errorOtherCourses, ricevutiStatoP=$totalReceivedWithStatoP, ricevutiStatoNonP=$totalReceivedWithStatoNonP, appelliMostrati=${allAppelli.length}');
 
       return Result.success(
-          AppelliFetchResponse(
+        AppelliFetchResponse(
           appelli: allAppelli,
           summary: AppelliFetchSummary(
             totalCourses: courseList.length,
@@ -310,14 +279,10 @@ class ApiCheckExamService {
     if (expected == payload) return true;
     if (payload.contains(expected) || expected.contains(payload)) return true;
 
-    final expectedTokens = expected
-        .split(' ')
-        .where((t) => t.isNotEmpty && t.length > 2)
-        .toSet();
-    final payloadTokens = payload
-        .split(' ')
-        .where((t) => t.isNotEmpty && t.length > 2)
-        .toSet();
+    final expectedTokens =
+        expected.split(' ').where((t) => t.isNotEmpty && t.length > 2).toSet();
+    final payloadTokens =
+        payload.split(' ').where((t) => t.isNotEmpty && t.length > 2).toSet();
     if (expectedTokens.isEmpty || payloadTokens.isEmpty) return false;
 
     final overlap = expectedTokens.intersection(payloadTokens).length;
@@ -336,6 +301,115 @@ class ApiCheckExamService {
 
   bool _isPrenotabileState(String? stato) {
     return (stato ?? '').trim().toUpperCase() == 'P';
+  }
+
+  Future<_CourseFetchOutcome> _fetchCourseOutcome({
+    required String authHeader,
+    required int cdsId,
+    required CourseInfo course,
+  }) async {
+    final stopwatch = Stopwatch()..start();
+    int attempts = 0;
+    int finalStatusCode = 0;
+    int acceptedCount = 0;
+    int discardedCount = 0;
+    int receivedWithStatoP = 0;
+    int receivedWithStatoNonP = 0;
+    CourseAppelliFetchStatus finalStatus = CourseAppelliFetchStatus.errorOther;
+    final selectedAppelli = <CheckAppello>[];
+
+    AppLogger.debug(
+      '🔎 Fetch appelli corso="${course.nome}" adId=${course.adId} adsceId=${course.adsceId} cdsId=$cdsId',
+    );
+
+    final attemptsById = <_CourseFetchAttemptData>[];
+    attemptsById.add(
+      await _fetchCourseByIdentifier(
+        authHeader: authHeader,
+        cdsId: cdsId,
+        identifier: course.adId,
+        expectedCourse: course,
+      ),
+    );
+
+    final adIdAttempt = attemptsById.first;
+    final shouldTryAdsceId = course.adsceId > 0 &&
+        course.adsceId != course.adId &&
+        adIdAttempt.status != CourseAppelliFetchStatus.success;
+
+    if (shouldTryAdsceId) {
+      attemptsById.add(
+        await _fetchCourseByIdentifier(
+          authHeader: authHeader,
+          cdsId: cdsId,
+          identifier: course.adsceId,
+          expectedCourse: course,
+        ),
+      );
+    }
+
+    final chosen = _selectBestAttempt(attemptsById);
+    if (chosen != null) {
+      attempts = attemptsById.fold<int>(0, (sum, a) => sum + a.attempts);
+      finalStatusCode = chosen.statusCode;
+      acceptedCount = chosen.acceptedCount;
+      discardedCount = chosen.discardedCount;
+      finalStatus = chosen.status;
+
+      if (chosen.status == CourseAppelliFetchStatus.success) {
+        selectedAppelli.addAll(chosen.appelli);
+        for (final appello in chosen.appelli) {
+          if (_isPrenotabileState(appello.stato)) {
+            receivedWithStatoP++;
+          } else {
+            receivedWithStatoNonP++;
+          }
+        }
+        if (chosen.appelli.isNotEmpty) {
+          final preview = chosen.appelli
+              .take(3)
+              .map((a) =>
+                  '[esame="${a.esame}", stato="${a.stato}", statoDes="${a.statoDes}", dataEsame="${a.dataEsame}", dataFine="${a.dataFine}"]')
+              .join(' ');
+          AppLogger.debug(
+            'Dettaglio appelli corso="${course.nome}" adId=${course.adId} fonteId=${chosen.identifier}: $preview',
+          );
+        }
+        if (chosen.identifier != course.adId) {
+          AppLogger.info(
+            'Selezionato risultato alternativo per corso="${course.nome}": fonteId=${chosen.identifier} al posto di adId=${course.adId}',
+          );
+        }
+      }
+    }
+
+    stopwatch.stop();
+    final diagnostic = CourseAppelliFetchDiagnostic(
+      courseName: course.nome,
+      adId: course.adId,
+      adsceId: course.adsceId,
+      cdsId: cdsId,
+      status: finalStatus,
+      statusCode: finalStatusCode,
+      attempts: attempts,
+      durationMs: stopwatch.elapsedMilliseconds,
+      acceptedCount: acceptedCount,
+      discardedCount: discardedCount,
+    );
+
+    AppLogger.debug(
+      '📌 Esito corso="${course.nome}" adId=${course.adId}: status=$finalStatusCode attempts=$attempts accepted=$acceptedCount discarded=$discardedCount elapsedMs=${stopwatch.elapsedMilliseconds}',
+    );
+
+    return _CourseFetchOutcome(
+      appelli: selectedAppelli,
+      diagnostic: diagnostic,
+      status: finalStatus,
+      failed500CourseName:
+          finalStatus == CourseAppelliFetchStatus.error500 ? course.nome : null,
+      receivedWithStatoP: receivedWithStatoP,
+      receivedWithStatoNonP: receivedWithStatoNonP,
+    );
   }
 
   Future<_CourseFetchAttemptData> _fetchCourseByIdentifier({
@@ -428,19 +502,24 @@ class ApiCheckExamService {
         .where((a) => a.status == CourseAppelliFetchStatus.success)
         .toList();
     if (successAttempts.isNotEmpty) {
-      successAttempts.sort((a, b) => _scoreAttempt(b).compareTo(_scoreAttempt(a)));
+      successAttempts
+          .sort((a, b) => _scoreAttempt(b).compareTo(_scoreAttempt(a)));
       return successAttempts.first;
     }
     final noAppelli = attempts.firstWhere(
       (a) => a.status == CourseAppelliFetchStatus.noAppelli,
       orElse: () => attempts.first,
     );
-    if (noAppelli.status == CourseAppelliFetchStatus.noAppelli) return noAppelli;
+    if (noAppelli.status == CourseAppelliFetchStatus.noAppelli) {
+      return noAppelli;
+    }
     final error500 = attempts.firstWhere(
       (a) => a.status == CourseAppelliFetchStatus.error500,
       orElse: () => attempts.first,
     );
-    if (error500.status == CourseAppelliFetchStatus.error500) return error500;
+    if (error500.status == CourseAppelliFetchStatus.error500) {
+      return error500;
+    }
     return attempts.first;
   }
 
@@ -453,10 +532,13 @@ class ApiCheckExamService {
       if (date == null) continue;
       if (!date.isBefore(DateTime(now.year, now.month, now.day))) {
         futureCount++;
-        latestFutureMillis = math.max(latestFutureMillis, date.millisecondsSinceEpoch);
+        latestFutureMillis =
+            math.max(latestFutureMillis, date.millisecondsSinceEpoch);
       }
     }
-    return (futureCount * 1000000000) + latestFutureMillis + attempt.acceptedCount;
+    return (futureCount * 1000000000) +
+        latestFutureMillis +
+        attempt.acceptedCount;
   }
 
   DateTime? _parseAppelloDate(String? raw) {
@@ -478,7 +560,7 @@ class ApiCheckExamService {
 
   /// Prenota un appello d'esame
   ///
-  /// Ritorna Result<bool> invece di bool per gestione errori migliore
+  /// Ritorna `Result<bool>` invece di bool per gestione errori migliore
   ///
   /// Parametri richiesti dall'API:
   /// - adsceId: ID del corso da prenotare (obbligatorio nel body)

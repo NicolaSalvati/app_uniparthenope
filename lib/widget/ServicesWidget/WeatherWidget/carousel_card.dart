@@ -54,6 +54,8 @@ class _CarouselCardState extends State<CarouselCard> {
                     child: CustomLoadingIndicator(
                       text: AppLocalizations.of(context)
                           .translate('loading_weather'),
+                      slowText: AppLocalizations.of(context)
+                          .translate('loading_weather_slow'),
                       myColor: AppColors.detailsColor,
                     ),
                   );

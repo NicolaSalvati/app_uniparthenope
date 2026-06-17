@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:appuniparthenope/main.dart';
@@ -6,15 +5,16 @@ import 'package:flutter/material.dart';
 
 class CustomLoadingIndicator extends StatefulWidget {
   final String text;
+  final String? slowText;
   final Color myColor;
-  final Duration timeoutDuration;
+  final Duration slowMessageDelay;
 
   const CustomLoadingIndicator({
     super.key,
     required this.text,
     required this.myColor,
-    this.timeoutDuration =
-        const Duration(minutes: 1), // Imposta il timeout predefinito a 1 minuto
+    this.slowText,
+    this.slowMessageDelay = const Duration(seconds: 30),
   });
 
   @override
@@ -23,8 +23,8 @@ class CustomLoadingIndicator extends StatefulWidget {
 
 class _CustomLoadingIndicatorState extends State<CustomLoadingIndicator>
     with SingleTickerProviderStateMixin {
-  late Timer _timer;
   late AnimationController _controller;
+  bool _showSlowText = false;
 
   @override
   void initState() {
@@ -33,26 +33,27 @@ class _CustomLoadingIndicatorState extends State<CustomLoadingIndicator>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     )..repeat();
-    _startTimer();
-  }
-
-  void _startTimer() {
-    _timer = Timer(widget.timeoutDuration, () {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Errore nel caricamento dei dati'),
-          backgroundColor: AppColors.errorColor,
-        ),
-      );
-    });
+    _startSlowMessageTimer();
   }
 
   @override
   void dispose() {
-    _timer.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _startSlowMessageTimer() {
+    final slowText = widget.slowText?.trim();
+    if (slowText == null || slowText.isEmpty) {
+      return;
+    }
+
+    Future<void>.delayed(widget.slowMessageDelay, () {
+      if (!mounted) return;
+      setState(() {
+        _showSlowText = true;
+      });
+    });
   }
 
   @override
@@ -127,7 +128,9 @@ class _CustomLoadingIndicatorState extends State<CustomLoadingIndicator>
             ),
             const SizedBox(height: 18),
             Text(
-              widget.text,
+              _showSlowText && (widget.slowText?.trim().isNotEmpty ?? false)
+                  ? widget.slowText!
+                  : widget.text,
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,

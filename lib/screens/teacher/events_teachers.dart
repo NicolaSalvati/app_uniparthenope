@@ -167,6 +167,8 @@ class _EventsTeachersPageState extends State<EventsTeachersPage> {
                             CustomLoadingIndicator(
                               text: AppLocalizations.of(context)
                                   .translate('loading_events'),
+                              slowText: AppLocalizations.of(context)
+                                  .translate('loading_events_slow'),
                               myColor: AppColors.primaryColor,
                             ),
                           ],

@@ -7,6 +7,7 @@ import '../provider/auth_provider.dart';
 import '../provider/bottom_nav_bar_provider.dart';
 import '../utilityFunctions/auth_utils_function.dart';
 import '../widget/ServicesWidget/PersonalCardWidget/avatar_widget.dart';
+import '../widget/custom_loading_indicator.dart';
 import '../widget/qr_code_widget.dart';
 import '../widget/wave_widget.dart';
 
@@ -55,19 +56,16 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
     if (authenticatedUser == null || user == null || userAnagrafe == null) {
       return Scaffold(
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const CircularProgressIndicator(), // Caricamento
-              const SizedBox(height: 20),
-              Text(
-                AppLocalizations.of(context).translate('loading_personal_card'),
-                style: TextStyle(
-                  fontSize: 16,
-                  color: AppColors.detailsColor.withValues(alpha: 0.6),
-                ),
-              ),
-            ],
+          child: SizedBox(
+            width: 240,
+            height: 220,
+            child: CustomLoadingIndicator(
+              text: AppLocalizations.of(context)
+                  .translate('loading_personal_card'),
+              slowText: AppLocalizations.of(context)
+                  .translate('loading_personal_card_slow'),
+              myColor: AppColors.primaryColor,
+            ),
           ),
         ),
       );

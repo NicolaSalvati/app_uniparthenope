@@ -110,7 +110,7 @@ class ContactSection extends StatelessWidget {
             const SizedBox(height: 8),
             const Row(
               children: [
-                Icon(
+                FaIcon(
                   FontAwesomeIcons.fileInvoice,
                   color: AppColors.primaryColor,
                   size: 20,

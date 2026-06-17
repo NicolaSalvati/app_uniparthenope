@@ -42,11 +42,7 @@ class StudentController {
       final Map<String, dynamic> responseData =
           await apiService.studentAverage(context, student, averageType);
 
-      final AverageInfo averageStats = AverageInfo(
-          trenta: responseData['trenta'],
-          baseTrenta: responseData['base_trenta'],
-          baseCentodieci: responseData['base_centodieci'],
-          centodieci: responseData['centodieci']);
+      final AverageInfo averageStats = AverageInfo.fromJson(responseData);
 
       return averageStats;
     } catch (e) {

@@ -24,17 +24,18 @@ class ServiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.primaryColor.withValues(alpha: 0.045),
+            Color(0xFFEAF5FF),
+            Color(0xFFF5FAFF),
             Colors.white,
           ],
         ),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: AppColors.primaryColor.withValues(alpha: 0.16),
+          color: AppColors.primaryColor.withValues(alpha: 0.20),
         ),
         boxShadow: [
           BoxShadow(
@@ -56,14 +57,42 @@ class ServiceCard extends StatelessWidget {
                 Positioned(
                   right: -imageSize * 0.18,
                   bottom: -imageSize * 0.17,
-                  child: Opacity(
-                    opacity: 0.26,
-                    child: Image.asset(
-                      imagePath,
-                      width: imageSize,
-                      height: imageSize,
-                      fit: BoxFit.contain,
-                    ),
+                  child: Stack(
+                    children: [
+                      Transform.translate(
+                        offset: const Offset(6, 8),
+                        child: ColorFiltered(
+                          colorFilter: ColorFilter.mode(
+                            AppColors.primaryDarkColor.withValues(alpha: 0.10),
+                            BlendMode.srcIn,
+                          ),
+                          child: Opacity(
+                            opacity: 0.28,
+                            child: Image.asset(
+                              imagePath,
+                              width: imageSize,
+                              height: imageSize,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                      ),
+                      ColorFiltered(
+                        colorFilter: ColorFilter.mode(
+                          AppColors.primaryColor.withValues(alpha: 0.18),
+                          BlendMode.srcATop,
+                        ),
+                        child: Opacity(
+                          opacity: 0.48,
+                          child: Image.asset(
+                            imagePath,
+                            width: imageSize,
+                            height: imageSize,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 DecoratedBox(
@@ -72,9 +101,9 @@ class ServiceCard extends StatelessWidget {
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                       colors: [
-                        Colors.white,
-                        Colors.white.withValues(alpha: 0.92),
-                        Colors.white.withValues(alpha: 0.38),
+                        const Color(0xFFF1F8FF),
+                        const Color(0xFFF1F8FF).withValues(alpha: 0.82),
+                        Colors.white.withValues(alpha: 0.22),
                       ],
                     ),
                   ),

@@ -114,11 +114,38 @@ class WeatherInfoWidget extends StatelessWidget {
             childAspectRatio: 3.0,
             padding: const EdgeInsets.all(10),
             children: [
-              _buildWeatherDetail(FontAwesomeIcons.wind, '$velocitaVento km/h'),
               _buildWeatherDetail(
-                  FontAwesomeIcons.cloudShowersHeavy, '$probPioggia%'),
-              _buildWeatherDetail(FontAwesomeIcons.droplet, relativeHumidity),
-              _buildWeatherDetail(Icons.air, airQuality),
+                const FaIcon(
+                  FontAwesomeIcons.wind,
+                  color: AppColors.backgroundColor,
+                  size: 24,
+                ),
+                '$velocitaVento km/h',
+              ),
+              _buildWeatherDetail(
+                const FaIcon(
+                  FontAwesomeIcons.cloudShowersHeavy,
+                  color: AppColors.backgroundColor,
+                  size: 24,
+                ),
+                '$probPioggia%',
+              ),
+              _buildWeatherDetail(
+                const FaIcon(
+                  FontAwesomeIcons.droplet,
+                  color: AppColors.backgroundColor,
+                  size: 24,
+                ),
+                relativeHumidity,
+              ),
+              _buildWeatherDetail(
+                const Icon(
+                  Icons.air,
+                  color: AppColors.backgroundColor,
+                  size: 24,
+                ),
+                airQuality,
+              ),
             ],
           ),
         ),
@@ -126,15 +153,11 @@ class WeatherInfoWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildWeatherDetail(IconData icon, String value) {
+  Widget _buildWeatherDetail(Widget icon, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(
-          icon,
-          color: AppColors.backgroundColor,
-          size: 24,
-        ),
+        icon,
         const SizedBox(width: 8),
         Text(
           value,

@@ -33,6 +33,7 @@ class _FeesStudentState extends State<FeesStudent>
       return Center(
         child: CustomLoadingIndicator(
           text: AppLocalizations.of(context).translate('loading_fees'),
+          slowText: AppLocalizations.of(context).translate('loading_fees_slow'),
           myColor: AppColors.primaryColor,
         ),
       );

@@ -68,6 +68,8 @@ class _CheckAppelloPageState extends State<CheckAppelloPage> {
       body: checkExamProvider.isLoading
           ? CustomLoadingIndicator(
               text: AppLocalizations.of(context).translate('loading_exams'),
+              slowText:
+                  AppLocalizations.of(context).translate('loading_exams_slow'),
               myColor: AppColors.primaryColor,
             )
           : appelli.isEmpty
@@ -287,6 +289,8 @@ class _CheckAppelloPageState extends State<CheckAppelloPage> {
     showCompactLoadingDialog(
       context,
       message: AppLocalizations.of(context).translate('booking_exam_loading'),
+      slowMessage:
+          AppLocalizations.of(context).translate('booking_exam_loading_slow'),
     );
 
     // Usa direttamente il provider invece del controller

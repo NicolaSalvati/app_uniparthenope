@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/model/user_data_anagrafic.dart';
 import 'package:flutter/material.dart';
 import 'package:appuniparthenope/service/api_login_service.dart';
@@ -8,6 +9,23 @@ import '../widget/career_selector_dialog.dart';
 
 class AuthController {
   final ApiService apiService = ApiService();
+
+  static String buildCareerSelectionKey(Map<String, dynamic> career) {
+    final matId = career['matId']?.toString() ?? '';
+    final stuId = career['stuId']?.toString() ?? '';
+    final cdsId = career['cdsId']?.toString() ?? '';
+    return '$matId::$stuId::$cdsId';
+  }
+
+  static Map<String, dynamic> resolveSelectedCareer(
+    List<Map<String, dynamic>> careers,
+    String selectionKey,
+  ) {
+    return careers.firstWhere(
+      (career) => buildCareerSelectionKey(career) == selectionKey,
+      orElse: () => throw Exception('Carriera selezionata non trovata'),
+    );
+  }
 
   /// Autentica l'utente utilizzando username e password.
   /// Se l'autenticazione ha successo, ritorna un oggetto [UserInfo].
@@ -31,24 +49,37 @@ class AuthController {
           userData['trattiCarriera'] ?? [];
 
       if (trattiCarrieraDynamic.isNotEmpty) {
-        String? selectedCareerId;
+        final careers = trattiCarrieraDynamic.cast<Map<String, dynamic>>();
+        final duplicateCdsIds = <String>{};
+        final seenCdsIds = <String>{};
+        for (final career in careers) {
+          final cdsId = career['cdsId']?.toString() ?? '';
+          if (!seenCdsIds.add(cdsId)) {
+            duplicateCdsIds.add(cdsId);
+          }
+        }
+        if (duplicateCdsIds.isNotEmpty) {
+          AppLogger.warning(
+            'AUTH careers contain duplicated cdsId values: ${duplicateCdsIds.join(", ")}. Using unique career selection key.',
+          );
+        }
 
-        if (trattiCarrieraDynamic.length > 1) {
-          selectedCareerId = await showCareerSelectionDialog(
-              context, trattiCarrieraDynamic.cast<Map<String, dynamic>>());
+        String? selectedCareerKey;
+
+        if (careers.length > 1) {
+          selectedCareerKey = await showCareerSelectionDialog(context, careers);
           if (!context.mounted) {
             throw Exception('Context non piu disponibile');
           }
-          if (selectedCareerId == null) {
+          if (selectedCareerKey == null) {
             throw Exception('Carriera non selezionata');
           }
         } else {
-          selectedCareerId = trattiCarrieraDynamic[0]['cdsId'].toString();
+          selectedCareerKey = buildCareerSelectionKey(careers[0]);
         }
 
-        final selectedCareer = trattiCarrieraDynamic.firstWhere(
-            (career) => career['cdsId'].toString() == selectedCareerId,
-            orElse: () => throw Exception('Carriera selezionata non trovata'));
+        final selectedCareer =
+            resolveSelectedCareer(careers, selectedCareerKey);
 
         return UserInfo(
           authToken: authToken,

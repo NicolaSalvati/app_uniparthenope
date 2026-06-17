@@ -99,7 +99,12 @@ class _LoginFormState extends State<LoginForm> {
         if (availableBiometrics.isNotEmpty) {
           setState(() {
             _biometricAvailable = true;
-            _biometricType = availableBiometrics.first;
+            _biometricType = _preferredBiometricType(availableBiometrics);
+          });
+        } else {
+          setState(() {
+            _biometricAvailable = false;
+            _biometricType = null;
           });
         }
       }
@@ -110,6 +115,30 @@ class _LoginFormState extends State<LoginForm> {
         _biometricType = null;
       });
     }
+  }
+
+  BiometricType _preferredBiometricType(
+      List<BiometricType> availableBiometrics) {
+    if (availableBiometrics.contains(BiometricType.face)) {
+      return BiometricType.face;
+    }
+    if (availableBiometrics.contains(BiometricType.fingerprint)) {
+      return BiometricType.fingerprint;
+    }
+    if (availableBiometrics.contains(BiometricType.strong)) {
+      return BiometricType.strong;
+    }
+    if (availableBiometrics.contains(BiometricType.weak)) {
+      return BiometricType.weak;
+    }
+    return availableBiometrics.first;
+  }
+
+  bool get _shouldUseBiometricLoginShortcut {
+    if (!_biometricAvailable) return false;
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+    return username.isEmpty && password.isEmpty;
   }
 
   @override
@@ -146,11 +175,9 @@ class _LoginFormState extends State<LoginForm> {
     try {
       authenticated = await _localAuthentication.authenticate(
         localizedReason: 'Please authenticate to login',
-        options: const AuthenticationOptions(
-          biometricOnly: true,
-          stickyAuth: true,
-          useErrorDialogs: true,
-        ),
+        biometricOnly: true,
+        persistAcrossBackgrounding: true,
+        sensitiveTransaction: true,
       );
     } on PlatformException catch (_) {
       authenticated = false;
@@ -210,10 +237,38 @@ class _LoginFormState extends State<LoginForm> {
     await prefs.setBool('rememberMe', _rememberMe);
   }
 
+  Future<void> _handlePrimaryLoginAction() async {
+    if (_shouldUseBiometricLoginShortcut) {
+      await _authenticateBiometric();
+      return;
+    }
+    await _login();
+  }
+
+  Widget? _buildPrimaryLoginIcon() {
+    if (!_biometricAvailable) return null;
+
+    final isFaceBiometric = _biometricType == BiometricType.face;
+    final iconPath = isFaceBiometric
+        ? 'assets/icon/faceid.png'
+        : 'assets/icon/fingerprint.png';
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: Image.asset(
+        iconPath,
+        width: 22,
+        height: 22,
+        color: Colors.white,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context);
     final topInset = MediaQuery.of(context).padding.top;
+    final primaryLoginIcon = _buildPrimaryLoginIcon();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6FAFE),
@@ -390,7 +445,7 @@ class _LoginFormState extends State<LoginForm> {
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: _login,
+                            onPressed: _handlePrimaryLoginAction,
                             style: ElevatedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(
@@ -399,42 +454,23 @@ class _LoginFormState extends State<LoginForm> {
                               backgroundColor: AppColors.primaryColor,
                               elevation: 0,
                             ),
-                            child: Text(
-                              localizations.translate('login'),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                              ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (primaryLoginIcon != null) primaryLoginIcon,
+                                Text(
+                                  localizations.translate('login'),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        if (_biometricAvailable) ...[
-                          const SizedBox(height: 14),
-                          Center(
-                            child: TextButton.icon(
-                              onPressed: _authenticateBiometric,
-                              icon: Image.asset(
-                                _biometricType == BiometricType.face
-                                    ? 'assets/icon/faceid.png'
-                                    : 'assets/icon/fingerprint.png',
-                                color: AppColors.primaryColor,
-                                width: 26,
-                                height: 26,
-                              ),
-                              label: Text(
-                                localizations.translate('login'),
-                                style: const TextStyle(
-                                  color: AppColors.primaryColor,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.primaryColor,
-                              ),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -457,26 +493,79 @@ class _LoginFormState extends State<LoginForm> {
                   icon: Icons.lock_reset_rounded,
                 ),
                 const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pushReplacementNamed(context, '/homeGuest');
-                  },
-                  icon: const Icon(
-                    Icons.explore_outlined,
-                    color: AppColors.primaryColor,
-                  ),
-                  label: Text(
-                    localizations.translate('loginguest'),
-                    style: const TextStyle(
-                      color: AppColors.primaryColor,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primaryColor,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 10,
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () {
+                      Navigator.pushReplacementNamed(context, '/homeGuest');
+                    },
+                    child: Ink(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            AppColors.primaryColor.withValues(alpha: 0.08),
+                            AppColors.primaryLightColor.withValues(alpha: 0.14),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: AppColors.primaryColor.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(
+                              Icons.explore_outlined,
+                              color: AppColors.primaryColor,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  localizations.translate('guest_access_title'),
+                                  style: const TextStyle(
+                                    color: AppColors.primaryDarkColor,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  localizations.translate('guest_access_hint'),
+                                  style: const TextStyle(
+                                    color: AppColors.lightGray,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12,
+                                    height: 1.25,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            color: AppColors.primaryColor,
+                            size: 16,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -488,24 +577,26 @@ class _LoginFormState extends State<LoginForm> {
             Positioned.fill(
               child: Container(
                 color: Colors.transparent,
-              child: Center(
-                child: Container(
-                  width: 300,
-                  height: 300,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20.0),
-                    child: CustomLoadingIndicator(
-                      text: AppLocalizations.of(context).translate('loading'),
-                      myColor: AppColors.primaryColor,
+                child: Center(
+                  child: Container(
+                    width: 300,
+                    height: 300,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20.0),
+                      child: CustomLoadingIndicator(
+                        text: AppLocalizations.of(context).translate('loading'),
+                        slowText: AppLocalizations.of(context)
+                            .translate('loading_slow'),
+                        myColor: AppColors.primaryColor,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
             ),
         ],
       ),

@@ -32,8 +32,33 @@ class AppLocalizations {
     }
   }
 
-  String translate(String key) {
-    return _localizedStrings[key] ?? key;
+  String translate(String key, {String? fallback}) {
+    final translated = _localizedStrings[key];
+    if (translated != null && translated.isNotEmpty) {
+      return translated;
+    }
+
+    final resolvedFallback = fallback?.trim();
+    if (resolvedFallback != null && resolvedFallback.isNotEmpty) {
+      debugPrint('Missing localization for key "$key", using fallback.');
+      return resolvedFallback;
+    }
+
+    debugPrint('Missing localization for key "$key".');
+    return _humanizeKey(key);
+  }
+
+  String _humanizeKey(String key) {
+    final normalized = key
+        .replaceAll(RegExp(r'[_\-]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+
+    if (normalized.isEmpty) {
+      return key;
+    }
+
+    return normalized[0].toUpperCase() + normalized.substring(1);
   }
 }
 

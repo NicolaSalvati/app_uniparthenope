@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 Future<void> showCompactLoadingDialog(
   BuildContext context, {
   required String message,
+  String? slowMessage,
   Color color = AppColors.primaryColor,
 }) {
   return showDialog<void>(
@@ -26,8 +27,8 @@ Future<void> showCompactLoadingDialog(
           ),
           child: CustomLoadingIndicator(
             text: message,
+            slowText: slowMessage,
             myColor: color,
-            timeoutDuration: const Duration(minutes: 2),
           ),
         ),
       ),

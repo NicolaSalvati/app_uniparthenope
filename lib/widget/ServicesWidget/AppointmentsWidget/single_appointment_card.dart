@@ -318,6 +318,7 @@ class SingleAppointmentCard extends StatelessWidget {
     showCompactLoadingDialog(
       context,
       message: localizations.translate('cancel_reservation_loading'),
+      slowMessage: localizations.translate('cancel_reservation_loading_slow'),
     );
 
     try {

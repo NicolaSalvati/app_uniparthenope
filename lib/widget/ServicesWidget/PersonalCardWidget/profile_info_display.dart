@@ -53,11 +53,9 @@ class ProfileInfoDisplay extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
-                  index == 0
-                      ? FontAwesomeIcons.idCard
-                      : FontAwesomeIcons.graduationCap,
+                  index == 0 ? Icons.badge_outlined : Icons.school_outlined,
                   color: Colors.white,
-                  size: 18,
+                  size: 22,
                 ),
               ),
               const SizedBox(width: 12),
@@ -82,34 +80,58 @@ class ProfileInfoDisplay extends StatelessWidget {
                   if (userAnagrafe != null && authenticatedUser != null) ...[
                     if (index == 0) ...[
                       ProfileSingleInfoRow(
-                        icon: FontAwesomeIcons.fingerprint,
+                        icon: const FaIcon(
+                          FontAwesomeIcons.fingerprint,
+                          color: AppColors.primaryColor,
+                          size: 18,
+                        ),
                         label: localizations.translate('cf_label'),
                         value: userAnagrafe.codFis.toString(),
                       ),
                       ProfileSingleInfoRow(
-                        icon: FontAwesomeIcons.calendarDay,
+                        icon: const FaIcon(
+                          FontAwesomeIcons.calendarDay,
+                          color: AppColors.primaryColor,
+                          size: 18,
+                        ),
                         label: localizations.translate('dob_label'),
                         value: userAnagrafe.dataNascita!.split(" ")[0],
                       ),
                       ProfileSingleInfoRow(
-                        icon: FontAwesomeIcons.flag,
+                        icon: const FaIcon(
+                          FontAwesomeIcons.flag,
+                          color: AppColors.primaryColor,
+                          size: 18,
+                        ),
                         label: localizations.translate('nationality_label'),
                         value: toCamelCase(userAnagrafe.desCittadinanza ?? ''),
                       ),
                       ProfileSingleInfoRow(
-                        icon: FontAwesomeIcons.phone,
+                        icon: const FaIcon(
+                          FontAwesomeIcons.phone,
+                          color: AppColors.primaryColor,
+                          size: 18,
+                        ),
                         label: localizations.translate('phone_label'),
                         value: userAnagrafe.telRes.toString(),
                       ),
                     ],
                     if (index == 1) ...[
                       ProfileSingleInfoRow(
-                        icon: FontAwesomeIcons.user,
+                        icon: const FaIcon(
+                          FontAwesomeIcons.user,
+                          color: AppColors.primaryColor,
+                          size: 18,
+                        ),
                         label: localizations.translate('username_label'),
                         value: authenticatedUser.user.userId ?? '',
                       ),
                       ProfileSingleInfoRow(
-                        icon: FontAwesomeIcons.userTag,
+                        icon: const FaIcon(
+                          FontAwesomeIcons.userTag,
+                          color: AppColors.primaryColor,
+                          size: 18,
+                        ),
                         label: localizations.translate('role_label'),
                         value: role == 'Studenti'
                             ? (role ?? '')
@@ -117,17 +139,29 @@ class ProfileInfoDisplay extends StatelessWidget {
                       ),
                       if (role == 'Studenti' && selectedCareer != null) ...[
                         ProfileSingleInfoRow(
-                          icon: FontAwesomeIcons.hashtag,
+                          icon: const FaIcon(
+                            FontAwesomeIcons.hashtag,
+                            color: AppColors.primaryColor,
+                            size: 18,
+                          ),
                           label: localizations.translate('course_id_label'),
                           value: selectedCareer['cdsId'].toString(),
                         ),
                         ProfileSingleInfoRow(
-                          icon: FontAwesomeIcons.bookOpen,
+                          icon: const FaIcon(
+                            FontAwesomeIcons.bookOpen,
+                            color: AppColors.primaryColor,
+                            size: 18,
+                          ),
                           label: localizations.translate('course_label'),
                           value: toCamelCase(selectedCareer['cdsDes']),
                         ),
                         ProfileSingleInfoRow(
-                          icon: FontAwesomeIcons.envelope,
+                          icon: const FaIcon(
+                            FontAwesomeIcons.envelope,
+                            color: AppColors.primaryColor,
+                            size: 18,
+                          ),
                           label:
                               localizations.translate('university_email_label'),
                           value: userAnagrafe.emailAte ?? '',
@@ -136,17 +170,29 @@ class ProfileInfoDisplay extends StatelessWidget {
                       ],
                       if (role == 'Docenti') ...[
                         ProfileSingleInfoRow(
-                          icon: FontAwesomeIcons.chalkboardUser,
+                          icon: const FaIcon(
+                            FontAwesomeIcons.chalkboardUser,
+                            color: AppColors.primaryColor,
+                            size: 18,
+                          ),
                           label: localizations.translate('teacher_id_label'),
                           value: authenticatedUser.user.docenteId.toString(),
                         ),
                         ProfileSingleInfoRow(
-                          icon: FontAwesomeIcons.layerGroup,
+                          icon: const FaIcon(
+                            FontAwesomeIcons.layerGroup,
+                            color: AppColors.primaryColor,
+                            size: 18,
+                          ),
                           label: localizations.translate('sector_label'),
                           value: toCamelCase(userAnagrafe.settore.toString()),
                         ),
                         ProfileSingleInfoRow(
-                          icon: FontAwesomeIcons.envelope,
+                          icon: const FaIcon(
+                            FontAwesomeIcons.envelope,
+                            color: AppColors.primaryColor,
+                            size: 18,
+                          ),
                           label:
                               localizations.translate('university_email_label'),
                           value: userAnagrafe.emailAte ?? '',

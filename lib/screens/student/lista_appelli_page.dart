@@ -46,7 +46,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
   /// Carica gli appelli dall'API
   ///
   /// Recupera dati da AuthProvider e ExamProvider, quindi chiama il provider
-  Future<void> _loadAppelli() async {
+  Future<void> _loadAppelli({bool forceRefresh = false}) async {
     if (_isInitialized) return;
     _lastLoadStartedAt = DateTime.now();
 
@@ -68,6 +68,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
       examSessionContext.password,
       examSessionContext.cdsId,
       examSessionContext.courseList,
+      forceRefresh: forceRefresh,
     );
   }
 
@@ -76,14 +77,16 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     dynamic user,
     String password,
     int cdsId,
-    dynamic courseList,
-  ) async {
+    dynamic courseList, {
+    bool forceRefresh = false,
+  }) async {
     try {
       await checkExamProvider.fetchAllAppelliStudent(
         userId: user.userId!,
         password: password,
         cdsId: cdsId,
         courseList: courseList,
+        forceRefresh: forceRefresh,
       );
 
       if (mounted) {
@@ -135,6 +138,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
       showCompactLoadingDialog(
         context,
         message: AppLocalizations.of(context).translate('booking_exam_loading'),
+        slowMessage:
+            AppLocalizations.of(context).translate('booking_exam_loading_slow'),
       );
     }
 
@@ -483,6 +488,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
       return Center(
         child: CustomLoadingIndicator(
           text: localizations.translate('loading_exams'),
+          slowText: localizations.translate('loading_exams_slow'),
           myColor: AppColors.primaryColor,
         ),
       );
@@ -492,6 +498,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
       return Center(
         child: CustomLoadingIndicator(
           text: localizations.translate('loading_exams'),
+          slowText: localizations.translate('loading_exams_slow'),
           myColor: AppColors.primaryColor,
         ),
       );
@@ -503,7 +510,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
           setState(() {
             _isInitialized = false;
           });
-          return _loadAppelli();
+          return _loadAppelli(forceRefresh: true);
         },
         child: ListView(
           physics: const ClampingScrollPhysics(),
@@ -555,7 +562,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                 setState(() {
                   _isInitialized = false;
                 });
-                _loadAppelli();
+                _loadAppelli(forceRefresh: true);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryColor,
@@ -607,7 +614,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
         setState(() {
           _isInitialized = false;
         });
-        return _loadAppelli();
+        return _loadAppelli(forceRefresh: true);
       },
       child: ListView(
         physics: const ClampingScrollPhysics(),
@@ -816,7 +823,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: AppColors.textColor.withValues(alpha: 0.62),
+                              color:
+                                  AppColors.textColor.withValues(alpha: 0.62),
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -853,7 +861,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     );
   }
 
-  Widget _buildLegacyExamSection(String examName, List<CheckAppello> appelliEsame) {
+  Widget _buildLegacyExamSection(
+      String examName, List<CheckAppello> appelliEsame) {
     final isExpanded = _expandedExams.contains(examName);
 
     return AnimatedContainer(
@@ -994,7 +1003,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
       decoration: BoxDecoration(
         color: const Color(0xFFF8FBFF),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primaryColor.withValues(alpha: 0.10)),
+        border:
+            Border.all(color: AppColors.primaryColor.withValues(alpha: 0.10)),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -1235,7 +1245,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
 
   String _buildExamSectionSubtitle(List<CheckAppello> appelliEsame) {
     if (appelliEsame.isEmpty) {
-      return AppLocalizations.of(context).translate('exam_sessions_expand_hint');
+      return AppLocalizations.of(context)
+          .translate('exam_sessions_expand_hint');
     }
 
     final first = appelliEsame.first;

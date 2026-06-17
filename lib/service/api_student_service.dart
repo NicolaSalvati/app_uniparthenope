@@ -72,10 +72,18 @@ class ApiStudentService {
       final url = Uri.parse(
           '$baseUrl/UniparthenopeApp/v1/students/average/$matId/$averageType');
 
+      AppLogger.info(
+        'AVERAGE API start type=$averageType matId=$matId userId=$userId url=$url',
+      );
+
       final response = await http.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
       });
+
+      AppLogger.info(
+        'AVERAGE API response type=$averageType status=${response.statusCode} body=${response.body.length > 300 ? response.body.substring(0, 300) : response.body}',
+      );
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);
@@ -388,8 +396,31 @@ class ApiStudentService {
 
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
-      LecturesInfo.fromJson(data);
-      return data;
+      if (data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(LecturesInfo.fromJson)
+            .toList();
+      }
+
+      if (data is Map<String, dynamic>) {
+        final lecturesPayload =
+            data['lectures'] ?? data['data'] ?? data['items'];
+        if (lecturesPayload is List) {
+          return lecturesPayload
+              .whereType<Map<String, dynamic>>()
+              .map(LecturesInfo.fromJson)
+              .toList();
+        }
+
+        if (lecturesPayload is Map<String, dynamic>) {
+          return [LecturesInfo.fromJson(lecturesPayload)];
+        }
+
+        return [LecturesInfo.fromJson(data)];
+      }
+
+      return const <LecturesInfo>[];
     } else if (response.statusCode == 500) {
       throw Exception(
           'Errore del SERVER durante il caricamento delle lezioni dello studente');
