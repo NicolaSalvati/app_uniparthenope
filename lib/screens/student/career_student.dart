@@ -1,16 +1,15 @@
-import 'package:appuniparthenope/app_localizations.dart';
-import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
-import 'package:appuniparthenope/widget/ServicesWidget/CareerWidget/total_exam_student_card.dart';
-import 'package:appuniparthenope/widget/ServicesWidget/CareerWidget/single_exam_card.dart';
-import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
-import 'package:appuniparthenope/widget/navbar.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../model/studentService/exam_data.dart';
 import '../../provider/auth_provider.dart';
-import '../../provider/bottom_nav_bar_provider.dart';
+import '../../theme/redesign_colors.dart';
+import '../../theme/redesign_text.dart';
 import '../../widget/custom_loading_indicator.dart';
+import '../../widget/redesign/hero_header.dart';
+import '../../widget/redesign/r_nav_router.dart';
+import '../../widget/redesign/r_navbar.dart';
 
 class StudentCarrerPage extends StatefulWidget {
   const StudentCarrerPage({super.key});
@@ -20,275 +19,245 @@ class StudentCarrerPage extends StatefulWidget {
 }
 
 class _StudentCarrerPageState extends State<StudentCarrerPage> {
-  static const bool _useModernCareerExperience = true;
-  static const double _careerListBottomSpacing = 20;
-
-  @override
-  void initState() {
-    super.initState();
-    // Aggiorna l'indice della bottom nav bar dopo il build
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        Provider.of<BottomNavBarProvider>(context, listen: false)
-            .updateIndex(0);
-      }
-    });
-  }
+  int _selectedYear = 1;
 
   @override
   Widget build(BuildContext context) {
-    final authenticatedUser =
-        Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
+    final selectedCareer =
+        Provider.of<AuthProvider>(context, listen: false).selectedCareer;
     final totalExamStats =
         Provider.of<ExamDataProvider>(context).totalExamStudent;
-    final aritmeticAverageStats =
-        Provider.of<ExamDataProvider>(context).aritmeticAverageStatsStudent;
     final weightedAverageStats =
         Provider.of<ExamDataProvider>(context).weightedAverageStatsStudent;
     final allExamInfo = Provider.of<ExamDataProvider>(context).allExamStudent;
-    final averageLoadWarningKey =
-        Provider.of<ExamDataProvider>(context).averageLoadWarningKey;
-    final resolvedTotalExamStats =
-        _resolveTotalExamStats(totalExamStats, allExamInfo);
-    final resolvedWeightedAverageStats =
-        _resolveAverageStats(weightedAverageStats);
 
-    // Verifica lo stato della carriera
-    CareerState careerState = checkCareerState(
-      totalExamStats: totalExamStats,
-      aritmeticAverageStats: aritmeticAverageStats,
-      weightedAverageStats: weightedAverageStats,
-      allExamInfo: allExamInfo,
-    );
+    CareerState careerState = checkCareerState(allExamInfo: allExamInfo);
 
-    // In base allo stato, mostra il contenuto corretto
-    switch (careerState) {
-      case CareerState.loading:
-        return Scaffold(
-          appBar:
-              NavbarComponent(role: authenticatedUser!.user.grpDes.toString()),
-          body: Center(
+    return Scaffold(
+      backgroundColor: RColors.parchment,
+      extendBody: true,
+      body: switch (careerState) {
+        CareerState.loading => const Center(
             child: CustomLoadingIndicator(
-              text: AppLocalizations.of(context).translate('loading_career'),
-              slowText:
-                  AppLocalizations.of(context).translate('loading_career_slow'),
-              myColor: AppColors.primaryColor,
+              text: 'Caricamento libretto…',
+              myColor: RColors.azzurroDeep,
             ),
           ),
-          bottomNavigationBar: const BottomNavBarComponent(),
-        );
-      case CareerState.empty:
-        return Scaffold(
-          appBar: const NavbarComponent(),
-          body: Column(
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              const SizedBox(height: 80),
-              Center(
-                child: Card(
-                  margin: const EdgeInsets.symmetric(horizontal: 20),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 5,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
+        CareerState.empty => _buildEmpty(context, selectedCareer),
+        CareerState.populated => _buildLibretto(
+            context,
+            cdsDes: selectedCareer?['cdsDes']?.toString() ?? '',
+            totalExamStats: _resolveTotalExamStats(totalExamStats, allExamInfo),
+            weightedAverageStats: weightedAverageStats,
+            allExamInfo: allExamInfo!,
+          ),
+      },
+      bottomNavigationBar: RNavBar(
+        current: RNavTab.libretto,
+        onTap: (tab) => handleRNavTap(context, RNavTab.libretto, tab),
+      ),
+    );
+  }
+
+  Widget _buildEmpty(BuildContext context, Map<String, dynamic>? career) {
+    return RHeroHeader(
+      eyebrow: (career?['cdsDes'] ?? '').toString(),
+      title: 'Libretto',
+      child: Padding(
+        padding: const EdgeInsets.only(top: 40),
+        child: Column(
+          children: [
+            const Icon(Icons.school_outlined, color: Colors.white, size: 40),
+            const SizedBox(height: 14),
+            Text('Nessun esame nel libretto',
+                style: RText.sans(
+                    size: 13, weight: FontWeight.w600, color: Colors.white)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLibretto(
+    BuildContext context, {
+    required String cdsDes,
+    required _CareerSummaryData totalExamStats,
+    required dynamic weightedAverageStats,
+    required List<ExamData> allExamInfo,
+  }) {
+    final years = allExamInfo.map((e) => e.annoId ?? 1).toSet().toList()
+      ..sort();
+    if (years.isEmpty) years.add(1);
+    if (!years.contains(_selectedYear)) _selectedYear = years.first;
+
+    final examsForYear =
+        allExamInfo.where((e) => (e.annoId ?? 1) == _selectedYear).toList()
+          ..sort((a, b) {
+            final da = _parseExamDate(a.status.data);
+            final db = _parseExamDate(b.status.data);
+            if (da == null && db == null) return 0;
+            if (da == null) return 1;
+            if (db == null) return -1;
+            return da.compareTo(db);
+          });
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RHeroHeader(eyebrow: cdsDes, title: 'Libretto'),
+          Transform.translate(
+            offset: const Offset(0, -20),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+              decoration: BoxDecoration(
+                color: RColors.card,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: RColors.shadow,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: RColors.goldPale,
+                      border: Border.all(color: RColors.gold, width: 2),
+                    ),
+                    alignment: Alignment.center,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.school,
-                          size: 50,
-                          color: Colors.orangeAccent,
-                        ),
-                        const SizedBox(height: 15),
-                        Text(
-                          AppLocalizations.of(context).translate('empty_exam'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.detailsColor,
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                  text: '${totalExamStats.cfuPar.toInt()}',
+                                  style: RText.fraunces(
+                                      size: 18, weight: FontWeight.w700)),
+                              TextSpan(
+                                  text: '/${totalExamStats.cfuTot.toInt()}',
+                                  style: RText.sans(
+                                      size: 11, color: RColors.inkSoft)),
+                            ],
                           ),
+                        ),
+                        Text('CFU',
+                            style: RText.sans(
+                                size: 7,
+                                weight: FontWeight.w700,
+                                color: RColors.gold,
+                                letterSpacing: 0.6)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _FactRow(
+                          label: 'Media aritmetica',
+                          value: _formatAverageTrenta(weightedAverageStats),
+                          suffix: '/30',
+                        ),
+                        _FactRow(
+                          label: 'Media ponderata',
+                          value: _formatAverageTrenta(weightedAverageStats),
+                          suffix: '/30',
+                        ),
+                        _FactRow(
+                          label: 'Esami sostenuti',
+                          value: '${totalExamStats.numAdSuperate}',
+                          suffix: '/${totalExamStats.totAdSuperate}',
+                          last: true,
                         ),
                       ],
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-          bottomNavigationBar: const BottomNavBarComponent(),
-        );
-      case CareerState.populated:
-        return Scaffold(
-          appBar: const NavbarComponent(),
-          body: _useModernCareerExperience
-              ? _buildModernCareer(
-                  context,
-                  totalExamStats: resolvedTotalExamStats,
-                  weightedAverageStats: resolvedWeightedAverageStats,
-                  allExamInfo: allExamInfo!,
-                  averageLoadWarningKey: averageLoadWarningKey,
-                )
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    if (averageLoadWarningKey != null)
-                      _CareerWarningBanner(
-                        message: AppLocalizations.of(context)
-                            .translate(averageLoadWarningKey),
-                      ),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: TotalExamStudentCard(
-                        mediaTrentesimi:
-                            _formatAverageTrenta(weightedAverageStats),
-                        mediaCentesimi:
-                            _formatAverageCentodieci(weightedAverageStats),
-                        totTrentesimi:
-                            _formatAverageBaseTrenta(weightedAverageStats),
-                        totCentesimi:
-                            _formatAverageBaseCentodieci(weightedAverageStats),
-                        cfuPar: '${resolvedTotalExamStats.cfuPar.toInt()}',
-                        cfuTot: '${resolvedTotalExamStats.cfuTot.toInt()}',
-                        examSuperati: resolvedTotalExamStats.numAdSuperate,
-                        examTotali: resolvedTotalExamStats.totAdSuperate,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: ListView.builder(
-                        physics: const ClampingScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          0,
-                          16,
-                          kBottomNavigationBarHeight +
-                              MediaQuery.viewPaddingOf(context).bottom +
-                              _careerListBottomSpacing,
+                    for (final y in years)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: _YearTab(
+                          label: '$y° anno',
+                          active: y == _selectedYear,
+                          onTap: () => setState(() => _selectedYear = y),
                         ),
-                        itemCount: allExamInfo!.length,
-                        itemBuilder: (context, index) {
-                          final singleExam = allExamInfo[index];
-                          Color colorCard = singleExam.status.esito != "S"
-                              ? const Color.fromARGB(255, 159, 158, 158)
-                              : AppColors.primaryColor;
-                          String voteExam = singleExam.status.esito != "S"
-                              ? "??"
-                              : singleExam.status.voto != null
-                                  ? singleExam.status.voto!.toInt().toString()
-                                  : "OK";
-                          bool withHonors = singleExam.status.lode == 1;
-                          return SingleExamCard(
-                            key: UniqueKey(),
-                            index: index + 1,
-                            cfuExam: singleExam.cfu!.toInt().toString(),
-                            titleExam: singleExam.nome.toString(),
-                            dateExam: singleExam.status.data != ""
-                                ? '- ${AppLocalizations.of(context).translate('completed')}: ${singleExam.status.data!.toString().split(" ")[0]}'
-                                : "",
-                            voteExam: voteExam,
-                            colorCard: colorCard,
-                            withHonors: withHonors,
-                          );
-                        },
                       ),
-                    ),
                   ],
                 ),
-          bottomNavigationBar: const BottomNavBarComponent(),
-        );
-    }
-  }
-
-  Widget _buildModernCareer(
-    BuildContext context, {
-    required dynamic totalExamStats,
-    required dynamic weightedAverageStats,
-    required List<dynamic> allExamInfo,
-    required String? averageLoadWarningKey,
-  }) {
-    return Column(
-      children: [
-        if (averageLoadWarningKey != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: _CareerWarningBanner(
-              message:
-                  AppLocalizations.of(context).translate(averageLoadWarningKey),
+                Container(
+                  decoration: BoxDecoration(
+                    color: RColors.card,
+                    border: Border.all(color: RColors.line),
+                    borderRadius: const BorderRadius.only(
+                      topRight: Radius.circular(16),
+                      bottomLeft: Radius.circular(16),
+                      bottomRight: Radius.circular(16),
+                    ),
+                    boxShadow: RColors.shadow,
+                  ),
+                  child: examsForYear.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            'Nessun esame per questo anno.',
+                            textAlign: TextAlign.center,
+                            style:
+                                RText.sans(size: 12, color: RColors.inkSoft),
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            for (int i = 0; i < examsForYear.length; i++)
+                              _ExamRow(
+                                exam: examsForYear[i],
+                                isLast: i == examsForYear.length - 1,
+                              ),
+                          ],
+                        ),
+                ),
+              ],
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
-          child: TotalExamStudentCard(
-            mediaTrentesimi: _formatAverageTrenta(weightedAverageStats),
-            mediaCentesimi: _formatAverageCentodieci(weightedAverageStats),
-            totTrentesimi: _formatAverageBaseTrenta(weightedAverageStats),
-            totCentesimi: _formatAverageBaseCentodieci(weightedAverageStats),
-            cfuPar: '${(totalExamStats.cfuPar as num).toInt()}',
-            cfuTot: '${(totalExamStats.cfuTot as num).toInt()}',
-            examSuperati: totalExamStats.numAdSuperate,
-            examTotali: totalExamStats.totAdSuperate,
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            physics: const ClampingScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              16,
-              0,
-              16,
-              kBottomNavigationBarHeight +
-                  MediaQuery.viewPaddingOf(context).bottom +
-                  _careerListBottomSpacing,
-            ),
-            itemCount: allExamInfo.length,
-            itemBuilder: (context, index) {
-              final singleExam = allExamInfo[index];
-              final isPassed = singleExam.status.esito == "S";
-              final withHonors = singleExam.status.lode == 1;
-              final voteExam = !isPassed
-                  ? "??"
-                  : singleExam.status.voto != null
-                      ? singleExam.status.voto!.toInt().toString()
-                      : "OK";
-              final completedDate = singleExam.status.data != ""
-                  ? singleExam.status.data!.toString().split(" ")[0]
-                  : null;
-
-              return _ModernCareerExamCard(
-                titleExam: singleExam.nome.toString(),
-                cfuExam: singleExam.cfu!.toInt().toString(),
-                voteExam: voteExam,
-                isPassed: isPassed,
-                withHonors: withHonors,
-                completedDate: completedDate,
-              );
-            },
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  dynamic _resolveTotalExamStats(
+  _CareerSummaryData _resolveTotalExamStats(
     dynamic totalExamStats,
-    List<dynamic>? allExamInfo,
+    List<ExamData>? allExamInfo,
   ) {
-    if (totalExamStats != null) return totalExamStats;
+    if (totalExamStats != null) {
+      return _CareerSummaryData(
+        totAdSuperate: totalExamStats.totAdSuperate,
+        numAdSuperate: totalExamStats.numAdSuperate,
+        cfuPar: totalExamStats.cfuPar,
+        cfuTot: totalExamStats.cfuTot,
+      );
+    }
 
-    final exams = allExamInfo ?? const [];
+    final exams = allExamInfo ?? const <ExamData>[];
     final passedExams =
         exams.where((exam) => exam.status.esito == 'S').toList(growable: false);
     final completedCfu = passedExams.fold<double>(
       0,
-      (sum, exam) => sum + ((exam.cfu as num?)?.toDouble() ?? 0),
+      (sum, exam) => sum + (exam.cfu ?? 0),
     );
-    final totalCfu = exams.fold<double>(
-      0,
-      (sum, exam) => sum + ((exam.cfu as num?)?.toDouble() ?? 0),
-    );
+    final totalCfu = exams.fold<double>(0, (sum, exam) => sum + (exam.cfu ?? 0));
 
     return _CareerSummaryData(
       totAdSuperate: exams.length,
@@ -298,47 +267,17 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
     );
   }
 
-  dynamic _resolveAverageStats(dynamic weightedAverageStats) {
-    return weightedAverageStats;
-  }
-
   String _formatAverageTrenta(dynamic weightedAverageStats) {
-    if (weightedAverageStats == null) return '--';
-    return (weightedAverageStats.trenta as num).toStringAsFixed(1);
-  }
-
-  String _formatAverageCentodieci(dynamic weightedAverageStats) {
-    if (weightedAverageStats == null) return '--';
-    return (weightedAverageStats.centodieci as num).toStringAsFixed(1);
-  }
-
-  String _formatAverageBaseTrenta(dynamic weightedAverageStats) {
-    if (weightedAverageStats == null) return '30';
-    return weightedAverageStats.baseTrenta.toString();
-  }
-
-  String _formatAverageBaseCentodieci(dynamic weightedAverageStats) {
-    if (weightedAverageStats == null) return '110';
-    return weightedAverageStats.baseCentodieci.toString();
+    if (weightedAverageStats == null) return '—';
+    return (weightedAverageStats.trenta as num).toStringAsFixed(2);
   }
 }
 
 enum CareerState { loading, empty, populated }
 
-CareerState checkCareerState({
-  required dynamic totalExamStats,
-  required dynamic aritmeticAverageStats,
-  required dynamic weightedAverageStats,
-  required dynamic allExamInfo,
-}) {
-  if (allExamInfo == null) {
-    return CareerState.loading;
-  }
-
-  if (allExamInfo.isEmpty) {
-    return CareerState.empty;
-  }
-
+CareerState checkCareerState({required List<ExamData>? allExamInfo}) {
+  if (allExamInfo == null) return CareerState.loading;
+  if (allExamInfo.isEmpty) return CareerState.empty;
   return CareerState.populated;
 }
 
@@ -356,216 +295,229 @@ class _CareerSummaryData {
   });
 }
 
-class _CareerWarningBanner extends StatelessWidget {
-  final String message;
+class _FactRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final String suffix;
+  final bool last;
 
-  const _CareerWarningBanner({required this.message});
+  const _FactRow({
+    required this.label,
+    required this.value,
+    required this.suffix,
+    this.last = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF7E8),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF3C46D)),
+        border: last
+            ? null
+            : const Border(bottom: BorderSide(color: RColors.line)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label,
+              style: RText.sans(
+                  size: 10.5, weight: FontWeight.w600, color: RColors.inkSoft)),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                    text: value,
+                    style: RText.fraunces(size: 14.5, weight: FontWeight.w700)),
+                TextSpan(
+                    text: suffix,
+                    style:
+                        RText.sans(size: 9.5, color: RColors.inkSoft)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _YearTab extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _YearTab(
+      {required this.label, required this.active, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 13),
+        decoration: BoxDecoration(
+          color: active ? RColors.card : RColors.goldPale,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          border: active
+              ? const Border(
+                  left: BorderSide(color: RColors.line),
+                  top: BorderSide(color: RColors.line),
+                  right: BorderSide(color: RColors.line),
+                )
+              : null,
+        ),
+        child: Text(label,
+            style: RText.sans(
+                size: 12.5,
+                weight: FontWeight.w700,
+                color: active ? RColors.ink : RColors.inkSoft)),
+      ),
+    );
+  }
+}
+
+enum _ExamKind { pass, lode, ok, corso }
+
+class _ExamRow extends StatelessWidget {
+  final ExamData exam;
+  final bool isLast;
+
+  const _ExamRow({required this.exam, required this.isLast});
+
+  _ExamKind get _kind {
+    if (exam.status.esito != 'S') return _ExamKind.corso;
+    if (exam.status.lode == 1) return _ExamKind.lode;
+    if (exam.status.voto == null) return _ExamKind.ok;
+    return _ExamKind.pass;
+  }
+
+  Color get _accent {
+    switch (_kind) {
+      case _ExamKind.pass:
+        return RColors.sage;
+      case _ExamKind.lode:
+        return const Color(0xFF2E5F45);
+      case _ExamKind.ok:
+        return RColors.azzurro;
+      case _ExamKind.corso:
+        return RColors.gold;
+    }
+  }
+
+  String get _badge {
+    switch (_kind) {
+      case _ExamKind.pass:
+        return exam.status.voto?.toInt().toString() ?? '—';
+      case _ExamKind.lode:
+        return '30L';
+      case _ExamKind.ok:
+        return 'OK';
+      case _ExamKind.corso:
+        return '—';
+    }
+  }
+
+  String get _statusLabel {
+    switch (_kind) {
+      case _ExamKind.pass:
+        return 'Superato';
+      case _ExamKind.lode:
+        return 'Con lode';
+      case _ExamKind.ok:
+        return 'Superato';
+      case _ExamKind.corso:
+        return 'In corso';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final date = _parseExamDate(exam.status.data);
+    final dateLabel = date != null ? _formatItalianDate(date) : null;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: _accent.withValues(alpha: 0.06),
+        border: isLast
+            ? null
+            : const Border(bottom: BorderSide(color: RColors.line)),
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.info_outline,
-            color: Color(0xFF9A6700),
-            size: 18,
+          Container(width: 4, height: 52, color: _accent),
+          const SizedBox(width: 10),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: _kind == _ExamKind.corso ? Colors.white : _accent,
+              borderRadius: BorderRadius.circular(10),
+              border: _kind == _ExamKind.corso
+                  ? Border.all(color: RColors.gold, width: 1.5)
+                  : null,
+            ),
+            alignment: Alignment.center,
+            child: Text(_badge,
+                style: RText.fraunces(
+                  size: 12.5,
+                  weight: FontWeight.w700,
+                  color: _kind == _ExamKind.corso ? RColors.gold : Colors.white,
+                )),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: Color(0xFF7A5100),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModernCareerExamCard extends StatelessWidget {
-  final String titleExam;
-  final String cfuExam;
-  final String voteExam;
-  final bool isPassed;
-  final bool withHonors;
-  final String? completedDate;
-
-  const _ModernCareerExamCard({
-    required this.titleExam,
-    required this.cfuExam,
-    required this.voteExam,
-    required this.isPassed,
-    required this.withHonors,
-    required this.completedDate,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final statusColor = isPassed ? AppColors.primaryColor : AppColors.lightGray;
-    final accentColor = !isPassed
-        ? AppColors.lightGray
-        : withHonors
-            ? AppColors.successColor
-            : AppColors.detailsColor;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: statusColor.withValues(alpha: 0.12)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryDarkColor.withValues(alpha: 0.07),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Center(
-                    child: Text(
-                      withHonors ? '30L' : voteExam,
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(exam.nome ?? '',
+                      style:
+                          RText.fraunces(size: 13, weight: FontWeight.w700)),
+                  Text.rich(
+                    TextSpan(
+                      style: RText.sans(size: 10.5, color: RColors.inkSoft),
+                      children: [
+                        if (dateLabel != null) TextSpan(text: '$dateLabel · '),
+                        TextSpan(
+                          text: _statusLabel,
+                          style: RText.sans(
+                              size: 10.5, weight: FontWeight.w700, color: _accent),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        titleExam.split(' CFU').first,
-                        style: const TextStyle(
-                          color: AppColors.primaryDarkColor,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _CareerMetaChip(
-                            icon: Icons.workspace_premium_outlined,
-                            text: '$cfuExam CFU',
-                          ),
-                          _CareerMetaChip(
-                            icon: isPassed
-                                ? Icons.check_circle_outline_rounded
-                                : Icons.hourglass_bottom_rounded,
-                            text: !isPassed
-                                ? AppLocalizations.of(context)
-                                    .translate('exam_pending_state')
-                                : withHonors
-                                    ? AppLocalizations.of(context)
-                                        .translate('exam_honors_state')
-                                    : AppLocalizations.of(context)
-                                        .translate('exam_passed_state'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (completedDate != null && completedDate!.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: (isPassed
-                          ? AppColors.successColor
-                          : AppColors.primaryColor)
-                      .withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  '${AppLocalizations.of(context).translate('completed')}: $completedDate',
-                  style: TextStyle(
-                    color: isPassed
-                        ? AppColors.successColor
-                        : AppColors.primaryDarkColor,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                ],
               ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CareerMetaChip extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _CareerMetaChip({
-    required this.icon,
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.primaryColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: AppColors.primaryColor, size: 15),
-          const SizedBox(width: 6),
-          Text(
-            text,
-            style: const TextStyle(
-              color: AppColors.primaryDarkColor,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Text('${exam.cfu?.toInt() ?? 0} CFU',
+                style: RText.sans(
+                    size: 10.5, weight: FontWeight.w700, color: RColors.inkSoft)),
           ),
         ],
       ),
     );
   }
+}
+
+DateTime? _parseExamDate(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return null;
+  try {
+    return DateTime.tryParse(raw.trim().split(' ').first);
+  } catch (_) {
+    return null;
+  }
+}
+
+String _formatItalianDate(DateTime date) {
+  const months = [
+    'gen', 'feb', 'mar', 'apr', 'mag', 'giu',
+    'lug', 'ago', 'set', 'ott', 'nov', 'dic',
+  ];
+  return '${date.day} ${months[date.month - 1]} ${date.year}';
 }

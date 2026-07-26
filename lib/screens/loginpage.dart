@@ -238,11 +238,9 @@ class _LoginFormState extends State<LoginForm> {
       backgroundColor: RColors.parchment,
       body: Stack(
         children: [
-          SafeArea(
-            bottom: false,
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
+          SingleChildScrollView(
+            child: Column(
+              children: [
                   // ---- login-hero ----
                   SizedBox(
                     height: 280,
@@ -263,48 +261,51 @@ class _LoginFormState extends State<LoginForm> {
                               size: Size(double.infinity, 110),
                             ),
                           ),
-                          Column(
-                            children: [
-                              const SizedBox(height: 26),
-                              Container(
-                                width: 74,
-                                height: 74,
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: RColors.goldSoft,
-                                    width: 1.5,
+                          SafeArea(
+                            bottom: false,
+                            child: Column(
+                              children: [
+                                const SizedBox(height: 10),
+                                Container(
+                                  width: 74,
+                                  height: 74,
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: RColors.goldSoft,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Image.asset(
+                                    'assets/logoWhite.png',
+                                    color: Colors.white,
                                   ),
                                 ),
-                                child: Image.asset(
-                                  'assets/logoWhite.png',
-                                  color: Colors.white,
+                                const SizedBox(height: 14),
+                                Text(
+                                  'Università degli Studi di Napoli'
+                                      .toUpperCase(),
+                                  textAlign: TextAlign.center,
+                                  style: RText.sans(
+                                    size: 10.5,
+                                    weight: FontWeight.w700,
+                                    color: Colors.white.withValues(alpha: 0.6),
+                                    letterSpacing: 1.4,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 14),
-                              Text(
-                                'Università degli Studi di Napoli'
-                                    .toUpperCase(),
-                                textAlign: TextAlign.center,
-                                style: RText.sans(
-                                  size: 10.5,
-                                  weight: FontWeight.w700,
-                                  color: Colors.white.withValues(alpha: 0.6),
-                                  letterSpacing: 1.4,
+                                const SizedBox(height: 5),
+                                Text('Parthenope', style: RText.heroTitle()),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Accedi al tuo account',
+                                  style: RText.sans(
+                                    size: 11.5,
+                                    color: Colors.white.withValues(alpha: 0.55),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text('Parthenope', style: RText.heroTitle()),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Accedi al tuo account',
-                                style: RText.sans(
-                                  size: 11.5,
-                                  color: Colors.white.withValues(alpha: 0.55),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -505,7 +506,6 @@ class _LoginFormState extends State<LoginForm> {
                 ],
               ),
             ),
-          ),
           if (_loading)
             Positioned.fill(
               child: Container(
