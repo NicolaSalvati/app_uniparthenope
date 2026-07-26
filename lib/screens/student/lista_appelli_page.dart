@@ -495,17 +495,17 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
       extendBody: true,
       body: RefreshIndicator(
         onRefresh: () => _loadAppelliForced(),
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: RHeroHeader(
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RHeroHeader(
                 eyebrow: 'Area studente',
                 title: 'Bacheca Esami',
                 bottomSpace: 30,
               ),
-            ),
-            SliverToBoxAdapter(
-              child: Transform.translate(
+              Transform.translate(
                 offset: const Offset(0, -20),
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -539,10 +539,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                   ),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
-              sliver: SliverToBoxAdapter(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
                 child: Builder(builder: (context) {
                   if (_selectedSegment == 1) {
                     return Column(
@@ -658,8 +656,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                   );
                 }),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: RNavBar(
@@ -759,7 +757,7 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _CourseGroupCard extends StatelessWidget {
+class _CourseGroupCard extends StatefulWidget {
   final String examName;
   final List<CheckAppello> appelli;
   final ValueChanged<CheckAppello> onBook;
@@ -771,7 +769,20 @@ class _CourseGroupCard extends StatelessWidget {
   });
 
   @override
+  State<_CourseGroupCard> createState() => _CourseGroupCardState();
+}
+
+class _CourseGroupCardState extends State<_CourseGroupCard> {
+  static const int _collapsedCount = 2;
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final appelli = widget.appelli;
+    final hasMore = appelli.length > _collapsedCount;
+    final visibleCount =
+        _expanded || !hasMore ? appelli.length : _collapsedCount;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
@@ -809,7 +820,7 @@ class _CourseGroupCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(examName,
+                      Text(widget.examName,
                           style:
                               RText.fraunces(size: 14, weight: FontWeight.w600)),
                       if (appelli.first.docenteCompleto != null)
@@ -822,12 +833,47 @@ class _CourseGroupCard extends StatelessWidget {
               ],
             ),
           ),
-          for (int i = 0; i < appelli.length; i++)
+          for (int i = 0; i < visibleCount; i++)
             _AppelloRow(
               appello: appelli[i],
               isFirst: i == 0,
               label: i == 0 ? 'Prima data disponibile' : 'Data disponibile',
-              onBook: () => onBook(appelli[i]),
+              onBook: () => widget.onBook(appelli[i]),
+            ),
+          if (hasMore)
+            InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(18)),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: RColors.line)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      _expanded
+                          ? 'Mostra meno'
+                          : 'Mostra altre ${appelli.length - _collapsedCount} date',
+                      style: RText.sans(
+                          size: 11.5,
+                          weight: FontWeight.w700,
+                          color: RColors.azzurroDeep),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      _expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: RColors.azzurroDeep,
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),

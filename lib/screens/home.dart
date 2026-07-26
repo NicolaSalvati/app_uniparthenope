@@ -233,6 +233,7 @@ class _HomePageState extends State<HomePage> {
       matricola: selectedCareer?['matricola']?.toString() ?? '—',
       annoCorso:
           selectedCareer?['dettaglioTratto']?['annoCorso']?.toString(),
+      onAvatarTap: profileTap,
     );
   }
 }
@@ -244,6 +245,7 @@ class _RStudentHome extends StatelessWidget {
   final String cdsDes;
   final String matricola;
   final String? annoCorso;
+  final VoidCallback onAvatarTap;
 
   const _RStudentHome({
     required this.firstName,
@@ -252,6 +254,7 @@ class _RStudentHome extends StatelessWidget {
     required this.cdsDes,
     required this.matricola,
     required this.annoCorso,
+    required this.onAvatarTap,
   });
 
   String get _greeting {
@@ -304,6 +307,7 @@ class _RStudentHome extends StatelessWidget {
               fullName: '$firstName $lastName'.trim(),
               cdsDes: cdsDes,
               profileImage: profileImage,
+              onAvatarTap: onAvatarTap,
             ),
 
             // ---- id-card ----
@@ -484,12 +488,14 @@ class _HomeHeroContent extends StatelessWidget {
   final String fullName;
   final String cdsDes;
   final String? profileImage;
+  final VoidCallback onAvatarTap;
 
   const _HomeHeroContent({
     required this.greeting,
     required this.fullName,
     required this.cdsDes,
     required this.profileImage,
+    required this.onAvatarTap,
   });
 
   @override
@@ -519,7 +525,10 @@ class _HomeHeroContent extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Container(
+                  InkWell(
+                    onTap: onAvatarTap,
+                    customBorder: const CircleBorder(),
+                    child: Container(
                     width: 66,
                     height: 66,
                     decoration: BoxDecoration(
@@ -536,6 +545,7 @@ class _HomeHeroContent extends StatelessWidget {
                               fit: BoxFit.cover,
                             ),
                     ),
+                  ),
                   ),
                 ],
               ),

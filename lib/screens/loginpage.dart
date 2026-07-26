@@ -509,14 +509,16 @@ class _LoginFormState extends State<LoginForm> {
           if (_loading)
             Positioned.fill(
               child: Container(
-                color: Colors.black.withValues(alpha: 0.15),
+                color: RColors.azzurroDeep.withValues(alpha: 0.28),
                 child: Center(
                   child: Container(
-                    width: 260,
-                    padding: const EdgeInsets.all(20),
+                    width: 240,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 22),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
+                      color: RColors.card,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: RColors.shadow,
                     ),
                     child: CustomLoadingIndicator(
                       text: AppLocalizations.of(context).translate('loading'),

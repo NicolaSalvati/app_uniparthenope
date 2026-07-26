@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_routes.dart';
-import 'r_menu_sheet.dart';
+import '../../screens/menu_page.dart';
 import 'r_navbar.dart';
 
 /// Centralizza la navigazione della RNavBar tra le schermate principali
@@ -24,7 +24,9 @@ void handleRNavTap(BuildContext context, RNavTab current, RNavTab tapped) {
       Navigator.pushReplacementNamed(context, AppRoutes.qrCodePage);
       break;
     case RNavTab.menu:
-      showRMenuSheet(context);
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const MenuPage()),
+      );
       break;
   }
 }
