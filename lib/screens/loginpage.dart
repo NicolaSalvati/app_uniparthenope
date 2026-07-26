@@ -240,6 +240,12 @@ class _LoginFormState extends State<LoginForm> {
 
     return Scaffold(
       backgroundColor: RColors.parchment,
+      // La tastiera non deve restringere lo Scaffold: il form scorre già
+      // in un SingleChildScrollView, e l'overlay di caricamento a tutto
+      // schermo deve coprire davvero l'intera pagina (con resize attivo
+      // restava alto solo quanto lo spazio lasciato libero dalla
+      // tastiera).
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           SingleChildScrollView(
