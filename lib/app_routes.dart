@@ -22,12 +22,14 @@ import 'screens/student/fees_student.dart';
 import 'screens/teacher/classroom_teachers.dart';
 import 'screens/teacher/course_teachers.dart';
 import 'screens/teacher/events_teachers.dart';
+import 'screens/university_services_page.dart';
 
 class AppRoutes {
   static const String loginPage = '/loginPage';
   static const String infoAppPage = '/infoAppPage';
   static const String qrCodePage = '/qrCodePage';
   static const String watherPage = '/watherPage';
+  static const String universityServices = '/universityServices';
 
   //Role
   static const String home = '/homePage';
@@ -60,6 +62,7 @@ class AppRoutes {
     loginPage: (context) => const LoginForm(),
     infoAppPage: (context) => const InfoAppPage(),
     qrCodePage: (context) => const PersonalCardPage(),
+    universityServices: (context) => const UniversityServicesPage(),
 
     //Role
     homePTA: (context) => const PTAHomePage(),

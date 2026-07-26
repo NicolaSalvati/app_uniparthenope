@@ -1,17 +1,17 @@
 import 'dart:async';
-import 'dart:math';
 import 'package:appuniparthenope/utilityFunctions/auth_utils_function.dart';
 import 'package:appuniparthenope/widget/custom_loading_indicator.dart';
+import 'package:appuniparthenope/widget/redesign/skyline_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../app_localizations.dart';
-import '../main.dart';
-import '../widget/wave_widget.dart';
+import '../app_routes.dart';
+import '../theme/redesign_colors.dart';
+import '../theme/redesign_text.dart';
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
@@ -25,39 +25,17 @@ class _LoginFormState extends State<LoginForm> {
   final TextEditingController _passwordController = TextEditingController();
   final LocalAuthentication _localAuthentication = LocalAuthentication();
 
-  final List<String> universityImages = [
-    'assets/university/uni_monte.jpg',
-    'assets/university/uni_cdn.png',
-    'assets/university/uni_centrale.png',
-    'assets/university/uni_medina.jpeg',
-    'assets/university/uni_nola.jpeg',
-    'assets/university/uni_villadoria.jpeg',
-    'assets/university/caroselloSedi/SedeC2.png',
-    'assets/university/caroselloSedi/SedeC3.png',
-    'assets/university/caroselloSedi/SedeCD2.png',
-    'assets/university/caroselloSedi/SedeCD3.png',
-    'assets/university/caroselloSedi/SedeCD4.png',
-    'assets/university/caroselloSedi/SedePaca2.png',
-    'assets/university/caroselloSedi/SedePaca3.png',
-    'assets/university/caroselloSedi/SedeVDA1.png',
-    'assets/university/caroselloSedi/SedeVDA2.png',
-    'assets/university/caroselloSedi/SedeVDA3.png',
-  ];
-
-  late String currentImage;
   Timer? _timer;
   bool _biometricAvailable = false;
   BiometricType? _biometricType;
   bool _loading = false;
-  bool _rememberMe = false; // Variabile per il salvataggio delle credenziali
-  bool _obscurePassword = true; // Variabile per la visibilità della password
+  bool _rememberMe = false;
+  bool _obscurePassword = true;
   bool _authInProgress = false;
 
   @override
   void initState() {
     super.initState();
-    currentImage = universityImages[Random().nextInt(universityImages.length)];
-    // Lasciamo respirare il primo frame prima di attività non critiche.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startBackgroundLoginUiTasks();
     });
@@ -65,21 +43,13 @@ class _LoginFormState extends State<LoginForm> {
 
   void _startBackgroundLoginUiTasks() {
     if (!mounted) return;
-
-    _timer = Timer.periodic(const Duration(seconds: 3), (Timer timer) {
-      if (!mounted) return;
-      setState(() {
-        currentImage =
-            universityImages[Random().nextInt(universityImages.length)];
-      });
-    });
-
     _loadSavedCredentials();
     _checkBiometricAvailability();
   }
 
   Future<void> _loadSavedCredentials() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _usernameController.text = prefs.getString('username') ?? '';
       _passwordController.text = prefs.getString('password') ?? '';
@@ -158,16 +128,17 @@ class _LoginFormState extends State<LoginForm> {
     if (savedUsername == null || savedPassword == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            backgroundColor: AppColors.detailsColor,
-            content: Text(
-              AppLocalizations.of(context).translate('no_bioauth_saved'),
-            )),
+          backgroundColor: RColors.gold,
+          content: Text(
+            AppLocalizations.of(context).translate('no_bioauth_saved'),
+          ),
+        ),
       );
       return;
     }
 
     setState(() {
-      _loading = true; // Mostra il dialogo di caricamento
+      _loading = true;
       _authInProgress = true;
     });
 
@@ -188,7 +159,7 @@ class _LoginFormState extends State<LoginForm> {
     if (!mounted) return;
 
     setState(() {
-      _loading = false; // Nascondi il dialogo di caricamento
+      _loading = false;
       _authInProgress = false;
     });
 
@@ -206,7 +177,7 @@ class _LoginFormState extends State<LoginForm> {
     if (username.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: AppColors.detailsColor,
+          backgroundColor: RColors.gold,
           content: Text(
               AppLocalizations.of(context).translate('insert_credentials')),
         ),
@@ -215,7 +186,7 @@ class _LoginFormState extends State<LoginForm> {
     }
 
     setState(() {
-      _loading = true; // Mostra il dialogo di caricamento
+      _loading = true;
     });
 
     await AuthUtilsFunction.authUser(context, username, password);
@@ -223,7 +194,7 @@ class _LoginFormState extends State<LoginForm> {
     if (!mounted) return;
 
     setState(() {
-      _loading = false; // Nascondi il dialogo di caricamento
+      _loading = false;
     });
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -247,7 +218,6 @@ class _LoginFormState extends State<LoginForm> {
 
   Widget? _buildPrimaryLoginIcon() {
     if (!_biometricAvailable) return null;
-
     final isFaceBiometric = _biometricType == BiometricType.face;
     final iconPath = isFaceBiometric
         ? 'assets/icon/faceid.png'
@@ -255,344 +225,304 @@ class _LoginFormState extends State<LoginForm> {
 
     return Padding(
       padding: const EdgeInsets.only(right: 10),
-      child: Image.asset(
-        iconPath,
-        width: 22,
-        height: 22,
-        color: Colors.white,
-      ),
+      child: Image.asset(iconPath, width: 17, height: 17, color: Colors.white),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context);
-    final topInset = MediaQuery.of(context).padding.top;
     final primaryLoginIcon = _buildPrimaryLoginIcon();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6FAFE),
+      backgroundColor: RColors.parchment,
       body: Stack(
         children: [
-          Positioned.fill(
-            child: Container(
-              color: const Color(0xFFF6FAFE),
-            ),
-          ),
-          SingleChildScrollView(
-            child: Column(
-              children: [
-                SizedBox(
-                  height: kIsWeb ? 430 : 310,
-                  width: double.infinity,
-                  child: Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: const BorderRadius.only(
-                          bottomLeft: Radius.circular(42),
-                          bottomRight: Radius.circular(42),
-                        ),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(seconds: 1),
-                          transitionBuilder:
-                              (Widget child, Animation<double> animation) {
-                            return FadeTransition(
-                              opacity: animation,
-                              child: child,
-                            );
-                          },
-                          child: Stack(
-                            key: ValueKey<String>(currentImage),
-                            fit: StackFit.expand,
-                            children: [
-                              Image.asset(
-                                currentImage,
-                                fit: BoxFit.cover,
-                              ),
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.black.withValues(alpha: 0.16),
-                                      AppColors.primaryDarkColor
-                                          .withValues(alpha: 0.64),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            24,
-                            topInset + 18,
-                            24,
-                            28,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Spacer(),
-                              Container(
-                                width: 86,
-                                height: 86,
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Image.asset('assets/logoWhite.png'),
-                              ),
-                              const SizedBox(height: 18),
-                              Text(
-                                localizations.translate('login'),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-                  child: Container(
+          SafeArea(
+            bottom: false,
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  // ---- login-hero ----
+                  SizedBox(
+                    height: 280,
                     width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(30),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 28,
-                          offset: const Offset(0, 16),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TextFormField(
-                          cursorColor: AppColors.primaryColor,
-                          controller: _usernameController,
-                          decoration: _buildInputDecoration(
-                            context,
-                            label: localizations.translate('username'),
-                            prefixIcon: Icons.person_outline_rounded,
-                          ),
-                        ),
-                        const SizedBox(height: 15),
-                        TextFormField(
-                          controller: _passwordController,
-                          decoration: _buildInputDecoration(
-                            context,
-                            label: 'Password',
-                            prefixIcon: Icons.lock_outline_rounded,
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                color: AppColors.primaryColor,
-                              ),
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
-                            ),
-                          ),
-                          obscureText: _obscurePassword,
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Checkbox(
-                              value: _rememberMe,
-                              onChanged: (bool? value) {
-                                setState(() {
-                                  _rememberMe = value ?? false;
-                                });
-                              },
-                              activeColor: AppColors.primaryColor,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                localizations.translate('rememberme'),
-                                style: const TextStyle(
-                                  color: AppColors.lightGray,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _handlePrimaryLoginAction,
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              backgroundColor: AppColors.primaryColor,
-                              elevation: 0,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (primaryLoginIcon != null) primaryLoginIcon,
-                                Text(
-                                  localizations.translate('login'),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _buildSecondaryAction(
-                  title: localizations.translate('resetpsw'),
-                  onTap: () async {
-                    final uri =
-                        Uri.parse('https://passwordreset.microsoftonline.com');
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(
-                        uri,
-                        mode: LaunchMode.externalApplication,
-                      );
-                    } else {
-                      throw 'Impossibile aprire l\'URL: $uri';
-                    }
-                  },
-                  icon: Icons.lock_reset_rounded,
-                ),
-                const SizedBox(height: 8),
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(24),
-                    onTap: () {
-                      Navigator.pushReplacementNamed(context, '/homeGuest');
-                    },
-                    child: Ink(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColors.primaryColor.withValues(alpha: 0.08),
-                            AppColors.primaryLightColor.withValues(alpha: 0.14),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: AppColors.primaryColor.withValues(alpha: 0.16),
-                        ),
-                      ),
-                      child: Row(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 26),
+                      decoration:
+                          const BoxDecoration(gradient: RColors.heroGradient),
+                      child: Stack(
                         children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(
-                              Icons.explore_outlined,
-                              color: AppColors.primaryColor,
-                              size: 22,
+                          const Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: 110,
+                            child: CustomPaint(
+                              painter: SkylinePainter(opacity: 0.12),
+                              size: Size(double.infinity, 110),
                             ),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  localizations.translate('guest_access_title'),
-                                  style: const TextStyle(
-                                    color: AppColors.primaryDarkColor,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
+                          Column(
+                            children: [
+                              const SizedBox(height: 26),
+                              Container(
+                                width: 74,
+                                height: 74,
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: RColors.goldSoft,
+                                    width: 1.5,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  localizations.translate('guest_access_hint'),
-                                  style: const TextStyle(
-                                    color: AppColors.lightGray,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12,
-                                    height: 1.25,
-                                  ),
+                                child: Image.asset(
+                                  'assets/logoWhite.png',
+                                  color: Colors.white,
                                 ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            color: AppColors.primaryColor,
-                            size: 16,
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                'Università degli Studi di Napoli'
+                                    .toUpperCase(),
+                                textAlign: TextAlign.center,
+                                style: RText.sans(
+                                  size: 10.5,
+                                  weight: FontWeight.w700,
+                                  color: Colors.white.withValues(alpha: 0.6),
+                                  letterSpacing: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text('Parthenope', style: RText.heroTitle()),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Accedi al tuo account',
+                                style: RText.sans(
+                                  size: 11.5,
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-              ],
+
+                  // ---- login-card ----
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(22, 0, 22, 0),
+                    transform: Matrix4.translationValues(0, -26, 0),
+                    padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+                    decoration: BoxDecoration(
+                      color: RColors.card,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: RColors.shadow,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _RField(
+                          controller: _usernameController,
+                          hint: localizations.translate('username'),
+                          icon: Icons.person_outline_rounded,
+                        ),
+                        const SizedBox(height: 14),
+                        _RField(
+                          controller: _passwordController,
+                          hint: 'Password',
+                          icon: Icons.lock_outline_rounded,
+                          obscure: _obscurePassword,
+                          trailing: IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 18,
+                              color: RColors.inkSoft,
+                            ),
+                            onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        InkWell(
+                          onTap: () =>
+                              setState(() => _rememberMe = !_rememberMe),
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                value: _rememberMe,
+                                onChanged: (v) =>
+                                    setState(() => _rememberMe = v ?? false),
+                                activeColor: RColors.gold,
+                                side: const BorderSide(
+                                    color: RColors.line, width: 1.5),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                              ),
+                              Text(
+                                localizations.translate('rememberme'),
+                                style: RText.sans(
+                                  size: 12,
+                                  weight: FontWeight.w600,
+                                  color: RColors.inkSoft,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          height: 52,
+                          child: ElevatedButton(
+                            onPressed: _handlePrimaryLoginAction,
+                            style: ElevatedButton.styleFrom(
+                              elevation: 0,
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              padding: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ).copyWith(
+                              backgroundColor:
+                                  const WidgetStatePropertyAll(Colors.transparent),
+                            ),
+                            child: Ink(
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    RColors.azzurroDeep,
+                                    RColors.azzurro
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x801B4D72),
+                                    blurRadius: 22,
+                                    offset: Offset(0, 12),
+                                    spreadRadius: -10,
+                                  ),
+                                ],
+                              ),
+                              child: Center(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (primaryLoginIcon != null)
+                                      primaryLoginIcon,
+                                    Text(
+                                      localizations.translate('login'),
+                                      style: RText.sans(
+                                        size: 14.5,
+                                        weight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Center(
+                          child: TextButton(
+                            onPressed: () async {
+                              final uri = Uri.parse(
+                                  'https://passwordreset.microsoftonline.com');
+                              if (await canLaunchUrl(uri)) {
+                                await launchUrl(uri,
+                                    mode: LaunchMode.externalApplication);
+                              }
+                            },
+                            child: Text(
+                              localizations.translate('resetpsw'),
+                              style: RText.sans(
+                                size: 12.5,
+                                weight: FontWeight.w700,
+                                color: RColors.azzurroDeep,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        OutlinedButton(
+                          onPressed: () {
+                            Navigator.pushNamed(
+                                context, AppRoutes.universityServices);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(
+                                color: RColors.gold, width: 1.5),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.account_balance_rounded,
+                                  size: 16, color: RColors.gold),
+                              const SizedBox(width: 9),
+                              Text(
+                                'SERVIZI UNIVERSITARI',
+                                style: RText.sans(
+                                  size: 13,
+                                  weight: FontWeight.w700,
+                                  color: RColors.gold,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Center(
+                          child: Text(
+                            '© app@Uniparthenope',
+                            style: RText.sans(
+                              size: 10,
+                              weight: FontWeight.w600,
+                              color: RColors.inkSoft,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           if (_loading)
             Positioned.fill(
               child: Container(
-                color: Colors.transparent,
+                color: Colors.black.withValues(alpha: 0.15),
                 child: Center(
                   child: Container(
-                    width: 300,
-                    height: 300,
+                    width: 260,
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20.0),
-                      child: CustomLoadingIndicator(
-                        text: AppLocalizations.of(context).translate('loading'),
-                        slowText: AppLocalizations.of(context)
-                            .translate('loading_slow'),
-                        myColor: AppColors.primaryColor,
-                      ),
+                    child: CustomLoadingIndicator(
+                      text: AppLocalizations.of(context).translate('loading'),
+                      slowText:
+                          AppLocalizations.of(context).translate('loading_slow'),
+                      myColor: RColors.azzurroDeep,
                     ),
                   ),
                 ),
@@ -600,109 +530,70 @@ class _LoginFormState extends State<LoginForm> {
             ),
         ],
       ),
-      bottomNavigationBar: SizedBox(
-        height: 78,
-        child: Stack(
-          alignment: Alignment.bottomCenter,
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                size: Size(
-                  MediaQuery.of(context).size.width,
-                  MediaQuery.of(context).size.height * 0.0,
-                ),
-                painter: BottomWavePainter(),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 18),
-              child: Text(
-                'app@Uniparthenope',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
+}
 
-  InputDecoration _buildInputDecoration(
-    BuildContext context, {
-    required String label,
-    required IconData prefixIcon,
-    Widget? suffixIcon,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(
-        color: AppColors.primaryColor,
-        fontWeight: FontWeight.w600,
-      ),
-      prefixIcon: Icon(
-        prefixIcon,
-        color: AppColors.primaryColor,
-      ),
-      suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: const Color(0xFFF8FBFF),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 18,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderSide: BorderSide(
-          color: AppColors.primaryColor.withValues(alpha: 0.10),
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderSide: const BorderSide(
-          color: AppColors.primaryColor,
-          width: 1.4,
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-    );
-  }
+class _RField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final IconData icon;
+  final bool obscure;
+  final Widget? trailing;
 
-  Widget _buildSecondaryAction({
-    required String title,
-    required VoidCallback onTap,
-    IconData? icon,
-  }) {
-    return SizedBox(
-      width: double.infinity,
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.lightGray,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+  const _RField({
+    required this.controller,
+    required this.hint,
+    required this.icon,
+    this.obscure = false,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+      decoration: BoxDecoration(
+        color: RColors.parchment,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: RColors.line, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: RColors.azzurroPale,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 17, color: RColors.azzurroDeep),
           ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 18),
-              const SizedBox(width: 8),
-            ],
-            Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              obscureText: obscure,
+              cursorColor: RColors.azzurroDeep,
+              style: RText.sans(
+                size: 13,
+                weight: FontWeight.w600,
+                color: RColors.ink,
+              ),
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                isDense: true,
+                hintText: hint,
+                hintStyle: RText.sans(
+                  size: 13,
+                  weight: FontWeight.w500,
+                  color: const Color(0xFF9AA7B8),
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+          if (trailing != null) trailing!,
+        ],
       ),
     );
   }
