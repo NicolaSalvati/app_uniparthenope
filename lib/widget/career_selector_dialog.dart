@@ -44,16 +44,12 @@ class CustomCareerSelectionDialog extends StatelessWidget {
                   Container(
                     width: 60,
                     height: 60,
+                    padding: const EdgeInsets.all(11),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: RColors.goldSoft, width: 1.5),
                     ),
-                    alignment: Alignment.center,
-                    child: Text('P',
-                        style: RText.fraunces(
-                            size: 24,
-                            weight: FontWeight.w600,
-                            color: Colors.white)),
+                    child: Image.asset('assets/logoWhite.png'),
                   ),
                   const SizedBox(height: 12),
                   Text('Area studente',

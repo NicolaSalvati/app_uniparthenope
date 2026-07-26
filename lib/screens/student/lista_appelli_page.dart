@@ -12,6 +12,7 @@ import '../../utilityFunctions/exam_utils_function.dart';
 import '../../utilityFunctions/student_utils_function.dart';
 import '../../widget/custom_loading_indicator.dart';
 import '../../widget/compact_loading_dialog.dart';
+import '../../widget/ServicesWidget/AppointmentsWidget/single_appointment_card.dart';
 import '../../widget/redesign/hero_header.dart';
 import '../../widget/redesign/r_nav_router.dart';
 import '../../widget/redesign/r_navbar.dart';
@@ -602,7 +603,11 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final r in upcomingReservations)
-                          _ReservationRow(reservation: r),
+                          SingleAppointmentCard(
+                            iconData: Icons.event_available_rounded,
+                            reservation: r,
+                            canCancel: true,
+                          ),
                       ],
                     );
                   }
@@ -619,7 +624,10 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final r in expiredReservations)
-                        _ReservationRow(reservation: r, expired: true),
+                        SingleAppointmentCard(
+                          iconData: Icons.history_rounded,
+                          reservation: r,
+                        ),
                     ],
                   );
                 }),
@@ -953,68 +961,6 @@ class _AppelloRow extends StatelessWidget {
         'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
         'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
       ][m - 1];
-}
-
-class _ReservationRow extends StatelessWidget {
-  final ReservationInfo reservation;
-  final bool expired;
-
-  const _ReservationRow({required this.reservation, this.expired = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final date = reservation.getDateTimeFromString();
-    final dateLabel = date != null
-        ? '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'
-        : '';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: RColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RColors.line),
-        boxShadow: RColors.shadow,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: expired ? RColors.line : RColors.sageSoft,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(
-              expired ? Icons.history_rounded : Icons.event_available_rounded,
-              size: 18,
-              color: expired ? RColors.inkSoft : RColors.sage,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(reservation.nomeAppello ?? reservation.desApp ?? '',
-                    style:
-                        RText.fraunces(size: 13.5, weight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text(
-                  [
-                    if (dateLabel.isNotEmpty) dateLabel,
-                    if ((reservation.aulaDes ?? '').isNotEmpty)
-                      reservation.aulaDes!,
-                  ].join(' · '),
-                  style: RText.sans(size: 10.5, color: RColors.inkSoft),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 DateTime? _safeParseDate(String? raw) {

@@ -1,5 +1,6 @@
 import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/theme/redesign_colors.dart';
 import 'package:appuniparthenope/widget/ServicesWidget/AppointmentsWidget/details_appointments_card.dart';
 import 'package:appuniparthenope/widget/compact_loading_dialog.dart';
 import 'package:flutter/material.dart';
@@ -57,10 +58,10 @@ class SingleAppointmentCard extends StatelessWidget {
         },
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: RColors.card,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-                color: AppColors.primaryColor.withValues(alpha: 0.18)),
+                color: RColors.azzurroDeep.withValues(alpha: 0.18)),
             boxShadow: const [
               BoxShadow(
                 color: Colors.black26,
@@ -76,12 +77,12 @@ class SingleAppointmentCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryColor.withValues(alpha: 0.10),
+                  color: RColors.azzurroDeep.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(
                   iconData,
-                  color: AppColors.primaryColor,
+                  color: RColors.azzurroDeep,
                   size: 24,
                 ),
               ),
@@ -97,7 +98,7 @@ class SingleAppointmentCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.primaryDarkColor,
+                        color: RColors.ink,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -127,9 +128,9 @@ class SingleAppointmentCard extends StatelessWidget {
                           icon: const Icon(Icons.delete_outline, size: 18),
                           label: Text(localizations.translate('cancel')),
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.errorColor,
+                            foregroundColor: RColors.coral,
                             backgroundColor:
-                                AppColors.errorColor.withValues(alpha: 0.08),
+                                RColors.coral.withValues(alpha: 0.08),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -151,12 +152,12 @@ class SingleAppointmentCard extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryColor.withValues(alpha: 0.08),
+                      color: RColors.azzurroDeep.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Icon(
                       Icons.chevron_right_rounded,
-                      color: AppColors.primaryColor,
+                      color: RColors.azzurroDeep,
                     ),
                   ),
                 ],
@@ -186,7 +187,7 @@ class SingleAppointmentCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primaryDarkColor.withValues(alpha: 0.12),
+                color: RColors.ink.withValues(alpha: 0.12),
                 blurRadius: 30,
                 offset: const Offset(0, 18),
               ),
@@ -199,7 +200,7 @@ class SingleAppointmentCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.errorColor.withValues(alpha: 0.10),
+                  color: RColors.coral.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -208,7 +209,7 @@ class SingleAppointmentCard extends StatelessWidget {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: AppColors.errorColor,
+                        color: RColors.coral,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: const Icon(
@@ -221,7 +222,7 @@ class SingleAppointmentCard extends StatelessWidget {
                       child: Text(
                         localizations.translate('cancel_reservation_title'),
                         style: const TextStyle(
-                          color: AppColors.errorColor,
+                          color: RColors.coral,
                           fontWeight: FontWeight.w800,
                           fontSize: 18,
                         ),
@@ -234,7 +235,7 @@ class SingleAppointmentCard extends StatelessWidget {
               Text(
                 localizations.translate('cancel_reservation_message'),
                 style: const TextStyle(
-                  color: AppColors.primaryDarkColor,
+                  color: RColors.ink,
                   fontWeight: FontWeight.w600,
                   height: 1.35,
                 ),
@@ -256,9 +257,9 @@ class SingleAppointmentCard extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: () => Navigator.of(context).pop(false),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primaryDarkColor,
+                        foregroundColor: RColors.ink,
                         side: BorderSide(
-                          color: AppColors.errorColor.withValues(alpha: 0.18),
+                          color: RColors.coral.withValues(alpha: 0.18),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -274,7 +275,7 @@ class SingleAppointmentCard extends StatelessWidget {
                       onPressed: () => Navigator.of(context).pop(true),
                       icon: const Icon(Icons.delete_forever_outlined),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.errorColor,
+                        backgroundColor: RColors.coral,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -361,7 +362,7 @@ class SingleAppointmentCard extends StatelessWidget {
             context,
             title: localizations.translate('success'),
             message: localizations.translate('cancel_reservation_success'),
-            accentColor: AppColors.successColor,
+            accentColor: RColors.sage,
             icon: Icons.check_circle_rounded,
           );
         }
@@ -395,7 +396,7 @@ class SingleAppointmentCard extends StatelessWidget {
       title: AppLocalizations.of(context)
           .translate('cancel_reservation_error_title'),
       message: message,
-      accentColor: AppColors.errorColor,
+      accentColor: RColors.coral,
       icon: Icons.error_outline_rounded,
       scrollable: true,
     );
@@ -427,7 +428,7 @@ class SingleAppointmentCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primaryDarkColor.withValues(alpha: 0.12),
+                color: RColors.ink.withValues(alpha: 0.12),
                 blurRadius: 30,
                 offset: const Offset(0, 18),
               ),
@@ -440,7 +441,7 @@ class SingleAppointmentCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.errorColor.withValues(alpha: 0.10),
+                  color: RColors.coral.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -449,7 +450,7 @@ class SingleAppointmentCard extends StatelessWidget {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: AppColors.errorColor,
+                        color: RColors.coral,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: const Icon(
@@ -463,7 +464,7 @@ class SingleAppointmentCard extends StatelessWidget {
                         localizations
                             .translate('cancel_reservation_unavailable_title'),
                         style: const TextStyle(
-                          color: AppColors.errorColor,
+                          color: RColors.coral,
                           fontWeight: FontWeight.w800,
                           fontSize: 18,
                         ),
@@ -481,9 +482,9 @@ class SingleAppointmentCard extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: () => Navigator.of(dialogContext).pop(),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primaryDarkColor,
+                        foregroundColor: RColors.ink,
                         side: BorderSide(
-                          color: AppColors.primaryColor.withValues(alpha: 0.18),
+                          color: RColors.azzurroDeep.withValues(alpha: 0.18),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -505,7 +506,7 @@ class SingleAppointmentCard extends StatelessWidget {
                           );
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryColor,
+                          backgroundColor: RColors.azzurroDeep,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
@@ -545,7 +546,7 @@ class SingleAppointmentCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primaryDarkColor.withValues(alpha: 0.12),
+                color: RColors.ink.withValues(alpha: 0.12),
                 blurRadius: 30,
                 offset: const Offset(0, 18),
               ),
@@ -592,7 +593,7 @@ class SingleAppointmentCard extends StatelessWidget {
                   : Text(
                       message,
                       style: const TextStyle(
-                        color: AppColors.primaryDarkColor,
+                        color: RColors.ink,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         height: 1.4,
@@ -638,19 +639,19 @@ class _AppointmentChip extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.primaryColor.withValues(alpha: 0.08),
+        color: RColors.azzurroDeep.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: AppColors.primaryColor),
+          Icon(icon, size: 15, color: RColors.azzurroDeep),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
-                color: AppColors.primaryDarkColor,
+                color: RColors.ink,
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
               ),

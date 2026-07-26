@@ -9,6 +9,8 @@ import '../provider/auth_provider.dart';
 import '../theme/redesign_colors.dart';
 import '../theme/redesign_text.dart';
 import '../widget/redesign/hero_header.dart';
+import '../widget/redesign/r_nav_router.dart';
+import '../widget/redesign/r_navbar.dart';
 import '../widget/qr_code_widget.dart';
 
 class PersonalProfilePage extends StatefulWidget {
@@ -30,9 +32,13 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
     final profileImage = Provider.of<AuthProvider>(context).profileImage;
 
     if (authenticatedUser == null) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: RColors.parchment,
-        body: Center(child: Text('Utente non autenticato')),
+        body: const Center(child: Text('Utente non autenticato')),
+        bottomNavigationBar: RNavBar(
+          current: null,
+          onTap: (tab) => handleRNavTap(context, null, tab),
+        ),
       );
     }
 
@@ -47,6 +53,7 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
 
     return Scaffold(
       backgroundColor: RColors.parchment,
+      extendBody: true,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,11 +241,16 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
                           copyable: true),
                     ],
                   ],
+                  SizedBox(height: MediaQuery.paddingOf(context).bottom + 90),
                 ],
               ),
             ),
           ],
         ),
+      ),
+      bottomNavigationBar: RNavBar(
+        current: null,
+        onTap: (tab) => handleRNavTap(context, null, tab),
       ),
     );
   }

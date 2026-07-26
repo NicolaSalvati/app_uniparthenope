@@ -1,5 +1,6 @@
 import 'package:appuniparthenope/provider/exam_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../model/studentService/exam_data.dart';
@@ -406,6 +407,21 @@ class _ExamRow extends StatelessWidget {
     }
   }
 
+  /// Colore di partenza della sfumatura di riga, fedele al mockup
+  /// (`.exam-row.pass/.lode/.ok/.corso`).
+  Color get _softBg {
+    switch (_kind) {
+      case _ExamKind.pass:
+        return RColors.sageSoft;
+      case _ExamKind.lode:
+        return const Color(0xFFCFE3D6);
+      case _ExamKind.ok:
+        return RColors.azzurroPale;
+      case _ExamKind.corso:
+        return const Color(0xFFF3E4C4);
+    }
+  }
+
   String get _badge {
     switch (_kind) {
       case _ExamKind.pass:
@@ -439,14 +455,21 @@ class _ExamRow extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: _accent.withValues(alpha: 0.06),
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [_softBg, RColors.card],
+          stops: const [0, 0.6],
+        ),
         border: isLast
             ? null
             : const Border(bottom: BorderSide(color: RColors.line)),
       ),
-      child: Row(
-        children: [
-          Container(width: 4, height: 52, color: _accent),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 4, color: _accent),
           const SizedBox(width: 10),
           Container(
             width: 36,
@@ -471,9 +494,12 @@ class _ExamRow extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(exam.nome ?? '',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style:
                           RText.fraunces(size: 13, weight: FontWeight.w700)),
                   Text.rich(
@@ -499,7 +525,8 @@ class _ExamRow extends StatelessWidget {
                 style: RText.sans(
                     size: 10.5, weight: FontWeight.w700, color: RColors.inkSoft)),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -507,8 +534,17 @@ class _ExamRow extends StatelessWidget {
 
 DateTime? _parseExamDate(String? raw) {
   if (raw == null || raw.trim().isEmpty) return null;
+  final token = raw.trim().split(' ').first;
+
+  // Il server ha usato nel tempo formati diversi per questo campo
+  // (ISO, o italiano con '/'): si prova ciascuno, altrimenti l'esame
+  // finisce senza data invece di rompere l'ordinamento dell'intera
+  // lista.
+  final iso = DateTime.tryParse(token);
+  if (iso != null) return iso;
+
   try {
-    return DateTime.tryParse(raw.trim().split(' ').first);
+    return DateFormat('dd/MM/yyyy').parseStrict(token);
   } catch (_) {
     return null;
   }

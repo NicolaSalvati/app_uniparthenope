@@ -10,6 +10,8 @@ import '../provider/auth_provider.dart';
 import '../theme/redesign_colors.dart';
 import '../theme/redesign_text.dart';
 import '../widget/redesign/hero_header.dart';
+import '../widget/redesign/r_nav_router.dart';
+import '../widget/redesign/r_navbar.dart';
 
 class InfoAppPage extends StatefulWidget {
   const InfoAppPage({super.key});
@@ -54,6 +56,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
 
         return Scaffold(
           backgroundColor: RColors.parchment,
+          extendBody: true,
           body: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,16 +81,12 @@ class _InfoAppPageState extends State<InfoAppPage> {
                         Container(
                           width: 60,
                           height: 60,
+                          padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(color: RColors.gold, width: 1.5),
                           ),
-                          alignment: Alignment.center,
-                          child: Text('P',
-                              style: RText.fraunces(
-                                  size: 24,
-                                  weight: FontWeight.w600,
-                                  color: RColors.gold)),
+                          child: Image.asset('assets/logo.png'),
                         ),
                         const SizedBox(height: 12),
                         Text('app@Uniparthenope',
@@ -180,8 +179,13 @@ class _InfoAppPageState extends State<InfoAppPage> {
                     ],
                   ),
                 ),
+                SizedBox(height: MediaQuery.paddingOf(context).bottom + 90),
               ],
             ),
+          ),
+          bottomNavigationBar: RNavBar(
+            current: null,
+            onTap: (tab) => handleRNavTap(context, null, tab),
           ),
         );
       },

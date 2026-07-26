@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_localizations.dart';
+import '../../model/studentService/taxes_data.dart';
 import '../../provider/auth_provider.dart';
 import '../../provider/taxes_provider.dart';
 import '../../theme/redesign_colors.dart';
@@ -9,6 +10,8 @@ import '../../theme/redesign_text.dart';
 import '../../utilityFunctions/student_utils_function.dart';
 import '../../widget/custom_loading_indicator.dart';
 import '../../widget/redesign/hero_header.dart';
+import '../../widget/redesign/r_nav_router.dart';
+import '../../widget/redesign/r_navbar.dart';
 
 class FeesUniStudentPage extends StatefulWidget {
   const FeesUniStudentPage({super.key});
@@ -43,165 +46,199 @@ class _FeesUniStudentState extends State<FeesUniStudentPage> {
   @override
   Widget build(BuildContext context) {
     final allTaxesInfo = Provider.of<TaxesDataProvider>(context).allTaxesInfo;
+    final localizations = AppLocalizations.of(context);
 
     return Scaffold(
       backgroundColor: RColors.parchment,
+      extendBody: true,
       body: allTaxesInfo == null
           ? Center(
               child: CustomLoadingIndicator(
-                text:
-                    AppLocalizations.of(context).translate('loading_fees'),
-                slowText: AppLocalizations.of(context)
-                    .translate('loading_fees_slow'),
+                text: localizations.translate('loading_fees'),
+                slowText: localizations.translate('loading_fees_slow'),
                 myColor: RColors.azzurroDeep,
               ),
             )
-          : SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  RHeroHeader(
-                    eyebrow: 'Pagamenti',
-                    title: 'Tasse',
-                    onBack: () => Navigator.of(context).maybePop(),
-                  ),
-                  Transform.translate(
-                    offset: const Offset(0, -20),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 20),
-                      padding: const EdgeInsets.all(18),
+          : _FeesBody(allTaxesInfo: allTaxesInfo, tab: _tab, onTabChanged: (t) {
+              setState(() => _tab = t);
+            }),
+      bottomNavigationBar: RNavBar(
+        current: null,
+        onTap: (tab) => handleRNavTap(context, null, tab),
+      ),
+    );
+  }
+}
+
+class _FeesBody extends StatelessWidget {
+  final TaxesInfo allTaxesInfo;
+  final int tab;
+  final ValueChanged<int> onTabChanged;
+
+  const _FeesBody(
+      {required this.allTaxesInfo, required this.tab, required this.onTabChanged});
+
+  ({String label, Color color, IconData icon}) _status(BuildContext context) {
+    final localizations = AppLocalizations.of(context);
+    switch (allTaxesInfo.semaforo) {
+      case 'VERDE':
+        return (
+          label: localizations.translate('regular'),
+          color: RColors.sage,
+          icon: Icons.check_circle_rounded,
+        );
+      case 'GIALLO':
+        return (
+          label: localizations.translate('not_paid'),
+          color: RColors.gold,
+          icon: Icons.hourglass_bottom_rounded,
+        );
+      case 'ROSSO':
+        return (
+          label: localizations.translate('not_regular'),
+          color: RColors.coral,
+          icon: Icons.error_rounded,
+        );
+      default:
+        return (
+          label: localizations.translate('fees_status_unknown'),
+          color: RColors.inkSoft,
+          icon: Icons.help_outline_rounded,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _status(context);
+    final items = tab == 0 ? allTaxesInfo.toPay : allTaxesInfo.payed;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RHeroHeader(
+          eyebrow: 'Pagamenti',
+          title: 'Tasse',
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        Transform.translate(
+          offset: const Offset(0, -20),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: RColors.card,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: RColors.shadow,
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Riepilogo tasse',
+                        style: RText.fraunces(size: 15, weight: FontWeight.w600)),
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                       decoration: BoxDecoration(
-                        color: RColors.card,
+                        color: status.color.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: RColors.shadow,
                       ),
-                      child: Column(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('Riepilogo tasse',
-                                  style: RText.fraunces(
-                                      size: 15, weight: FontWeight.w600)),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 11, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: allTaxesInfo.semaforo == 'verde'
-                                      ? RColors.sageSoft
-                                      : RColors.coralSoft,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      allTaxesInfo.semaforo == 'verde'
-                                          ? Icons.check_circle
-                                          : Icons.warning_rounded,
-                                      size: 13,
-                                      color: allTaxesInfo.semaforo == 'verde'
-                                          ? RColors.sage
-                                          : RColors.coral,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      allTaxesInfo.semaforo == 'verde'
-                                          ? 'Regolare'
-                                          : 'Da verificare',
-                                      style: RText.sans(
-                                        size: 10.5,
-                                        weight: FontWeight.w700,
-                                        color: allTaxesInfo.semaforo == 'verde'
-                                            ? RColors.sage
-                                            : RColors.coral,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _StatBox(
-                                    n: '${allTaxesInfo.toPay.length}',
-                                    l: 'Da pagare'),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _StatBox(
-                                    n: '${allTaxesInfo.payed.length}',
-                                    l: 'Pagate'),
-                              ),
-                            ],
-                          ),
+                          Icon(status.icon, size: 13, color: status.color),
+                          const SizedBox(width: 4),
+                          Text(status.label,
+                              style: RText.sans(
+                                  size: 10.5,
+                                  weight: FontWeight.w700,
+                                  color: status.color)),
                         ],
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 60),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: RColors.card,
-                            borderRadius: BorderRadius.circular(13),
-                            boxShadow: RColors.shadow,
-                          ),
-                          child: Row(
-                            children: [
-                              _SegTab(
-                                label: 'Da pagare',
-                                active: _tab == 0,
-                                onTap: () => setState(() => _tab = 0),
-                              ),
-                              _SegTab(
-                                label: 'Pagate',
-                                active: _tab == 1,
-                                onTap: () => setState(() => _tab = 1),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        if (_tab == 0)
-                          if (allTaxesInfo.toPay.isEmpty)
-                            const _EmptyFees(
-                                text: 'Nessuna tassa da pagare al momento.')
-                          else
-                            for (final t in allTaxesInfo.toPay)
-                              _FeeCard(
-                                title: t.desc,
-                                dateLabel: 'Scadenza: ${t.scadFattura}',
-                                codeLabel: 'Codice avviso: ${t.iuv}',
-                                amount: t.importo,
-                                paid: false,
-                              )
-                        else if (allTaxesInfo.payed.isEmpty)
-                          const _EmptyFees(text: 'Nessuna tassa pagata.')
-                        else
-                          for (final p in allTaxesInfo.payed)
-                            _FeeCard(
-                              title: p.desc,
-                              dateLabel: 'Pagamento: ${p.dataPagamento}',
-                              codeLabel: p.iur != null
-                                  ? 'Codice IUR: ${p.iur}'
-                                  : null,
-                              amount: p.importo,
-                              paid: true,
-                            ),
-                      ],
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _StatBox(
+                          n: '${allTaxesInfo.toPay.length}', l: 'Da pagare'),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _StatBox(
+                          n: '${allTaxesInfo.payed.length}', l: 'Pagate'),
+                    ),
+                  ],
+                ),
+              ],
             ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: RColors.card,
+              borderRadius: BorderRadius.circular(13),
+              boxShadow: RColors.shadow,
+            ),
+            child: Row(
+              children: [
+                _SegTab(
+                  label: 'Da pagare',
+                  active: tab == 0,
+                  onTap: () => onTabChanged(0),
+                ),
+                _SegTab(
+                  label: 'Pagate',
+                  active: tab == 1,
+                  onTap: () => onTabChanged(1),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Solo questa lista scorre: header e tab restano fissi.
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+                20, 0, 20, MediaQuery.paddingOf(context).bottom + 110),
+            children: [
+              if (items.isEmpty)
+                _EmptyFees(
+                  text: tab == 0
+                      ? 'Nessuna tassa da pagare al momento.'
+                      : 'Nessuna tassa pagata.',
+                )
+              else if (tab == 0)
+                for (final t in allTaxesInfo.toPay)
+                  _FeeCard(
+                    title: t.desc,
+                    dateLabel: 'Scadenza: ${t.scadFattura}',
+                    codeLabel: 'Codice avviso: ${t.iuv}',
+                    amount: t.importo,
+                    paid: false,
+                  )
+              else
+                for (final p in allTaxesInfo.payed)
+                  _FeeCard(
+                    title: p.desc,
+                    dateLabel: 'Pagamento: ${p.dataPagamento}',
+                    codeLabel: p.iur != null ? 'Codice IUR: ${p.iur}' : null,
+                    amount: p.importo,
+                    paid: true,
+                  ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -221,8 +258,7 @@ class _StatBox extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(n,
-              style: RText.fraunces(size: 20, weight: FontWeight.w700)),
+          Text(n, style: RText.fraunces(size: 20, weight: FontWeight.w700)),
           Text(l,
               style: RText.sans(
                   size: 9.5, weight: FontWeight.w600, color: RColors.inkSoft)),
@@ -338,20 +374,17 @@ class _FeeCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(title,
-                    style:
-                        RText.fraunces(size: 14, weight: FontWeight.w600)),
+                    style: RText.fraunces(size: 14, weight: FontWeight.w600)),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(dateLabel,
-              style: RText.sans(size: 10.5, color: RColors.inkSoft)),
+          Text(dateLabel, style: RText.sans(size: 10.5, color: RColors.inkSoft)),
           if (codeLabel != null) ...[
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
                 color: paid ? RColors.sageSoft : RColors.goldPale,
                 borderRadius: BorderRadius.circular(9),
@@ -366,7 +399,9 @@ class _FeeCard extends StatelessWidget {
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerRight,
-            child: Text('$amount €',
+            // L'importo restituito dall'API include già il simbolo '€'
+            // (es. "16,00 €"): non va ripetuto.
+            child: Text(amount,
                 style: RText.fraunces(
                     size: 19,
                     weight: FontWeight.w700,

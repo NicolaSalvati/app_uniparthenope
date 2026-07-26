@@ -6,7 +6,7 @@ import 'r_navbar.dart';
 
 /// Centralizza la navigazione della RNavBar tra le schermate principali
 /// dell'area studente, cosi ogni schermata resta coerente con le altre.
-void handleRNavTap(BuildContext context, RNavTab current, RNavTab tapped) {
+void handleRNavTap(BuildContext context, RNavTab? current, RNavTab tapped) {
   if (tapped == current) return;
 
   switch (tapped) {

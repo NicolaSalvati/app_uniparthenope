@@ -43,6 +43,12 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
     }
   }
 
+  String _academicYear() {
+    final now = DateTime.now();
+    final startYear = now.month >= 9 ? now.year : now.year - 1;
+    return '$startYear/${startYear + 1}';
+  }
+
   Future<void> _resolveDepartment(String? corso, dynamic user) async {
     if (_departmentResolved) return;
     _departmentResolved = true;
@@ -204,6 +210,9 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                         if (isStudent) ...[
                           _Field(label: 'Corso di Laurea', value: cdsDes),
                           _Field(label: 'Dipartimento', value: _department),
+                          _Field(
+                              label: 'Anno Accademico',
+                              value: _academicYear()),
                         ],
                         const SizedBox(height: 8),
                         Row(
@@ -374,16 +383,14 @@ class _TopWave extends StatelessWidget {
                   Container(
                     width: 56,
                     height: 56,
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
                           color: Colors.white.withValues(alpha: 0.7),
                           width: 1.5),
                     ),
-                    alignment: Alignment.center,
-                    child: Text('P',
-                        style: RText.fraunces(
-                            size: 22, weight: FontWeight.w600, color: Colors.white)),
+                    child: Image.asset('assets/logoWhite.png'),
                   ),
                   const SizedBox(height: 8),
                   Text('UNIVERSITY OF NAPLES',

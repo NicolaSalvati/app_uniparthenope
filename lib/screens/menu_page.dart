@@ -31,8 +31,8 @@ class MenuPage extends StatelessWidget {
                   const _SectionLabel('Il tuo percorso'),
                   _MenuItem(
                     icon: Icons.menu_book_rounded,
-                    label: 'Corsi',
-                    subtitle: 'Il piano di studi per anno accademico',
+                    label: 'Piano di studi',
+                    subtitle: 'I corsi per anno accademico',
                     onTap: () => Navigator.pushNamed(
                         context, AppRoutes.courseStudent),
                   ),

@@ -9,6 +9,8 @@ import '../../theme/redesign_text.dart';
 import '../../utilityFunctions/student_utils_function.dart';
 import '../../widget/custom_loading_indicator.dart';
 import '../../widget/redesign/hero_header.dart';
+import '../../widget/redesign/r_nav_router.dart';
+import '../../widget/redesign/r_navbar.dart';
 
 class CourseStudentPage extends StatefulWidget {
   const CourseStudentPage({super.key});
@@ -127,6 +129,10 @@ class _CourseStudentState extends State<CourseStudentPage> {
           child: Text(
               AppLocalizations.of(context).translate('not_selected_career')),
         ),
+        bottomNavigationBar: RNavBar(
+          current: null,
+          onTap: (tab) => handleRNavTap(context, null, tab),
+        ),
       );
     }
 
@@ -156,6 +162,10 @@ class _CourseStudentState extends State<CourseStudentPage> {
               ),
             ),
           ),
+        ),
+        bottomNavigationBar: RNavBar(
+          current: null,
+          onTap: (tab) => handleRNavTap(context, null, tab),
         ),
       );
     }
@@ -223,13 +233,14 @@ class _CourseStudentState extends State<CourseStudentPage> {
 
     return Scaffold(
       backgroundColor: RColors.parchment,
+      extendBody: true,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             RHeroHeader(
               eyebrow: 'Percorso di studi',
-              title: 'Corsi',
+              title: 'Piano di studi',
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Transform.translate(
@@ -304,11 +315,16 @@ class _CourseStudentState extends State<CourseStudentPage> {
                   ),
                   const SizedBox(height: 16),
                   courseContent,
+                  SizedBox(height: MediaQuery.paddingOf(context).bottom + 90),
                 ],
               ),
             ),
           ],
         ),
+      ),
+      bottomNavigationBar: RNavBar(
+        current: null,
+        onTap: (tab) => handleRNavTap(context, null, tab),
       ),
     );
   }
@@ -422,7 +438,7 @@ class _CourseRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: RColors.line),
         gradient: LinearGradient(
-          colors: [bg.withValues(alpha: 0.55), RColors.card],
+          colors: [bg, RColors.card],
           stops: const [0, 0.65],
         ),
       ),
@@ -457,6 +473,8 @@ class _CourseRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(course.nome,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: RText.fraunces(size: 13.5, weight: FontWeight.w600)),
                 const SizedBox(height: 5),
                 Row(

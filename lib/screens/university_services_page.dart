@@ -103,16 +103,12 @@ class UniversityServicesPage extends StatelessWidget {
                         Container(
                           width: 52,
                           height: 52,
+                          padding: const EdgeInsets.all(9),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(color: RColors.gold, width: 1.5),
                           ),
-                          alignment: Alignment.center,
-                          child: Text('P',
-                              style: RText.fraunces(
-                                  size: 20,
-                                  weight: FontWeight.w600,
-                                  color: RColors.gold)),
+                          child: Image.asset('assets/logo.png'),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -285,15 +281,13 @@ class UniversityServicesPage extends StatelessWidget {
                   Container(
                     width: 44,
                     height: 44,
+                    padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
                           color: Colors.white.withValues(alpha: 0.6), width: 1.5),
                     ),
-                    alignment: Alignment.center,
-                    child: Text('P',
-                        style: RText.fraunces(
-                            size: 17, weight: FontWeight.w600, color: Colors.white)),
+                    child: Image.asset('assets/logoWhite.png'),
                   ),
                   const SizedBox(height: 10),
                   Text('Università degli Studi di Napoli "Parthenope"',

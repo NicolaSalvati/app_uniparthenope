@@ -10,7 +10,11 @@ enum RNavTab { home, appelli, libretto, tessera, menu }
 /// `.navitem` nel mockup: pillola blurrata flottante con icona attiva
 /// evidenziata da un badge a gradiente blu.
 class RNavBar extends StatelessWidget {
-  final RNavTab current;
+  /// Voce attualmente attiva, oppure null se la schermata mostrata non
+  /// corrisponde a nessuna delle 5 (es. Corsi, Tasse, Profilo): la barra
+  /// resta comunque visibile per navigare altrove, senza evidenziare
+  /// nulla.
+  final RNavTab? current;
   final ValueChanged<RNavTab> onTap;
 
   const RNavBar({super.key, required this.current, required this.onTap});

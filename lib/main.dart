@@ -1,4 +1,5 @@
 import 'package:appuniparthenope/app_localizations.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/core/service_locator.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
@@ -124,6 +125,10 @@ class MyApp extends StatelessWidget {
         // Scorrimento con rimbalzo morbido, identico su iOS e Android.
         scrollBehavior: const _UniformScrollBehavior(),
         theme: ThemeData(
+          // Public Sans di default per qualsiasi testo che non passi
+          // esplicitamente per RText (bottoni, campi, dialoghi di sistema):
+          // altrimenti ricade sul font di sistema, diverso dal mockup.
+          textTheme: GoogleFonts.publicSansTextTheme(),
           // Transizioni tra pagine in stile iOS su entrambe le piattaforme.
           pageTransitionsTheme: const PageTransitionsTheme(
             builders: {
