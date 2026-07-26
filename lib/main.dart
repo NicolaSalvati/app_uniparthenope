@@ -11,7 +11,9 @@ import 'package:appuniparthenope/provider/update_provider.dart';
 import 'package:appuniparthenope/screens/loginpage.dart';
 import 'package:appuniparthenope/service/notification_service.dart';
 import 'dart:async';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:appuniparthenope/app_routes.dart';
 import 'package:provider/provider.dart';
 
@@ -29,6 +31,24 @@ void main() async {
   // Inizializza i binding di Flutter PRIMA di tutto
   WidgetsFlutterBinding.ensureInitialized();
   AppLogger.info('APP START bootstrap begin');
+
+  // Barra di navigazione di sistema Android nascosta: l'app usa la propria
+  // navbar. Se l'utente la richiama con un gesto dal bordo, la barra di
+  // sistema torna a nascondersi da sola dopo circa 5 secondi.
+  // (Portato dal branch di redesign di un contributore, repo locale
+  // app_uniparthenope non su git, lib/main.dart.)
+  await SystemChrome.setEnabledSystemUIMode(
+    SystemUiMode.manual,
+    overlays: [SystemUiOverlay.top],
+  );
+  SystemChrome.setSystemUIChangeCallback((overlaysVisible) async {
+    if (!overlaysVisible) return;
+    await Future.delayed(const Duration(seconds: 5));
+    await SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.manual,
+      overlays: [SystemUiOverlay.top],
+    );
+  });
 
   // Inizializza Dependency Injection
   setupServiceLocator();
@@ -90,7 +110,27 @@ class MyApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         home: const LoginForm(),
+        // La dimensione dei caratteri di sistema non altera il layout: le
+        // schermate del redesign hanno misure fisse pensate per il mockup
+        // approvato. Portato dal branch di redesign di un contributore
+        // (repo locale app_uniparthenope non su git, lib/main.dart) — è un
+        // compromesso di accessibilità consapevole: chi ha impostato un
+        // testo di sistema più grande non lo vedrà riflesso in app.
+        builder: (context, child) => MediaQuery(
+          data:
+              MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+          child: child!,
+        ),
+        // Scorrimento con rimbalzo morbido, identico su iOS e Android.
+        scrollBehavior: const _UniformScrollBehavior(),
         theme: ThemeData(
+          // Transizioni tra pagine in stile iOS su entrambe le piattaforme.
+          pageTransitionsTheme: const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+              TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            },
+          ),
           textButtonTheme: TextButtonThemeData(
             style: TextButton.styleFrom(
               foregroundColor: AppColors.primaryColor,
@@ -109,6 +149,23 @@ class MyApp extends StatelessWidget {
         initialRoute: '/',
         debugShowCheckedModeBanner: false);
   }
+}
+
+/// Scorrimento uniforme su tutte le piattaforme: fisica con rimbalzo morbido
+/// in stile iOS e nessun bagliore di overscroll su Android.
+/// Portato dal branch di redesign di un contributore (repo locale
+/// app_uniparthenope non su git, lib/main.dart).
+class _UniformScrollBehavior extends ScrollBehavior {
+  const _UniformScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+
+  @override
+  Widget buildOverscrollIndicator(
+          BuildContext context, Widget child, ScrollableDetails details) =>
+      child;
 }
 
 class AppColors {

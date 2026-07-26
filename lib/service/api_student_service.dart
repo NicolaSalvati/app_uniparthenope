@@ -15,6 +15,161 @@ import '../provider/exam_provider.dart';
 class ApiStudentService {
   final String baseUrl = "https://api.uniparthenope.it";
 
+  // ---------------------------------------------------------------------
+  // Dipartimento dello studente.
+  //
+  // Portato dal branch di redesign di un contributore (repo locale
+  // app_uniparthenope, non su git): l'endpoint precedente
+  // /students/departmentInfo/{stuId} risulta dismesso dal server (HTTP
+  // 410, gennaio 2026). Qui si deduce il dipartimento dal nome del corso
+  // di studio, gia' disponibile in locale, e si usa la rete solo come
+  // ultimo ripiego. Se qualcosa non torna con i dati del dipartimento in
+  // futuro, il primo posto da controllare e' questo blocco.
+  // ---------------------------------------------------------------------
+
+  /// Tabella corso di studio -> dipartimento dell'Ateneo.
+  ///
+  /// Le regole si valutano in ordine e vince la prima parola chiave
+  /// trovata nel nome del corso; per ritoccare le associazioni basta
+  /// aggiornare le parole chiave qui sotto.
+  static const List<MapEntry<List<String>, String>> _regoleDipartimento = [
+    MapEntry(
+      ['ingegneria'],
+      'Dipartimento di Ingegneria',
+    ),
+    MapEntry(
+      ['giurisprudenza', 'forense', 'legislazione'],
+      'Dipartimento di Giurisprudenza',
+    ),
+    MapEntry(
+      ['motorie', 'sportive', 'benessere', 'nutrizione'],
+      'Dipartimento di Scienze Mediche, Motorie e del Benessere',
+    ),
+    MapEntry(
+      [
+        'informatica',
+        'biolog',
+        'nautic',
+        'aeronautic',
+        'ambient',
+        'fisica',
+        'tecnologie',
+        'meteorolog',
+      ],
+      'Dipartimento di Scienze e Tecnologie',
+    ),
+    MapEntry(
+      ['quantitativ', 'statistica', 'marketing'],
+      'Dipartimento di Studi Aziendali e Quantitativi',
+    ),
+    MapEntry(
+      ['aziendal', 'management', 'turismo', 'moda'],
+      'Dipartimento di Studi Aziendali ed Economici',
+    ),
+    MapEntry(
+      ['giuridic', 'commercio', 'finanz', 'econom'],
+      'Dipartimento di Studi Economici e Giuridici',
+    ),
+  ];
+
+  /// Deduce il dipartimento dal nome del corso di studio (gia'
+  /// disponibile in locale, senza bisogno di rete). Restituisce null se
+  /// nessuna parola chiave corrisponde: in quel caso il chiamante deve
+  /// mostrare il nome originale del corso/struttura, senza forzature.
+  static String? dipartimentoDaCorso(String? corso) {
+    if (corso == null || corso.trim().isEmpty) {
+      return null;
+    }
+    final corsoMinuscolo = corso.toLowerCase();
+    for (final regola in _regoleDipartimento) {
+      for (final parolaChiave in regola.key) {
+        if (corsoMinuscolo.contains(parolaChiave)) {
+          return regola.value;
+        }
+      }
+    }
+    AppLogger.warning('nessun dipartimento associato al corso "$corso"');
+    return null;
+  }
+
+  /// Recupera dal server la struttura didattica dello studente, da usare
+  /// solo come ultimo ripiego se il corso di studio non basta a dedurre
+  /// il dipartimento.
+  ///
+  /// Endpoint: GET carriere-service-v1/carriere/{stuId}.
+  /// (Sostituisce /students/departmentInfo/{stuId}, dismesso dal server
+  /// con HTTP 410 a gennaio 2026.) In caso di problemi restituisce null
+  /// e la tessera mostra un trattino, senza bloccarsi.
+  Future<String?> studentDepartmentInfo(
+      User student, BuildContext context) async {
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final selectedCareer = authProvider.selectedCareer;
+      if (selectedCareer == null) {
+        return null;
+      }
+
+      final String stuId = selectedCareer['stuId'].toString();
+      final String password = authProvider.password!;
+      final String userId = student.userId.toString();
+
+      final intestazioni = {
+        'Authorization':
+            'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
+      };
+
+      final candidati = [
+        '$baseUrl/carriere-service-v1/carriere/$stuId',
+        'https://uniparthenope.esse3.cineca.it'
+            '/e3rest/api/carriere-service-v1/carriere/$stuId',
+      ];
+
+      for (final indirizzo in candidati) {
+        final response =
+            await http.get(Uri.parse(indirizzo), headers: intestazioni);
+
+        AppLogger.info(
+            'carriere (stuId $stuId) $indirizzo -> ${response.statusCode}: ${response.body}');
+
+        if (response.statusCode == 200) {
+          return _cercaChiaviStruttura(json.decode(response.body));
+        }
+      }
+
+      return null;
+    } catch (e) {
+      AppLogger.error('departmentInfo non disponibile', e);
+      return null;
+    }
+  }
+
+  /// Cerca in profondita' le sole chiavi delle strutture didattiche.
+  static String? _cercaChiaviStruttura(dynamic dati) {
+    if (dati is Map) {
+      const chiaviStruttura = ['dipDes', 'depDes', 'strutturaDes', 'facDes'];
+      for (final chiave in chiaviStruttura) {
+        final valore = dati[chiave];
+        if (valore is String && valore.trim().isNotEmpty) {
+          return valore.trim();
+        }
+      }
+      for (final valore in dati.values) {
+        final trovato = _cercaChiaviStruttura(valore);
+        if (trovato != null) {
+          return trovato;
+        }
+      }
+    } else if (dati is List) {
+      for (final elemento in dati) {
+        final trovato = _cercaChiaviStruttura(elemento);
+        if (trovato != null) {
+          return trovato;
+        }
+      }
+    }
+    return null;
+  }
+
   Future<Map<String, dynamic>> studentTotalExamsStats(
       User student, BuildContext context) async {
     try {
