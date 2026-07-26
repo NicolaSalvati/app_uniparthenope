@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -25,6 +27,7 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
         Provider.of<AuthProvider>(context).authenticatedUser;
     final userAnagrafe = Provider.of<AuthProvider>(context).anagrafeUser;
     final selectedCareer = Provider.of<AuthProvider>(context).selectedCareer;
+    final profileImage = Provider.of<AuthProvider>(context).profileImage;
 
     if (authenticatedUser == null) {
       return const Scaffold(
@@ -51,15 +54,7 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
             RHeroHeader(
               eyebrow: 'Area studente',
               title: 'Il tuo profilo',
-              trailing: InkWell(
-                onTap: () => Navigator.of(context).maybePop(),
-                customBorder: const CircleBorder(),
-                child: const Padding(
-                  padding: EdgeInsets.only(top: 18),
-                  child: Icon(Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white, size: 18),
-                ),
-              ),
+              onBack: () => Navigator.of(context).maybePop(),
             ),
             Transform.translate(
               offset: const Offset(0, -24),
@@ -80,9 +75,19 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
                         shape: BoxShape.circle,
                         border: Border.all(color: RColors.gold, width: 3),
                         color: RColors.azzurroPale,
+                        image: (profileImage != null &&
+                                profileImage.trim().isNotEmpty)
+                            ? DecorationImage(
+                                image: FileImage(File(profileImage)),
+                                fit: BoxFit.cover,
+                                onError: (_, __) {},
+                              )
+                            : const DecorationImage(
+                                image: AssetImage(
+                                    'assets/user_profile_default.jpg'),
+                                fit: BoxFit.cover,
+                              ),
                       ),
-                      child: const Icon(Icons.person,
-                          color: RColors.azzurroDeep, size: 30),
                     ),
                     const SizedBox(width: 16),
                     Expanded(

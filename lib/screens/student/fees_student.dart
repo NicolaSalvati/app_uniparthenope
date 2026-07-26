@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_localizations.dart';
+import '../../provider/auth_provider.dart';
 import '../../provider/taxes_provider.dart';
 import '../../theme/redesign_colors.dart';
 import '../../theme/redesign_text.dart';
+import '../../utilityFunctions/student_utils_function.dart';
 import '../../widget/custom_loading_indicator.dart';
 import '../../widget/redesign/hero_header.dart';
 
@@ -17,6 +19,26 @@ class FeesUniStudentPage extends StatefulWidget {
 
 class _FeesUniStudentState extends State<FeesUniStudentPage> {
   int _tab = 1; // 0 = Da pagare, 1 = Pagate
+  bool _requested = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_requested) return;
+    final allTaxesInfo = Provider.of<TaxesDataProvider>(context).allTaxesInfo;
+    if (allTaxesInfo != null) return;
+
+    final authenticatedUser =
+        Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
+    if (authenticatedUser == null) return;
+
+    _requested = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        StudentUtils.taxesStudent(context, authenticatedUser.user);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,15 +63,7 @@ class _FeesUniStudentState extends State<FeesUniStudentPage> {
                   RHeroHeader(
                     eyebrow: 'Pagamenti',
                     title: 'Tasse',
-                    trailing: InkWell(
-                      onTap: () => Navigator.of(context).maybePop(),
-                      customBorder: const CircleBorder(),
-                      child: const Padding(
-                        padding: EdgeInsets.only(top: 18),
-                        child: Icon(Icons.arrow_back_ios_new_rounded,
-                            color: Colors.white, size: 18),
-                      ),
-                    ),
+                    onBack: () => Navigator.of(context).maybePop(),
                   ),
                   Transform.translate(
                     offset: const Offset(0, -20),

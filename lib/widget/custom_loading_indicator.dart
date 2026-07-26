@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/theme/redesign_colors.dart';
 import 'package:flutter/material.dart';
 
 class CustomLoadingIndicator extends StatefulWidget {
@@ -63,14 +63,14 @@ class _CustomLoadingIndicatorState extends State<CustomLoadingIndicator>
         constraints: const BoxConstraints(maxWidth: 260),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.92),
+          color: RColors.card,
           borderRadius: BorderRadius.circular(28),
           border: Border.all(
             color: widget.myColor.withValues(alpha: 0.12),
           ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primaryDarkColor.withValues(alpha: 0.10),
+              color: RColors.azzurroDeep.withValues(alpha: 0.10),
               blurRadius: 28,
               offset: const Offset(0, 14),
             ),
@@ -103,7 +103,7 @@ class _CustomLoadingIndicatorState extends State<CustomLoadingIndicator>
                     end: Alignment.bottomRight,
                     colors: [
                       widget.myColor.withValues(alpha: 0.10),
-                      AppColors.primaryLightColor.withValues(alpha: 0.18),
+                      RColors.azzurro.withValues(alpha: 0.18),
                     ],
                   ),
                 ),
@@ -137,7 +137,7 @@ class _CustomLoadingIndicatorState extends State<CustomLoadingIndicator>
               style: const TextStyle(
                 fontSize: 15,
                 height: 1.25,
-                color: AppColors.primaryDarkColor,
+                color: RColors.azzurroDeep,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.1,
               ),
@@ -151,7 +151,7 @@ class _CustomLoadingIndicatorState extends State<CustomLoadingIndicator>
                 gradient: LinearGradient(
                   colors: [
                     widget.myColor.withValues(alpha: 0.35),
-                    AppColors.detailsColor.withValues(alpha: 0.72),
+                    RColors.gold.withValues(alpha: 0.72),
                   ],
                 ),
               ),
@@ -183,7 +183,7 @@ class _LoadingRingPainter extends CustomPainter {
         colors: [
           color.withValues(alpha: 0.05),
           color,
-          AppColors.detailsColor,
+          RColors.gold,
           color.withValues(alpha: 0.05),
         ],
         stops: const [0.0, 0.45, 0.72, 1.0],

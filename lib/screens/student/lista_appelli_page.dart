@@ -2,7 +2,6 @@ import 'package:appuniparthenope/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../main.dart';
 import '../../model/studentService/check_appello_data.dart';
 import '../../model/studentService/reservation_data.dart';
 import '../../provider/check_exam_provider.dart';
@@ -204,15 +203,9 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
         child: Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: RColors.card,
             borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryDarkColor.withValues(alpha: 0.18),
-                blurRadius: 30,
-                offset: const Offset(0, 18),
-              ),
-            ],
+            boxShadow: RColors.shadow,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -221,17 +214,17 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  gradient: AppColors.blueGradient,
-                  borderRadius: BorderRadius.circular(20),
+                  gradient: RColors.heroGradient,
+                  borderRadius: BorderRadius.circular(18),
                 ),
                 child: Row(
                   children: [
                     Container(
-                      width: 46,
-                      height: 46,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(13),
                       ),
                       child: const Icon(
                         Icons.event_available_rounded,
@@ -243,11 +236,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                       child: Text(
                         AppLocalizations.of(context)
                             .translate('booking_exam_confirm_title'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: RText.fraunces(
+                            size: 16, weight: FontWeight.w600, color: Colors.white),
                       ),
                     ),
                   ],
@@ -273,11 +263,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
               Text(
                 AppLocalizations.of(context)
                     .translate('booking_exam_confirm_message'),
-                style: const TextStyle(
-                  color: AppColors.primaryDarkColor,
-                  fontWeight: FontWeight.w600,
-                  height: 1.35,
-                ),
+                style: RText.sans(
+                    size: 13, weight: FontWeight.w600, color: RColors.ink, height: 1.35),
               ),
               const SizedBox(height: 18),
               Row(
@@ -286,17 +273,16 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                     child: OutlinedButton(
                       onPressed: () => Navigator.of(context).pop(false),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primaryDarkColor,
-                        side: BorderSide(
-                          color: AppColors.primaryColor.withValues(alpha: 0.18),
-                        ),
+                        foregroundColor: RColors.inkSoft,
+                        side: const BorderSide(color: RColors.line),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
                       child: Text(
                         AppLocalizations.of(context).translate('cancel'),
+                        style: RText.sans(size: 13, weight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -304,18 +290,20 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () => Navigator.of(context).pop(true),
-                      icon: const Icon(Icons.check_circle_outline_rounded),
+                      icon: const Icon(Icons.check_circle_outline_rounded,
+                          size: 18),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryColor,
+                        backgroundColor: RColors.azzurroDeep,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                         elevation: 0,
                       ),
                       label: Text(
                         AppLocalizations.of(context).translate('confirm'),
+                        style: RText.sans(size: 13, weight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -333,7 +321,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     _showFeedbackDialog(
       title: title,
       message: message,
-      accentColor: AppColors.successColor,
+      accentColor: RColors.sage,
       icon: Icons.check_circle_rounded,
     );
   }
@@ -343,7 +331,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     _showFeedbackDialog(
       title: title,
       message: message,
-      accentColor: AppColors.errorColor,
+      accentColor: RColors.coral,
       icon: Icons.error_outline_rounded,
       scrollable: true,
     );
@@ -363,62 +351,41 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
         child: Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(26),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryDarkColor.withValues(alpha: 0.12),
-                blurRadius: 30,
-                offset: const Offset(0, 18),
-              ),
-            ],
+            color: RColors.card,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: RColors.shadow,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: accentColor,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(icon, color: Colors.white),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          color: accentColor,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                    child: Icon(icon, color: accentColor, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: RText.fraunces(size: 16, weight: FontWeight.w600),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
               scrollable
                   ? _ScrollableDialogMessage(message)
                   : Text(
                       message,
-                      style: const TextStyle(
-                        color: AppColors.primaryDarkColor,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        height: 1.4,
-                      ),
+                      style: RText.sans(
+                          size: 13, color: RColors.inkSoft, height: 1.4),
                     ),
               const SizedBox(height: 18),
               SizedBox(
@@ -429,12 +396,13 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                     backgroundColor: accentColor,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
                     elevation: 0,
                   ),
-                  child: Text(AppLocalizations.of(context).translate('ok')),
+                  child: Text(AppLocalizations.of(context).translate('ok'),
+                      style: RText.sans(size: 13.5, weight: FontWeight.w700)),
                 ),
               ),
             ],
@@ -449,7 +417,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: AppColors.errorColor,
+        backgroundColor: RColors.coral,
       ),
     );
   }
@@ -1087,20 +1055,18 @@ class _ExamDetailChip extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.primaryColor.withValues(alpha: 0.08),
+        color: RColors.azzurroPale,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.primaryColor, size: 18),
+          Icon(icon, color: RColors.azzurroDeep, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                color: AppColors.primaryDarkColor,
-                fontWeight: FontWeight.w600,
-              ),
+              style: RText.sans(
+                  size: 12.5, weight: FontWeight.w600, color: RColors.azzurroDeep),
             ),
           ),
         ],

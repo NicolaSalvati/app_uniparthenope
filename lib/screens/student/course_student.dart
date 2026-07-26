@@ -21,13 +21,30 @@ class _CourseStudentState extends State<CourseStudentPage> {
   int _selectedIndex = 0;
   bool _isLoadingStatus = false;
   bool _statusLoadCompleted = false;
+  bool _coursesRequested = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _ensureCoursesLoaded();
       _loadCourseStatus();
     });
+  }
+
+  /// Il piano di studi non viene più precaricato altrove (era la vecchia
+  /// griglia servizi della Home, rimossa nel redesign): se manca, lo
+  /// richiede questa stessa pagina.
+  Future<void> _ensureCoursesLoaded() async {
+    if (_coursesRequested) return;
+    final examProvider = Provider.of<ExamDataProvider>(context, listen: false);
+    if (examProvider.allCourseStudent != null) return;
+
+    _coursesRequested = true;
+    final authenticatedUser =
+        Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
+    if (authenticatedUser == null) return;
+    await StudentUtils.allCourseStudent(context, authenticatedUser.user);
   }
 
   Future<void> _loadCourseStatus() async {
@@ -213,7 +230,7 @@ class _CourseStudentState extends State<CourseStudentPage> {
             RHeroHeader(
               eyebrow: 'Percorso di studi',
               title: 'Corsi',
-              trailing: _BackButton(onTap: () => Navigator.of(context).maybePop()),
+              onBack: () => Navigator.of(context).maybePop(),
             ),
             Transform.translate(
               offset: const Offset(0, -20),
@@ -301,24 +318,6 @@ String _courseStatusKey(CourseInfo course) {
   final codice = course.codice.trim();
   if (codice.isNotEmpty) return codice;
   return 'ad:${course.adId}';
-}
-
-class _BackButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _BackButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      customBorder: const CircleBorder(),
-      child: Padding(
-        padding: const EdgeInsets.only(top: 18),
-        child: const Icon(Icons.arrow_back_ios_new_rounded,
-            color: Colors.white, size: 18),
-      ),
-    );
-  }
 }
 
 class _CorsiStat extends StatelessWidget {

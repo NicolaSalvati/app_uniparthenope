@@ -14,6 +14,10 @@ class RHeroHeader extends StatelessWidget {
   final double bottomSpace;
   final EdgeInsets padding;
 
+  /// Se impostato, mostra una freccia indietro in alto a sinistra,
+  /// sopra l'eyebrow — come nel mockup (`.back`).
+  final VoidCallback? onBack;
+
   const RHeroHeader({
     super.key,
     required this.eyebrow,
@@ -22,6 +26,7 @@ class RHeroHeader extends StatelessWidget {
     this.child,
     this.bottomSpace = 34,
     this.padding = const EdgeInsets.fromLTRB(24, 0, 24, 0),
+    this.onBack,
   });
 
   @override
@@ -49,13 +54,26 @@ class RHeroHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (onBack != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14, bottom: 2),
+                      child: InkWell(
+                        onTap: onBack,
+                        customBorder: const CircleBorder(),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(Icons.arrow_back_ios_new_rounded,
+                              color: Colors.white, size: 18),
+                        ),
+                      ),
+                    ),
                   Row(
                     children: [
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const SizedBox(height: 18),
+                            SizedBox(height: onBack != null ? 4 : 18),
                             Text(eyebrow, style: RText.eyebrow()),
                             const SizedBox(height: 4),
                             Text(title, style: RText.heroTitle()),

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:appuniparthenope/utilityFunctions/auth_utils_function.dart';
-import 'package:appuniparthenope/widget/custom_loading_indicator.dart';
 import 'package:appuniparthenope/widget/redesign/skyline_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
@@ -509,23 +508,45 @@ class _LoginFormState extends State<LoginForm> {
           if (_loading)
             Positioned.fill(
               child: Container(
-                color: RColors.azzurroDeep.withValues(alpha: 0.28),
+                decoration: const BoxDecoration(gradient: RColors.heroGradient),
                 child: Center(
-                  child: Container(
-                    width: 240,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 22),
-                    decoration: BoxDecoration(
-                      color: RColors.card,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: RColors.shadow,
-                    ),
-                    child: CustomLoadingIndicator(
-                      text: AppLocalizations.of(context).translate('loading'),
-                      slowText:
-                          AppLocalizations.of(context).translate('loading_slow'),
-                      myColor: RColors.azzurroDeep,
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 74,
+                        height: 74,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border:
+                              Border.all(color: RColors.goldSoft, width: 1.5),
+                        ),
+                        child: Image.asset('assets/logoWhite.png',
+                            color: Colors.white),
+                      ),
+                      const SizedBox(height: 26),
+                      const SizedBox(
+                        width: 30,
+                        height: 30,
+                        child: CircularProgressIndicator(
+                          color: RColors.gold,
+                          strokeWidth: 2.6,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 40),
+                        child: Text(
+                          AppLocalizations.of(context).translate('loading'),
+                          textAlign: TextAlign.center,
+                          style: RText.sans(
+                              size: 13.5,
+                              weight: FontWeight.w700,
+                              color: Colors.white),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
