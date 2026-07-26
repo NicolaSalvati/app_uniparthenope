@@ -184,6 +184,11 @@ class _LoginFormState extends State<LoginForm> {
       return;
     }
 
+    // Chiude la tastiera prima di mostrare l'overlay a tutto schermo:
+    // altrimenti lo Scaffold resta ridotto per lasciare spazio alla
+    // tastiera e l'overlay non copre l'intera pagina.
+    FocusScope.of(context).unfocus();
+
     setState(() {
       _loading = true;
     });

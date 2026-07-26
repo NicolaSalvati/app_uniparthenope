@@ -454,6 +454,7 @@ class _ExamRow extends StatelessWidget {
     final dateLabel = date != null ? _formatItalianDate(date) : null;
 
     return Container(
+      height: 60,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
@@ -465,11 +466,9 @@ class _ExamRow extends StatelessWidget {
             ? null
             : const Border(bottom: BorderSide(color: RColors.line)),
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(width: 4, color: _accent),
+      child: Row(
+        children: [
+          Container(width: 4, height: double.infinity, color: _accent),
           const SizedBox(width: 10),
           Container(
             width: 36,
@@ -491,42 +490,37 @@ class _ExamRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(exam.nome ?? '',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          RText.fraunces(size: 13, weight: FontWeight.w700)),
-                  Text.rich(
-                    TextSpan(
-                      style: RText.sans(size: 10.5, color: RColors.inkSoft),
-                      children: [
-                        if (dateLabel != null) TextSpan(text: '$dateLabel · '),
-                        TextSpan(
-                          text: _statusLabel,
-                          style: RText.sans(
-                              size: 10.5, weight: FontWeight.w700, color: _accent),
-                        ),
-                      ],
-                    ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(exam.nome ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: RText.fraunces(size: 13, weight: FontWeight.w700)),
+                Text.rich(
+                  TextSpan(
+                    style: RText.sans(size: 10.5, color: RColors.inkSoft),
+                    children: [
+                      if (dateLabel != null) TextSpan(text: '$dateLabel · '),
+                      TextSpan(
+                        text: _statusLabel,
+                        style: RText.sans(
+                            size: 10.5, weight: FontWeight.w700, color: _accent),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 14),
+            padding: const EdgeInsets.only(right: 14, left: 6),
             child: Text('${exam.cfu?.toInt() ?? 0} CFU',
                 style: RText.sans(
                     size: 10.5, weight: FontWeight.w700, color: RColors.inkSoft)),
           ),
-          ],
-        ),
+        ],
       ),
     );
   }

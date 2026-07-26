@@ -128,11 +128,7 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            _TopWave(
-              onBack: () => Navigator.of(context).maybePop(),
-              onWallet: isStudent ? _addToWallet : null,
-              walletBusy: _walletBusy,
-            ),
+            _TopWave(onBack: () => Navigator.of(context).maybePop()),
             Transform.translate(
               offset: const Offset(0, -68),
               child: Column(
@@ -285,6 +281,7 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                 ],
               ),
             ),
+            SizedBox(height: MediaQuery.paddingOf(context).bottom + 90),
           ],
         ),
       ),
@@ -337,11 +334,8 @@ class _Field extends StatelessWidget {
 
 class _TopWave extends StatelessWidget {
   final VoidCallback onBack;
-  final VoidCallback? onWallet;
-  final bool walletBusy;
 
-  const _TopWave(
-      {required this.onBack, required this.onWallet, required this.walletBusy});
+  const _TopWave({required this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -410,24 +404,6 @@ class _TopWave extends StatelessWidget {
               ),
             ),
           ),
-          if (onWallet != null)
-            Positioned(
-              top: MediaQuery.paddingOf(context).top + 4,
-              right: 4,
-              child: IconButton(
-                tooltip: 'Aggiungi al Wallet',
-                onPressed: walletBusy ? null : onWallet,
-                icon: walletBusy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.ios_share_rounded,
-                        color: Colors.white, size: 20),
-              ),
-            ),
         ],
       ),
     );
