@@ -42,27 +42,28 @@ class BottomNavBarComponent extends StatelessWidget {
     // La barra resta sempre fissa: e' il contenuto che sparisce sfumando
     // sotto di essa durante lo scroll.
     return SafeArea(
-        top: false,
-        // Barra piu' vicina al bordo inferiore dello schermo.
-        minimum: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        child: StudentGlass(
+      top: false,
+      // Barra piu' vicina al bordo inferiore dello schermo.
+      minimum: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: StudentGlass(
         radius: 30,
         child: Container(
           height: barHeight,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          // Vetro vero: bianco translucido (non opaco, altrimenti il blur
-          // dietro non si vede più) + bordo chiaro che simula il riflesso,
-          // come il "liquid glass" di Apple.
+          // Vetro vero: molto piu' trasparente di prima (il contenuto sotto
+          // deve leggersi attraverso), lo sheen speculare di StudentGlass
+          // aggiunge la luce; un bordo quasi invisibile chiude il "blocco di
+          // vetro" invece di un contorno bianco pieno.
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .62),
+            color: Colors.white.withValues(alpha: .30),
             borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: Colors.white.withValues(alpha: .55)),
+            border: Border.all(color: Colors.white.withValues(alpha: .45)),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primaryDarkColor.withValues(alpha: .16),
-                blurRadius: 26,
-                spreadRadius: -6,
-                offset: const Offset(0, 10),
+                color: AppColors.primaryDarkColor.withValues(alpha: .18),
+                blurRadius: 30,
+                spreadRadius: -8,
+                offset: const Offset(0, 12),
               ),
             ],
           ),
@@ -149,7 +150,6 @@ class BottomNavBarComponent extends StatelessWidget {
     }
     navigation.updateIndex(index);
     const routes = [
-
       '/homePage',
       '/listaAppelliStudent',
       '/carrerStudent',
@@ -196,7 +196,8 @@ void showStudentMenu(BuildContext context) {
     final user = auth.authenticatedUser?.user;
     final career = auth.selectedCareer;
     final careers = user?.trattiCarriera ?? const [];
-    final fullName = '${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim();
+    final fullName =
+        toCamelCase('${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim());
     final matricola = career?['matricola']?.toString() ?? '—';
     final course = career?['cdsDes']?.toString() ?? '';
 
@@ -291,6 +292,13 @@ void showStudentMenu(BuildContext context) {
                   ),
                   const _MenuLabel('CARRIERA'),
                   _MenuGroup(children: [
+                    // Voce piu' richiesta di questo gruppo: in cima, subito
+                    // dopo l'eventuale cambio carriera.
+                    _MenuEntry(
+                        Icons.person_outline_rounded, 'Profilo personale', () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/profileStudent');
+                    }),
                     if (careers.length > 1)
                       _MenuEntry(Icons.school_outlined, 'Cambia carriera', () {
                         Navigator.pop(sheetContext);
@@ -322,16 +330,11 @@ void showStudentMenu(BuildContext context) {
                         ),
                       );
                     }),
-                    // Il profilo personale appartiene alla carriera.
-                    _MenuEntry(
-                        Icons.person_outline_rounded, 'Profilo personale', () {
-                      Navigator.pop(sheetContext);
-                      Navigator.pushNamed(pageContext, '/profileStudent');
-                    }),
                   ]),
                   const _MenuLabel('ATENEO E APP'),
                   _MenuGroup(children: [
-                    _MenuEntry(Icons.location_on_outlined, 'Sedi e servizi', () {
+                    _MenuEntry(Icons.location_on_outlined, 'Sedi e servizi',
+                        () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamed(pageContext, '/campusServices');
                     }),
@@ -352,8 +355,7 @@ void showStudentMenu(BuildContext context) {
                         foregroundColor: AppColors.errorColor,
                         backgroundColor: kCoralPale,
                         side: BorderSide(
-                            color:
-                                AppColors.errorColor.withValues(alpha: .18)),
+                            color: AppColors.errorColor.withValues(alpha: .18)),
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16)),

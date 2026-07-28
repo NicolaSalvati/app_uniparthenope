@@ -1551,6 +1551,9 @@ class _BrandRingPainter extends CustomPainter {
 
 /// Sfondo "vetro" usato dalla navbar: blur + saturazione come nel CSS
 /// `backdrop-filter: blur(22px) saturate(180%)`.
+/// Vetro in stile "liquid glass" (iOS 18): blur forte + una sfumatura
+/// speculare in alto che simula il riflesso di luce sul vetro vero, non
+/// solo uno sfondo bianco semitrasparente sfocato.
 class StudentGlass extends StatelessWidget {
   final Widget child;
   final double radius;
@@ -1560,8 +1563,31 @@ class StudentGlass extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: child,
+          filter: ui.ImageFilter.blur(sigmaX: 34, sigmaY: 34),
+          child: Stack(
+            children: [
+              child,
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(radius),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: .50),
+                          Colors.white.withValues(alpha: .05),
+                          Colors.white.withValues(alpha: 0),
+                        ],
+                        stops: const [0, .2, .55],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
 }

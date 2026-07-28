@@ -23,15 +23,26 @@ class ListaAppelliPage extends StatefulWidget {
   /// appello apre direttamente su "Prenotati").
   final FiltroAppelli filtroIniziale;
 
-  const ListaAppelliPage({super.key, this.filtroIniziale = FiltroAppelli.disponibili});
+  const ListaAppelliPage(
+      {super.key, this.filtroIniziale = FiltroAppelli.disponibili});
 
   @override
   State<ListaAppelliPage> createState() => _ListaAppelliPageState();
 }
 
 const _mesiAbbreviati = [
-  'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
-  'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
+  'GEN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAG',
+  'GIU',
+  'LUG',
+  'AGO',
+  'SET',
+  'OTT',
+  'NOV',
+  'DIC',
 ];
 
 /// Righe mostrate per insegnamento prima di dover espandere.
@@ -102,8 +113,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
               onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Annulla')),
           FilledButton(
-              style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.errorColor),
+              style:
+                  FilledButton.styleFrom(backgroundColor: AppColors.errorColor),
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Elimina')),
         ],
@@ -111,16 +122,17 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     );
     if (conferma != true || !mounted) return;
 
-    final esito = await context.read<CheckDateExamProvider>().cancelExamReservation(
-          userId: session.user.userId!,
-          password: session.password,
-          cdsId: session.cdsId,
-          adId: r.adId!,
-          appId: r.appId!,
-          stuId: session.stuId!,
-          dettaglioTratto: session.dettaglioTratto,
-          courseList: session.courseList,
-        );
+    final esito =
+        await context.read<CheckDateExamProvider>().cancelExamReservation(
+              userId: session.user.userId!,
+              password: session.password,
+              cdsId: session.cdsId,
+              adId: r.adId!,
+              appId: r.appId!,
+              stuId: session.stuId!,
+              dettaglioTratto: session.dettaglioTratto,
+              courseList: session.courseList,
+            );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(esito.isSuccess
@@ -144,8 +156,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text('Conferma prenotazione'),
         content: Text('Vuoi prenotare ${appello.esame ?? 'questo appello'}?'),
         actions: [
@@ -183,8 +194,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     final provider = context.watch<CheckDateExamProvider>();
 
     final tutti = provider.allAppelliStudent
-        .where((a) =>
-            (a.esame ?? '').toLowerCase().contains(_query.toLowerCase()))
+        .where(
+            (a) => (a.esame ?? '').toLowerCase().contains(_query.toLowerCase()))
         .toList();
 
     // Prenotazioni reali dello studente: servono sia per le tab
@@ -225,141 +236,145 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
 
     return StudentFrame(
       bottomNavigationBar: const BottomNavBarComponent(),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const StudentHero(
-              eyebrow: 'Area studente',
-              title: 'Bacheca appelli',
-              bottomSpace: 30,
+      // Header, dock dei contatori e barra di ricerca fissi: solo l'elenco
+      // sotto scorre (stesso schema di Home/Libretto/Tasse).
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const StudentHero(
+            eyebrow: 'Area studente',
+            title: 'Bacheca appelli',
+            bottomSpace: 30,
+          ),
+          StudentDock(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                _counter('${disponibili.length}', 'Disponibili',
+                    FiltroAppelli.disponibili),
+                _counter('${prenotati.length}', 'Prenotati',
+                    FiltroAppelli.prenotati),
+                _counter('${scaduti.length}', 'Scaduti', FiltroAppelli.scaduti),
+              ],
             ),
-            StudentDock(
-              padding: const EdgeInsets.all(8),
-              child: Row(
-                children: [
-                  _counter('${disponibili.length}', 'Disponibili',
-                      FiltroAppelli.disponibili),
-                  _counter('${prenotati.length}', 'Prenotati',
-                      FiltroAppelli.prenotati),
-                  _counter('${scaduti.length}', 'Scaduti',
-                      FiltroAppelli.scaduti),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 130),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.lineColor),
+                      boxShadow: studentShadowSm,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.search_rounded,
+                            size: 17, color: AppColors.inkFaint),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: TextField(
+                            onChanged: (v) => setState(() => _query = v),
+                            style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.inkColor),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: InputBorder.none,
+                              hintText: 'Cerca un esame…',
+                              hintStyle: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.inkFaint),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 15),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.lineColor),
+                    boxShadow: studentShadowSm,
+                  ),
+                  child: Row(
                     children: [
-                      Expanded(
-                        child: Container(
-                          height: 44,
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.lineColor),
-                            boxShadow: studentShadowSm,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.search_rounded,
-                                  size: 17, color: AppColors.inkFaint),
-                              const SizedBox(width: 9),
-                              Expanded(
-                                child: TextField(
-                                  onChanged: (v) =>
-                                      setState(() => _query = v),
-                                  style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.inkColor),
-                                  decoration: const InputDecoration(
-                                    isDense: true,
-                                    border: InputBorder.none,
-                                    hintText: 'Cerca un esame…',
-                                    hintStyle: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.inkFaint),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: AppColors.greenColor,
+                          shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 9),
-                      Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 15),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.lineColor),
-                          boxShadow: studentShadowSm,
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: AppColors.greenColor,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _etichettaFiltro,
-                              style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.inkColor),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _etichettaFiltro,
+                        style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.inkColor),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  if (provider.isLoading &&
-                      _filtro == FiltroAppelli.disponibili)
-                    const SizedBox(height: 280, child: StudentLoading())
-                  else if (vuota)
-                    StudentEmpty(_filtro == FiltroAppelli.prenotati
-                        ? 'Nessun appello prenotato'
-                        : _filtro == FiltroAppelli.scaduti
-                            ? 'Nessun appello scaduto'
-                            : 'Nessun appello disponibile')
-                  else if (_filtro == FiltroAppelli.disponibili)
-                    ...groups.entries.map(
-                      (group) => Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: _group(group.key, group.value),
-                      ),
-                    )
-                  else
-                    ...(_filtro == FiltroAppelli.prenotati
-                            ? prenotati
-                            : scaduti)
-                        .map(
-                      (r) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _prenotazioneCard(
-                          r,
-                          scaduta: _filtro == FiltroAppelli.scaduti,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 130),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (provider.isLoading &&
+                        _filtro == FiltroAppelli.disponibili)
+                      const SizedBox(height: 280, child: StudentLoading())
+                    else if (vuota)
+                      StudentEmpty(_filtro == FiltroAppelli.prenotati
+                          ? 'Nessun appello prenotato'
+                          : _filtro == FiltroAppelli.scaduti
+                              ? 'Nessun appello scaduto'
+                              : 'Nessun appello disponibile')
+                    else if (_filtro == FiltroAppelli.disponibili)
+                      ...groups.entries.map(
+                        (group) => Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _group(group.key, group.value),
+                        ),
+                      )
+                    else
+                      ...(_filtro == FiltroAppelli.prenotati
+                              ? prenotati
+                              : scaduti)
+                          .map(
+                        (r) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _prenotazioneCard(
+                            r,
+                            scaduta: _filtro == FiltroAppelli.scaduti,
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -383,8 +398,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
 
   /// Tipo di prova (scritto / orale) ricavato dai campi testuali delle API.
   String _tipoProva(String? descrizione, String? note, String? altro) {
-    final testo = '${descrizione ?? ''} ${note ?? ''} ${altro ?? ''}'
-        .toLowerCase();
+    final testo =
+        '${descrizione ?? ''} ${note ?? ''} ${altro ?? ''}'.toLowerCase();
     final scritto = testo.contains('scritt');
     final orale = testo.contains('oral');
     if (scritto && orale) return 'Scritto e orale';
@@ -448,8 +463,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
             ? 'Microsoft Teams'
             : '';
     final luogo = [aula, edificio].where((e) => e.isNotEmpty).join(' \u00b7 ');
-    final docente =
-        '${r.nomePres ?? ''} ${r.cognomePres ?? ''}'.trim();
+    final docente = '${r.nomePres ?? ''} ${r.cognomePres ?? ''}'.trim();
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -472,9 +486,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                   // "Scaduto" e' uno stato normale (l'appello e' solo
                   // passato), non un errore: niente rosso/corallo, un
                   // grigio neutro come nelle app serie.
-                  color: scaduta
-                      ? AppColors.lineColor
-                      : AppColors.greenPale,
+                  color: scaduta ? AppColors.lineColor : AppColors.greenPale,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                       color: scaduta ? AppColors.inkFaint : kGreenMid),
@@ -497,9 +509,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                         fontSize: 8,
                         letterSpacing: .6,
                         fontWeight: FontWeight.w800,
-                        color: scaduta
-                            ? AppColors.inkSoft
-                            : AppColors.greenColor,
+                        color:
+                            scaduta ? AppColors.inkSoft : AppColors.greenColor,
                       ),
                     ),
                   ],
@@ -550,8 +561,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
               GestureDetector(
                 onTap: () => _cancella(r),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 15, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                   decoration: BoxDecoration(
                     color: scaduta ? AppColors.errorColor : Colors.white,
                     borderRadius: BorderRadius.circular(13),
@@ -619,8 +630,9 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     final teacher = first.docenteCompleto ?? first.docente ?? 'Docente';
     final espanso = _espansi.contains(name);
     final oltreIlLimite = appelli.length > _maxAppelliVisibili;
-    final visibili =
-        espanso || !oltreIlLimite ? appelli : appelli.take(_maxAppelliVisibili).toList();
+    final visibili = espanso || !oltreIlLimite
+        ? appelli
+        : appelli.take(_maxAppelliVisibili).toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -683,7 +695,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
           ),
           for (var i = 0; i < visibili.length; i++) ...[
             if (i > 0)
-              const Divider(height: 1, thickness: 1, color: AppColors.lineColor),
+              const Divider(
+                  height: 1, thickness: 1, color: AppColors.lineColor),
             _appelloRow(visibili[i], i == 0),
           ],
           if (oltreIlLimite)
@@ -699,8 +712,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 decoration: const BoxDecoration(
-                  border: Border(
-                      top: BorderSide(color: AppColors.lineColor)),
+                  border: Border(top: BorderSide(color: AppColors.lineColor)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -775,8 +787,9 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                     fontSize: 8,
                     letterSpacing: .6,
                     fontWeight: FontWeight.w800,
-                    color:
-                        next ? AppColors.greenColor : AppColors.primaryDarkColor,
+                    color: next
+                        ? AppColors.greenColor
+                        : AppColors.primaryDarkColor,
                   ),
                 ),
               ],

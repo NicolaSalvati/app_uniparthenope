@@ -73,9 +73,17 @@ class _HomePageState extends State<HomePage> {
     final grades = exams.allExamStudent ?? <ExamData>[];
     final reservations = exams.allReservationInfo ?? <ReservationInfo>[];
 
-    final passed = grades.where((e) => e.status.voto != null).toList();
+    // "Superato" e' l'esito 'S' dell'API, non semplicemente avere un voto:
+    // le idoneita' sono superate ma non hanno un voto numerico. Filtrare
+    // solo su voto != null le faceva contare come "da sostenere" pur
+    // essendo gia' passate (bug segnalato: 11 esami fatti ma "7 superati").
+    final tuttiSuperati = grades
+        .where((e) => (e.status.esito ?? '').toUpperCase() == 'S')
+        .toList();
+    // "Ultimi voti" mostra un voto: le idoneita' senza voto non ci stanno.
+    final passed = tuttiSuperati.where((e) => e.status.voto != null).toList();
     final cfu = stats?.cfuPar ??
-        passed.fold<double>(0, (sum, e) => sum + (e.cfu ?? 0));
+        tuttiSuperati.fold<double>(0, (sum, e) => sum + (e.cfu ?? 0));
     final totaleGrezzo =
         stats?.cfuTot ?? ((detail?['durataAnni'] == 2) ? 120 : 180);
     // Fix: se i CFU ottenuti superano il totale dichiarato (dati non
@@ -87,7 +95,7 @@ class _HomePageState extends State<HomePage> {
     // Esami realmente superati e realmente mancanti: il totale arriva dal
     // piano di studi (allCourseStudent) e, se assente, dalle statistiche.
     final piano = exams.allCourseStudent ?? const <CourseInfo>[];
-    final superati = passed.length;
+    final superati = tuttiSuperati.length;
 
     // Fix: su una carriera conclusa (laurea già conseguita) il confronto
     // per nome tra piano di studi ed esami superati può risultare
@@ -95,15 +103,13 @@ class _HomePageState extends State<HomePage> {
     // esami "da sostenere" che in realtà non ci sono più: la carriera non
     // attiva non può avere nulla da sostenere, per definizione.
     final statoCareer = (career['staStuDes'] ?? '').toString().toLowerCase();
-    final carrieraAttiva =
-        statoCareer.isEmpty || statoCareer.contains('attiv');
+    final carrieraAttiva = statoCareer.isEmpty || statoCareer.contains('attiv');
 
     // Confronto per nome normalizzato tra piano di studi ed esami superati:
     // cosi' "da sostenere" contiene solo gli esami realmente mancanti.
-    String chiave(String? valore) => (valore ?? '')
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]'), '');
-    final superatiKey = passed.map((e) => chiave(e.nome)).toSet();
+    String chiave(String? valore) =>
+        (valore ?? '').toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final superatiKey = tuttiSuperati.map((e) => chiave(e.nome)).toSet();
     final daSostenere =
         piano.where((c) => !superatiKey.contains(chiave(c.nome))).length;
     final int totaleEsami = piano.isNotEmpty
@@ -129,7 +135,11 @@ class _HomePageState extends State<HomePage> {
         return da.compareTo(db);
       });
 
-    final name = '${user.firstName ?? ''} ${user.lastName ?? ''}'.trim();
+    // L'API restituisce nome/cognome tutti maiuscoli (es. "CARMINE
+    // COPPOLA"): toCamelCase li riporta a "Carmine Coppola", gestendo bene
+    // anche i cognomi composti ("DE MARTINO" -> "De Martino").
+    final name =
+        toCamelCase('${user.firstName ?? ''} ${user.lastName ?? ''}'.trim());
     final aa = detail?['aaIscrId']?.toString() ?? '—';
     final anno = detail?['annoCorso']?.toString();
 
@@ -139,242 +149,251 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-            // ---------------- hero ----------------
-            StudentHero(
-              eyebrow: _greeting,
-              title: name.isEmpty ? 'Studente' : name,
-              back: false,
-              height: 168,
-              // Il dock bianco sotto (matricola/anno) risale di 24px sopra
-              // l'header (StudentDock usa Transform.translate(0,-24)): con
-              // meno spazio qui la pillola del corso ci finiva sotto.
-              bottomSpace: 32,
-              // Saluto, nome e foto risalgono: niente spazio morto in alto.
-              titleGap: 0,
-              topSpace: 0,
-              // La foto non occupa spazio nel flusso: il saluto parte subito
-              // sotto la status bar e la foto resta allineata al nome.
-              trailing: SizedBox(
-                width: 62,
-                height: 0,
-                child: OverflowBox(
-                  maxHeight: 200,
-                  alignment: Alignment.topCenter,
-                  child: Transform.translate(
-                    offset: const Offset(0, 18),
-                    child: StudentProfileAvatar(
-                      image: auth.profileImage,
-                      radius: 30,
-                    ),
-                  ),
-                ),
-              ),
-              // Margine a destra: senza, la pillola (senza larghezza propria)
-              // si estende sotto la foto profilo che galleggia lì.
-              child: Padding(
-                padding: const EdgeInsets.only(right: 74),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .14),
-                    border:
-                        Border.all(color: Colors.white.withValues(alpha: .2)),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    (career['cdsDes'] ?? 'Corso di laurea').toString(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
+          // ---------------- hero ----------------
+          StudentHero(
+            eyebrow: _greeting,
+            title: name.isEmpty ? 'Studente' : name,
+            back: false,
+            height: 168,
+            // Il dock bianco sotto (matricola/anno) risale di 24px sopra
+            // l'header (StudentDock usa Transform.translate(0,-24)): con
+            // meno spazio qui la pillola del corso ci finiva sotto.
+            bottomSpace: 32,
+            // Saluto, nome e foto risalgono: niente spazio morto in alto.
+            titleGap: 0,
+            topSpace: 0,
+            // La foto non occupa spazio nel flusso: il saluto parte subito
+            // sotto la status bar e la foto resta allineata al nome.
+            trailing: SizedBox(
+              width: 62,
+              height: 0,
+              child: OverflowBox(
+                maxHeight: 200,
+                alignment: Alignment.topCenter,
+                child: Transform.translate(
+                  offset: const Offset(0, 18),
+                  child: StudentProfileAvatar(
+                    image: auth.profileImage,
+                    radius: 30,
                   ),
                 ),
               ),
             ),
-
-            Expanded(
-              child: SingleChildScrollView(
-                clipBehavior: Clip.none,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-            // ---------------- dock: id-strip ----------------
-            StudentDock(
-              child: StudentIdStrip(cells: [
-                ['Matricola', (career['matricola'] ?? '—').toString()],
-                ['Anno acc.', aa],
-                ['Anno', anno == null ? '—' : '$anno°'],
-              ]),
+            // Margine a destra: senza, la pillola (senza larghezza propria)
+            // si estende sotto la foto profilo che galleggia lì.
+            child: Padding(
+              padding: const EdgeInsets.only(right: 74),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .14),
+                  border: Border.all(color: Colors.white.withValues(alpha: .2)),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  (career['cdsDes'] ?? 'Corso di laurea').toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
             ),
+          ),
 
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 180),
+          // ---------------- dock: id-strip ----------------
+          // Fisso insieme all'header: come la matricola/anno stava prima,
+          // non deve scomparire scorrendo (l'utente lo vuole "bloccato").
+          StudentDock(
+            child: StudentIdStrip(cells: [
+              ['Matricola', (career['matricola'] ?? '—').toString()],
+              ['Anno acc.', aa],
+              ['Anno', anno == null ? '—' : '$anno°'],
+            ]),
+          ),
+
+          Expanded(
+            // Niente Clip.none qui: lasciava che il contenuto scrollato
+            // (es. "Ultimi voti") dipingesse sopra l'header blu fisso
+            // quando si scorreva verso l'alto oltre il bordo superiore
+            // dello scroll — esattamente la sovrapposizione segnalata.
+            child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ---------------- quick actions ----------------
-                  Row(
-                    children: [
-                      Expanded(
-                        child: StudentQuickAction(
-                          icon: Icons.contact_page_outlined,
-                          label: 'Tessera',
-                          onTap: () =>
-                              Navigator.pushNamed(context, '/qrCodePage'),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: StudentQuickAction(
-                          icon: Icons.calendar_today_outlined,
-                          label: 'Appelli',
-                          onTap: () => Navigator.pushNamed(
-                              context, '/listaAppelliStudent'),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: StudentQuickAction(
-                          icon: Icons.attach_money_rounded,
-                          label: 'Tasse',
-                          green: true,
-                          onTap: () =>
-                              Navigator.pushNamed(context, '/feesStudent'),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: StudentQuickAction(
-                          icon: Icons.chat_bubble_outline_rounded,
-                          label: 'Corsi',
-                          onTap: () =>
-                              Navigator.pushNamed(context, '/courseStudent'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // ---------------- percorso accademico ----------------
-                  StudentSectionTitle(
-                    'Percorso accademico',
-                    action: 'Libretto →',
-                    onAction: () =>
-                        Navigator.pushNamed(context, '/carrerStudent'),
-                  ),
-                  StudentCard(
-                    padding: const EdgeInsets.all(17),
-                    child: Row(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 180),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        StudentRing(
-                          percent: pct,
-                          value: '${(pct * 100).round()}%',
-                          label: 'CFU',
-                          size: 86,
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text.rich(
-                                TextSpan(children: [
-                                  TextSpan(
-                                    text: '${cfu.toInt()}',
-                                    style: displayStyle(
-                                        size: 25, weight: FontWeight.w700),
-                                  ),
-                                  TextSpan(
-                                    text: ' / ${total.toInt()} CFU',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.inkSoft,
-                                    ),
-                                  ),
-                                ]),
+                        // ---------------- quick actions ----------------
+                        Row(
+                          children: [
+                            Expanded(
+                              child: StudentQuickAction(
+                                icon: Icons.contact_page_outlined,
+                                label: 'Tessera',
+                                onTap: () =>
+                                    Navigator.pushNamed(context, '/qrCodePage'),
                               ),
-                              const SizedBox(height: 10),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: Stack(
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: StudentQuickAction(
+                                icon: Icons.calendar_today_outlined,
+                                label: 'Appelli',
+                                onTap: () => Navigator.pushNamed(
+                                    context, '/listaAppelliStudent'),
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: StudentQuickAction(
+                                icon: Icons.attach_money_rounded,
+                                label: 'Tasse',
+                                green: true,
+                                onTap: () => Navigator.pushNamed(
+                                    context, '/feesStudent'),
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: StudentQuickAction(
+                                icon: Icons.chat_bubble_outline_rounded,
+                                label: 'Corsi',
+                                onTap: () => Navigator.pushNamed(
+                                    context, '/courseStudent'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+
+                        // ---------------- percorso accademico ----------------
+                        StudentSectionTitle(
+                          'Percorso accademico',
+                          action: 'Libretto →',
+                          onAction: () =>
+                              Navigator.pushNamed(context, '/carrerStudent'),
+                        ),
+                        StudentCard(
+                          padding: const EdgeInsets.all(17),
+                          child: Row(
+                            children: [
+                              StudentRing(
+                                percent: pct,
+                                value: '${(pct * 100).round()}%',
+                                label: 'CFU',
+                                size: 86,
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Container(
-                                        height: 8,
-                                        color: AppColors.primaryPaleColor),
-                                    FractionallySizedBox(
-                                      widthFactor: pct,
-                                      child: Container(
-                                        height: 8,
-                                        decoration: const BoxDecoration(
-                                          gradient: LinearGradient(colors: [
-                                            AppColors.primaryColor,
-                                            AppColors.greenColor,
-                                          ]),
+                                    Text.rich(
+                                      TextSpan(children: [
+                                        TextSpan(
+                                          text: '${cfu.toInt()}',
+                                          style: displayStyle(
+                                              size: 25,
+                                              weight: FontWeight.w700),
                                         ),
+                                        TextSpan(
+                                          text: ' / ${total.toInt()} CFU',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.inkSoft,
+                                          ),
+                                        ),
+                                      ]),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: Stack(
+                                        children: [
+                                          Container(
+                                              height: 8,
+                                              color:
+                                                  AppColors.primaryPaleColor),
+                                          FractionallySizedBox(
+                                            widthFactor: pct,
+                                            child: Container(
+                                              height: 8,
+                                              decoration: const BoxDecoration(
+                                                gradient:
+                                                    LinearGradient(colors: [
+                                                  AppColors.primaryColor,
+                                                  AppColors.greenColor,
+                                                ]),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
+                                    ),
+                                    const SizedBox(height: 9),
+                                    Row(
+                                      children: [
+                                        _legend(AppColors.greenColor,
+                                            '$superati superati'),
+                                        const SizedBox(width: 14),
+                                        _legend(
+                                          AppColors.primaryPaleColor,
+                                          '$mancanti da sostenere',
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 9),
-                              Row(
-                                children: [
-                                  _legend(AppColors.greenColor,
-                                      '$superati superati'),
-                                  const SizedBox(width: 14),
-                                  _legend(
-                                    AppColors.primaryPaleColor,
-                                    '$mancanti da sostenere',
-                                  ),
-                                ],
-                              ),
                             ],
                           ),
                         ),
+                        const SizedBox(height: 20),
+
+                        // ---------------- prossimo appello ----------------
+                        StudentSectionTitle(
+                          'Prossimo appello',
+                          action: 'Tutti →',
+                          onAction: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ListaAppelliPage(
+                                  filtroIniziale: FiltroAppelli.prenotati),
+                            ),
+                          ),
+                        ),
+                        if (prossimi.isEmpty)
+                          const StudentEmpty('Nessun appello prenotato')
+                        else
+                          _nextCard(prossimi.first),
+                        const SizedBox(height: 20),
+
+                        // ---------------- ultimi voti ----------------
+                        StudentSectionTitle(
+                          'Ultimi voti',
+                          action: avg == null
+                              ? null
+                              : 'Media ${_formatMedia(avg.trenta)}',
+                        ),
+                        if (passed.isEmpty)
+                          const StudentEmpty('Il libretto verrà mostrato qui')
+                        else
+                          _ultimiVoti(passed, avg?.trenta),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
-
-                  // ---------------- prossimo appello ----------------
-                  StudentSectionTitle(
-                    'Prossimo appello',
-                    action: 'Tutti →',
-                    onAction: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ListaAppelliPage(
-                            filtroIniziale: FiltroAppelli.prenotati),
-                      ),
-                    ),
-                  ),
-                  if (prossimi.isEmpty)
-                    const StudentEmpty('Nessun appello prenotato')
-                  else
-                    _nextCard(prossimi.first),
-                  const SizedBox(height: 20),
-
-                  // ---------------- ultimi voti ----------------
-                  StudentSectionTitle(
-                    'Ultimi voti',
-                    action: avg == null ? null : 'Media ${_formatMedia(avg.trenta)}',
-                  ),
-                  if (passed.isEmpty)
-                    const StudentEmpty('Il libretto verrà mostrato qui')
-                  else
-                    _ultimiVoti(passed, avg?.trenta),
                 ],
               ),
             ),
-                  ],
-                ),
-              ),
-            ),
+          ),
         ],
       ),
     );
@@ -417,8 +436,18 @@ class _HomePageState extends State<HomePage> {
     }
 
     const mesi = [
-      'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
-      'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
+      'GEN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAG',
+      'GIU',
+      'LUG',
+      'AGO',
+      'SET',
+      'OTT',
+      'NOV',
+      'DIC',
     ];
     final String day = data == null ? '—' : data.day.toString();
     final String month = data == null ? '' : mesi[data.month - 1];
@@ -428,27 +457,34 @@ class _HomePageState extends State<HomePage> {
         ? '${data.hour.toString().padLeft(2, '0')}:'
             '${data.minute.toString().padLeft(2, '0')}'
         : '';
-    final String tipo = _arabo((r.desApp ?? '').trim().isEmpty
-        ? 'Appello'
-        : r.desApp!.trim());
+    final String tipo =
+        _arabo((r.desApp ?? '').trim().isEmpty ? 'Appello' : r.desApp!.trim());
     // Se l'orario non arriva nella data, viene cercato nei campi testuali.
     final String oraTesto = ora.isNotEmpty
         ? ora
         : _orarioDaTesto('${r.note ?? ''} ${r.desApp ?? ''} '
             '${r.nomeAppello ?? ''} $raw');
-    final String line1 =
-        oraTesto.isEmpty ? tipo : '$tipo \u00b7 ore $oraTesto';
+    final String line1 = oraTesto.isEmpty ? tipo : '$tipo \u00b7 ore $oraTesto';
 
-    final String docente =
-        '${r.nomePres ?? ''} ${r.cognomePres ?? ''}'.trim();
+    final String docente = '${r.nomePres ?? ''} ${r.cognomePres ?? ''}'.trim();
     final String aula = (r.aulaDes ?? '').trim();
     final List<String> dettagli = [
       if (docente.isNotEmpty) 'Prof. $docente',
       if (aula.isNotEmpty) aula,
     ];
     const mesiLunghi = [
-      'gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno',
-      'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre',
+      'gennaio',
+      'febbraio',
+      'marzo',
+      'aprile',
+      'maggio',
+      'giugno',
+      'luglio',
+      'agosto',
+      'settembre',
+      'ottobre',
+      'novembre',
+      'dicembre',
     ];
     final String line2 = dettagli.isNotEmpty
         ? dettagli.join(' · ')
@@ -503,7 +539,8 @@ class _HomePageState extends State<HomePage> {
 
   /// Estrae un orario `HH:mm` da un testo libero (note, descrizione, data).
   String _orarioDaTesto(String testo) {
-    final match = RegExp(r'\b([01]?\d|2[0-3])[:.]([0-5]\d)\b').firstMatch(testo);
+    final match =
+        RegExp(r'\b([01]?\d|2[0-3])[:.]([0-5]\d)\b').firstMatch(testo);
     if (match == null) return '';
     final ore = match.group(1)!.padLeft(2, '0');
     return '$ore:${match.group(2)}';
@@ -593,11 +630,10 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
           ),
-          if (ultimi.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            _chart(ultimi),
-          ],
-          const SizedBox(height: 6),
+          // Il mini grafico a barre mostrava di nuovo, in un altro formato,
+          // gli stessi 4 esami elencati subito sotto (con le etichette
+          // spesso tagliate a meta'): ripetizione inutile, tolto.
+          const SizedBox(height: 16),
           for (final e in ultimi) _rigaVoto(e),
         ],
       ),
@@ -637,27 +673,30 @@ class _HomePageState extends State<HomePage> {
             Expanded(
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 child: Row(
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
+                      width: 40,
+                      height: 40,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: sfondo,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(13),
                       ),
-                      child: Text(
-                        etichetta,
-                        style: displayStyle(
-                          size: 13,
-                          weight: FontWeight.w700,
-                          color: accento,
-                        ),
-                      ),
+                      child: lode
+                          ? Icon(Icons.emoji_events_rounded,
+                              size: 19, color: accento)
+                          : Text(
+                              etichetta,
+                              style: displayStyle(
+                                size: 13,
+                                weight: FontWeight.w700,
+                                color: accento,
+                              ),
+                            ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 13),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -667,15 +706,18 @@ class _HomePageState extends State<HomePage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppColors.inkColor,
                             ),
                           ),
-                          if (dataTesto.isNotEmpty) ...[
-                            const SizedBox(height: 2),
+                          if (dataTesto.isNotEmpty || e.cfu != null) ...[
+                            const SizedBox(height: 3),
                             Text(
-                              dataTesto,
+                              [
+                                if (dataTesto.isNotEmpty) dataTesto,
+                                if (e.cfu != null) '${e.cfu!.toInt()} CFU',
+                              ].join('  ·  '),
                               style: const TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
@@ -686,13 +728,13 @@ class _HomePageState extends State<HomePage> {
                         ],
                       ),
                     ),
-                    if (e.cfu != null) ...[
+                    if (lode) ...[
                       const SizedBox(width: 8),
-                      Text('${e.cfu!.toInt()} CFU',
-                          style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.inkSoft)),
+                      Text('30L',
+                          style: displayStyle(
+                              size: 13,
+                              weight: FontWeight.w700,
+                              color: accento)),
                     ],
                   ],
                 ),
@@ -703,63 +745,4 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
-
-  /// Mini grafico a barre: colpo d'occhio sull'andamento degli ultimi voti.
-  Widget _chart(List<ExamData> grades) => Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: grades.map((e) {
-          final lode = (e.status.lode ?? 0) >= 1;
-          final voto = e.status.voto;
-          final label = lode ? '30L' : (voto?.toInt().toString() ?? 'OK');
-          final height = voto == null ? 26.0 : 34.0 + (voto / 30.0) * 46.0;
-          final top = lode || (voto != null && voto >= 28);
-          return Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: displayStyle(
-                    size: 11,
-                    weight: FontWeight.w700,
-                    color: top ? AppColors.greenColor : AppColors.inkSoft,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  height: height,
-                  margin: const EdgeInsets.symmetric(horizontal: 5),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: top
-                          ? const [AppColors.greenColor, kGreenMid]
-                          : const [
-                              AppColors.primaryMidColor,
-                              AppColors.primaryPaleColor,
-                            ],
-                    ),
-                    borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(8)),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  (e.nome ?? '').split(' ').take(2).join('\n'),
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 8.5,
-                    height: 1.25,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.inkFaint,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }).toList(),
-      );
 }

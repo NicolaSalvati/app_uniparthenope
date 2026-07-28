@@ -134,8 +134,39 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
   @override
   Widget build(BuildContext context) {
     final taxes = context.watch<TaxesDataProvider>().allTaxesInfo;
-    final pagate = taxes?.payed ?? <Payed>[];
-    final daPagare = taxes?.toPay ?? <ToPay>[];
+    final career = context.watch<AuthProvider>().selectedCareer;
+    final dettaglio = career?['dettaglioTratto'];
+
+    // L'API delle tasse e' scoped per persona (persId), non per carriera:
+    // uno studente con piu' carriere/immatricolazioni vede in un colpo solo
+    // anche i pagamenti di carriere precedenti (es. voci del 2019 su una
+    // carriera avviata nel 2025). L'API non manda un id-carriera per singola
+    // voce, quindi l'unico filtro possibile lato app e' l'anno di inizio
+    // della carriera selezionata, ricavato da aaIscrId (anno di iscrizione
+    // del tratto corrente) e annoCorso (anno di corso corrente): es.
+    // aaIscrId 2025 e annoCorso 1 => la carriera e' iniziata nel 2025.
+    int? annoInizioCarriera;
+    if (dettaglio is Map) {
+      final aaIscr = int.tryParse((dettaglio['aaIscrId'] ?? '').toString());
+      final annoCorso = int.tryParse((dettaglio['annoCorso'] ?? '').toString());
+      if (aaIscr != null) {
+        annoInizioCarriera = (annoCorso != null && annoCorso > 0)
+            ? aaIscr - (annoCorso - 1)
+            : aaIscr;
+      }
+    }
+    bool diQuestaCarriera(String dataGrezza) {
+      if (annoInizioCarriera == null) return true;
+      final anno = _annoAccademicoChiave(dataGrezza);
+      return anno == null || anno >= annoInizioCarriera;
+    }
+
+    final pagate = (taxes?.payed ?? <Payed>[])
+        .where((p) => diQuestaCarriera(p.dataPagamento))
+        .toList();
+    final daPagare = (taxes?.toPay ?? <ToPay>[])
+        .where((d) => diQuestaCarriera(d.scadFattura))
+        .toList();
 
     final now = DateTime.now();
     final inizio = now.month >= 9 ? now.year : now.year - 1;
@@ -151,8 +182,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
     for (final p in pagateAnno) {
       totalePagato += _importo(p.importo);
     }
-    final daPagareAnno = daPagare
-        .where((d) => _annoAccademicoChiave(d.scadFattura) == inizio);
+    final daPagareAnno =
+        daPagare.where((d) => _annoAccademicoChiave(d.scadFattura) == inizio);
     var totaleDaPagareAnno = 0.0;
     for (final d in daPagareAnno) {
       totaleDaPagareAnno += _importo(d.importo);
@@ -164,192 +195,203 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
 
     return StudentFrame(
       bottomNavigationBar: const BottomNavBarComponent(),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            StudentHero(
-              eyebrow: 'Pagamenti',
-              title: 'Tasse e contributi',
-              bottomSpace: 40,
-              // La freccia torna alla home (sezione raggiunta direttamente,
-              // non sottopagina di un'altra sezione).
-            ),
-
-            // -------------------- dock riepilogo --------------------
-            StudentDock(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      StudentRing(
-                        percent: pct,
-                        value: '${(pct * 100).round()}%',
-                        label: 'pagato',
-                        color: AppColors.greenColor,
-                        size: 92,
-                      ),
-                      const SizedBox(width: 18),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'TOTALE VERSATO $aa',
-                              style: const TextStyle(
-                                fontSize: 9.5,
-                                letterSpacing: 1.2,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.inkFaint,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${_euro(totalePagato)} \u20ac',
-                              style: displayStyle(
-                                size: 27,
-                                weight: FontWeight.w700,
-                                color: AppColors.primaryDarkColor,
-                                height: 1.05,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              '${pagateAnno.length} pagament${pagateAnno.length == 1 ? 'o' : 'i'} \u00b7 ${daPagareAnno.length} in scadenza',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.inkSoft,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: daPagare.isEmpty
-                            ? AppColors.greenPale
-                            : kCoralPale,
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+      // Header fisso, come Home e Libretto: solo il resto scorre sotto,
+      // altrimenti l'header sparisce scrollando e il contenuto ci finisce
+      // sopra.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StudentHero(
+            eyebrow: 'Pagamenti',
+            title: 'Tasse e contributi',
+            bottomSpace: 40,
+            // La freccia torna alla home (sezione raggiunta direttamente,
+            // non sottopagina di un'altra sezione).
+          ),
+          // Fisso insieme all'header, come il dock della Home/Libretto.
+          StudentDock(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    StudentRing(
+                      percent: pct,
+                      value: '${(pct * 100).round()}%',
+                      label: 'pagato',
+                      color: AppColors.greenColor,
+                      size: 92,
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            daPagare.isEmpty
-                                ? Icons.check_circle_rounded
-                                : Icons.schedule_rounded,
-                            size: 14,
-                            color: daPagare.isEmpty
-                                ? kLodeGreen
-                                : AppColors.errorColor,
-                          ),
-                          const SizedBox(width: 8),
                           Text(
-                            daPagare.isEmpty
-                                ? 'Posizione regolare'
-                                : 'Hai ${daPagare.length} pagamenti da saldare',
-                            style: TextStyle(
-                              fontSize: 11.5,
+                            'TOTALE VERSATO $aa',
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              letterSpacing: 1.2,
                               fontWeight: FontWeight.w800,
-                              color: daPagare.isEmpty
-                                  ? kLodeGreen
-                                  : AppColors.errorColor,
+                              color: AppColors.inkFaint,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${_euro(totalePagato)} \u20ac',
+                            style: displayStyle(
+                              size: 27,
+                              weight: FontWeight.w700,
+                              color: AppColors.primaryDarkColor,
+                              height: 1.05,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${pagateAnno.length} pagament${pagateAnno.length == 1 ? 'o' : 'i'} \u00b7 ${daPagareAnno.length} in scadenza',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.inkSoft,
                             ),
                           ),
                         ],
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(
+                      color:
+                          daPagare.isEmpty ? AppColors.greenPale : kCoralPale,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          daPagare.isEmpty
+                              ? Icons.check_circle_rounded
+                              : Icons.schedule_rounded,
+                          size: 14,
+                          color: daPagare.isEmpty
+                              ? kLodeGreen
+                              : AppColors.errorColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          daPagare.isEmpty
+                              ? 'Posizione regolare'
+                              : 'Hai ${daPagare.length} pagamenti da saldare',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: daPagare.isEmpty
+                                ? kLodeGreen
+                                : AppColors.errorColor,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 140),
+          ),
+          // Segmented "Da pagare / Pagate" fisso insieme al dock: solo
+          // l'elenco sotto scorre.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: StudentSegmented(
+              items: [
+                'Da pagare \u00b7 ${daPagare.length}',
+                'Pagate \u00b7 ${pagate.length}',
+              ],
+              selected: _tab,
+              onChanged: (i) => setState(() => _tab = i),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  StudentSegmented(
-                    items: [
-                      'Da pagare \u00b7 ${daPagare.length}',
-                      'Pagate \u00b7 ${pagate.length}',
-                    ],
-                    selected: _tab,
-                    onChanged: (i) => setState(() => _tab = i),
-                  ),
-                  const SizedBox(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 140),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (taxes == null)
+                          const SizedBox(height: 260, child: StudentLoading())
+                        else if (_tab == 0)
+                          daPagare.isEmpty
+                              ? const StudentEmpty(
+                                  'Nessun pagamento in scadenza:\nla tua posizione \u00e8 regolare')
+                              : Column(
+                                  children: _sezioniPerAnno(
+                                    daPagare,
+                                    (t) => t.scadFattura,
+                                    _cardDaPagare,
+                                  ),
+                                )
+                        else
+                          pagate.isEmpty
+                              ? const StudentEmpty(
+                                  'Nessun pagamento registrato')
+                              : Column(
+                                  children: _sezioniPerAnno(
+                                    pagate,
+                                    (p) => p.dataPagamento,
+                                    _cardPagata,
+                                  ),
+                                ),
 
-                  if (taxes == null)
-                    const SizedBox(height: 260, child: StudentLoading())
-                  else if (_tab == 0)
-                    daPagare.isEmpty
-                        ? const StudentEmpty(
-                            'Nessun pagamento in scadenza:\nla tua posizione \u00e8 regolare')
-                        : Column(
-                            children: _sezioniPerAnno(
-                              daPagare,
-                              (t) => t.scadFattura,
-                              _cardDaPagare,
+                        const SizedBox(height: 6),
+                        const StudentNote(
+                          'in un unico PDF per la dichiarazione dei redditi.',
+                          bold: 'Scarica tutte le ricevute',
+                          icon: Icons.download_rounded,
+                        ),
+
+                        // -------------------- agevolazioni --------------------
+                        const SizedBox(height: 26),
+                        const StudentSectionTitle('Agevolazioni'),
+                        StudentListCard(
+                          children: [
+                            StudentRow(
+                              onTap: () => _messaggio(
+                                  'ISEE universitario: verifica su Esse3'),
+                              leading: _icona(Icons.description_outlined),
+                              title: 'ISEE universitario',
+                              subtitle: 'Acquisito dalla banca dati INPS',
+                              trailing: const StudentPill('Valido',
+                                  green: true, icon: Icons.check_rounded),
                             ),
-                          )
-                  else
-                    pagate.isEmpty
-                        ? const StudentEmpty('Nessun pagamento registrato')
-                        : Column(
-                            children: _sezioniPerAnno(
-                              pagate,
-                              (p) => p.dataPagamento,
-                              _cardPagata,
+                            StudentRow(
+                              onTap: () =>
+                                  _messaggio('Borsa di studio: bando ADISURC'),
+                              leading: _icona(Icons.school_outlined),
+                              title: 'Borsa di studio ADISURC',
+                              subtitle: 'Stato domanda e graduatoria',
+                              trailing: const Icon(Icons.chevron_right_rounded,
+                                  size: 20, color: AppColors.inkFaint),
                             ),
-                          ),
-
-                  const SizedBox(height: 6),
-                  const StudentNote(
-                    'in un unico PDF per la dichiarazione dei redditi.',
-                    bold: 'Scarica tutte le ricevute',
-                    icon: Icons.download_rounded,
-                  ),
-
-                  // -------------------- agevolazioni --------------------
-                  const SizedBox(height: 26),
-                  const StudentSectionTitle('Agevolazioni'),
-                  StudentListCard(
-                    children: [
-                      StudentRow(
-                        onTap: () => _messaggio(
-                            'ISEE universitario: verifica su Esse3'),
-                        leading: _icona(Icons.description_outlined),
-                        title: 'ISEE universitario',
-                        subtitle: 'Acquisito dalla banca dati INPS',
-                        trailing: const StudentPill('Valido',
-                            green: true, icon: Icons.check_rounded),
-                      ),
-                      StudentRow(
-                        onTap: () =>
-                            _messaggio('Borsa di studio: bando ADISURC'),
-                        leading: _icona(Icons.school_outlined),
-                        title: 'Borsa di studio ADISURC',
-                        subtitle: 'Stato domanda e graduatoria',
-                        trailing: const Icon(Icons.chevron_right_rounded,
-                            size: 20, color: AppColors.inkFaint),
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -384,9 +426,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
       importo: '${_euro(_importo(p.importo))} \u20ac',
       coloreImporto: AppColors.greenColor,
       chips: chips,
-      codice: (p.iur != null && p.iur!.trim().isNotEmpty)
-          ? 'IUR ${p.iur}'
-          : null,
+      codice:
+          (p.iur != null && p.iur!.trim().isNotEmpty) ? 'IUR ${p.iur}' : null,
       sfondoCodice: AppColors.greenPale,
       coloreCodice: kLodeGreen,
     );
@@ -465,8 +506,7 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                               color: sfondoIcona,
                               shape: BoxShape.circle,
                             ),
-                            child:
-                                Icon(icona, size: 16, color: coloreIcona),
+                            child: Icon(icona, size: 16, color: coloreIcona),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -502,8 +542,7 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                                         horizontal: 11, vertical: 6),
                                     decoration: BoxDecoration(
                                       color: AppColors.primaryPaleColor,
-                                      borderRadius:
-                                          BorderRadius.circular(20),
+                                      borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Text(
                                       c,
@@ -548,16 +587,14 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                               backgroundColor: AppColors.primaryDarkColor,
                               foregroundColor: Colors.white,
                               elevation: 0,
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14)),
                             ),
                             child: Text(
                               azione,
                               style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800),
+                                  fontSize: 12.5, fontWeight: FontWeight.w800),
                             ),
                           ),
                         ),

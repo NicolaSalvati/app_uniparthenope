@@ -67,8 +67,8 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
   String _generaCodice() {
     final rnd = Random(DateTime.now().millisecondsSinceEpoch);
     const lettere = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    String blocco(int n) => List.generate(
-        n, (_) => rnd.nextInt(10).toString()).join();
+    String blocco(int n) =>
+        List.generate(n, (_) => rnd.nextInt(10).toString()).join();
     final l1 = lettere[rnd.nextInt(lettere.length)];
     final l2 = lettere[rnd.nextInt(lettere.length)];
     return '${blocco(4)}-$l1$l2${blocco(2)}-${blocco(4)}';
@@ -109,7 +109,9 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
 
     final nome = (anagrafe?.nome ?? user.firstName ?? '').trim();
     final cognome = (anagrafe?.cognome ?? user.lastName ?? '').trim();
-    final fullName = '$nome $cognome'.trim();
+    // L'API restituisce nome/cognome tutti maiuscoli: toCamelCase li
+    // riporta a "Carmine Coppola" (e "De Martino" per i cognomi composti).
+    final fullName = toCamelCase('$nome $cognome'.trim());
 
     final now = DateTime.now();
     final inizio = now.month >= 9 ? now.year : now.year - 1;
@@ -117,7 +119,9 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
 
     final dettaglio = career['dettaglioTratto'];
     final stato = dettaglio is Map
-        ? (dettaglio['statoIscrDes'] ?? dettaglio['statoDes'] ?? 'Studente iscritto')
+        ? (dettaglio['statoIscrDes'] ??
+                dettaglio['statoDes'] ??
+                'Studente iscritto')
             .toString()
         : 'Studente iscritto';
 
@@ -158,17 +162,7 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Il pulsante indietro non spinge il logo verso il
-                        // basso: resta sovrapposto in alto a sinistra.
-                        const SizedBox(
-                          height: 0,
-                          child: OverflowBox(
-                            maxHeight: 60,
-                            alignment: Alignment.topLeft,
-                            child: StudentBackButton(),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 48),
                         Center(
                           child: Column(
                             children: [
@@ -216,6 +210,16 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                       stroke: AppColors.primaryMidColor,
                     ),
                   ),
+                ),
+                // Bottone indietro come vero figlio dello Stack (non un
+                // overflow a-altezza-zero dentro la Column): dentro una
+                // ListView, uno slot ad altezza zero non riceve MAI il tap
+                // (lo sliver gli assegna un'area di hit-test nulla), motivo
+                // per cui la freccia non rispondeva.
+                Positioned(
+                  left: 20,
+                  top: MediaQuery.of(context).padding.top,
+                  child: const StudentBackButton(),
                 ),
               ],
             ),
@@ -319,7 +323,9 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                         ),
                         const SizedBox(height: 14),
                         const Divider(
-                            height: 1, thickness: 1, color: AppColors.lineColor),
+                            height: 1,
+                            thickness: 1,
+                            color: AppColors.lineColor),
                         const SizedBox(height: 14),
                         _campo('Tax code', anagrafe?.codFis ?? user.codFis,
                             monospace: true),
@@ -381,8 +387,7 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                                             height: 13,
                                             child: CircularProgressIndicator(
                                               strokeWidth: 2,
-                                              color:
-                                                  AppColors.primaryDarkColor,
+                                              color: AppColors.primaryDarkColor,
                                             ),
                                           )
                                         : const Icon(Icons.refresh_rounded,

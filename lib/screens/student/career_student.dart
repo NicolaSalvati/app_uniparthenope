@@ -124,7 +124,18 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
     for (final e in esami) {
       final esito = (e.status.esito ?? '').toUpperCase();
       final superato = esito == 'S';
-      voci[_chiave(e.codice, e.nome)] = VoceLibretto(
+      final chiave = _chiave(e.codice, e.nome);
+
+      // L'API restituisce piu' tentativi per lo stesso insegnamento (appelli
+      // falliti/ritirati prima di quello superato): se un tentativo gia'
+      // superato viene seguito da uno non superato, non va sovrascritto,
+      // altrimenti l'esame sparisce da "superati" e finisce in "da
+      // sostenere" pur essendo gia' stato dato (bug segnalato: 11 esami
+      // fatti ma solo 7 risultavano superati).
+      final esistente = voci[chiave];
+      if (esistente != null && esistente.sostenuto && !superato) continue;
+
+      voci[chiave] = VoceLibretto(
         nome: e.nome ?? 'Esame',
         cfu: (e.cfu ?? 0).toDouble(),
         anno: e.annoId ?? 1,
@@ -187,83 +198,97 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
 
     return StudentFrame(
       bottomNavigationBar: const BottomNavBarComponent(),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            StudentHero(
-              eyebrow: (career['cdsDes'] ?? 'Percorso di studi').toString(),
-              title: 'Libretto',
-              bottomSpace: 32,
-            ),
-            StudentDock(
-              padding: const EdgeInsets.all(18),
-              child: Row(
-                children: [
-                  StudentRing(
-                    percent: pct,
-                    value: cfuPar.toInt().toString(),
-                    suffix: '/${cfuTot.toInt()}',
-                    label: 'CFU',
+      // Header fisso e solo il resto scorre sotto: stesso schema della Home,
+      // altrimenti l'header scompare scrollando e il contenuto ci finisce
+      // sopra.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StudentHero(
+            eyebrow: (career['cdsDes'] ?? 'Percorso di studi').toString(),
+            title: 'Libretto',
+            bottomSpace: 32,
+          ),
+          // Fisso insieme all'header, come il dock della Home.
+          StudentDock(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                StudentRing(
+                  percent: pct,
+                  value: cfuPar.toInt().toString(),
+                  suffix: '/${cfuTot.toInt()}',
+                  label: 'CFU',
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    children: [
+                      StudentKv(
+                          'Media ponderata',
+                          avg == null
+                              ? '\u2014'
+                              : avg.trenta
+                                  .toStringAsFixed(2)
+                                  .replaceAll('.', ','),
+                          suffix: '/30'),
+                      StudentKv(
+                          'Voto di laurea stimato',
+                          avg == null
+                              ? '\u2014'
+                              : avg.centodieci.toStringAsFixed(0),
+                          suffix: '/110'),
+                      StudentKv(
+                        'Esami sostenuti',
+                        '$sostenute',
+                        suffix: '/${tutte.length}',
+                        divider: false,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 18),
-                  Expanded(
+                ),
+              ],
+            ),
+          ),
+          // Tab anno fissi insieme al dock: solo l'elenco sotto scorre.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: StudentTabs(
+              items: [
+                for (final a in anni) '$a\u00b0 anno',
+                'Tutti',
+              ],
+              selected: _annoScelto == 0 ? anni.length : _annoScelto - 1,
+              onChanged: (i) =>
+                  setState(() => _annoScelto = i == anni.length ? 0 : i + 1),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 130),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        StudentKv(
-                            'Media ponderata',
-                            avg == null
-                                ? '\u2014'
-                                : avg.trenta
-                                    .toStringAsFixed(2)
-                                    .replaceAll('.', ','),
-                            suffix: '/30'),
-                        StudentKv(
-                            'Voto di laurea stimato',
-                            avg == null
-                                ? '\u2014'
-                                : avg.centodieci.toStringAsFixed(0),
-                            suffix: '/110'),
-                        StudentKv(
-                          'Esami sostenuti',
-                          '$sostenute',
-                          suffix: '/${tutte.length}',
-                          divider: false,
-                        ),
+                        if (esami == null)
+                          const SizedBox(height: 280, child: StudentLoading())
+                        else if (mostrate.isEmpty)
+                          const StudentEmpty('Nessun esame per questo anno')
+                        else
+                          StudentListCard(
+                            children: mostrate.map(_riga).toList(),
+                          ),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 130),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  StudentTabs(
-                    items: [
-                      for (final a in anni) '$a\u00b0 anno',
-                      'Tutti',
-                    ],
-                    selected: _annoScelto == 0 ? anni.length : _annoScelto - 1,
-                    onChanged: (i) => setState(
-                        () => _annoScelto = i == anni.length ? 0 : i + 1),
-                  ),
-                  const SizedBox(height: 14),
-                  if (esami == null)
-                    const SizedBox(height: 280, child: StudentLoading())
-                  else if (mostrate.isEmpty)
-                    const StudentEmpty('Nessun esame per questo anno')
-                  else
-                    StudentListCard(
-                      children: mostrate.map(_riga).toList(),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
