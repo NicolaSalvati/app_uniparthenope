@@ -48,12 +48,18 @@ class _LoginFormState extends State<LoginForm> {
 
   late String currentImage;
   Timer? _timer;
-  bool _biometricAvailable = false;
+  bool _biometricAvailable = false; // il DEVICE supporta Face ID/Touch ID
+  bool _biometricEnabled = false; // l'utente lo ha attivato in quest'app
   BiometricType? _biometricType;
   bool _loading = false;
   bool _rememberMe = false; // Variabile per il salvataggio delle credenziali
   bool _obscurePassword = true; // Variabile per la visibilità della password
   bool _authInProgress = false;
+  // Impostato quando l'utente sceglie esplicitamente "Accedi con la
+  // password" dopo un Face ID annullato/fallito: il tap successivo sul
+  // bottone principale salta la biometria una volta sola, invece di
+  // ripresentarla in loop senza via d'uscita.
+  bool _bypassBiometricOnce = false;
 
   @override
   void initState() {
@@ -84,11 +90,13 @@ class _LoginFormState extends State<LoginForm> {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final rememberMe = prefs.getBool('rememberMe') ?? false;
     final saved = rememberMe ? await SecureCredentialsStore.read() : null;
+    final biometricEnabled = await SecureCredentialsStore.isBiometricEnabled();
     if (!mounted) return;
     setState(() {
       _usernameController.text = saved?.username ?? '';
       _passwordController.text = saved?.password ?? '';
       _rememberMe = rememberMe;
+      _biometricEnabled = biometricEnabled;
     });
   }
 
@@ -139,11 +147,15 @@ class _LoginFormState extends State<LoginForm> {
     return availableBiometrics.first;
   }
 
+  /// Prima si guardava solo se i campi erano vuoti: con "ricorda
+  /// credenziali" attivo i campi arrivano già precompilati, quindi il
+  /// bottone "Accedi" saltava del tutto Face ID/Touch ID e faceva login
+  /// diretto con la password salvata — vanificando la protezione
+  /// biometrica proprio nel caso più comune. Ora dipende solo dal vero
+  /// stato: capacità del device + attivazione esplicita dell'utente.
   bool get _shouldUseBiometricLoginShortcut {
-    if (!_biometricAvailable) return false;
-    final username = _usernameController.text.trim();
-    final password = _passwordController.text;
-    return username.isEmpty && password.isEmpty;
+    if (_bypassBiometricOnce) return false;
+    return _biometricAvailable && _biometricEnabled;
   }
 
   @override
@@ -154,13 +166,20 @@ class _LoginFormState extends State<LoginForm> {
 
   Future<void> _authenticateBiometric() async {
     if (_authInProgress) return;
-    final saved = await SecureCredentialsStore.read();
+    final saved = await SecureCredentialsStore.readBiometricCredentials();
     final String? savedUsername = saved?.username;
     final String? savedPassword = saved?.password;
 
     if (!mounted) return;
 
     if (savedUsername == null || savedPassword == null) {
+      // Store biometrico vuoto ma il flag "attivo" era rimasto true (es.
+      // disinstallazione/reinstallazione con Keychain iOS sopravvissuto in
+      // modo incoerente): disattiviamo e facciamo cadere sui campi manuali
+      // invece di un vicolo cieco che si ripete ad ogni tap.
+      await SecureCredentialsStore.setBiometricEnabled(false);
+      if (!mounted) return;
+      setState(() => _biometricEnabled = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             backgroundColor: AppColors.detailsColor,
@@ -249,7 +268,7 @@ class _LoginFormState extends State<LoginForm> {
   }
 
   Widget? _buildPrimaryLoginIcon() {
-    if (!_biometricAvailable) return null;
+    if (!_biometricAvailable || !_biometricEnabled) return null;
 
     final isFaceBiometric = _biometricType == BiometricType.face;
     final iconPath = isFaceBiometric
@@ -333,6 +352,8 @@ class _LoginFormState extends State<LoginForm> {
                               _rigaRicordaCredenziali(),
                               const SizedBox(height: 18),
                               _bottoneAccedi(),
+                              if (_shouldUseBiometricLoginShortcut)
+                                _linkAccediConPassword(),
                               const SizedBox(height: 20),
                               _divisoreOspite(),
                               const SizedBox(height: 16),
@@ -554,6 +575,32 @@ class _LoginFormState extends State<LoginForm> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Via d'uscita quando Face ID/Touch ID è attivo ma l'utente preferisce
+  /// (o deve, es. dopo un annullamento) accedere con la password: senza
+  /// questo link il bottone principale richiamerebbe sempre la biometria,
+  /// senza alcun modo di procedere manualmente.
+  Widget _linkAccediConPassword() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Center(
+        child: GestureDetector(
+          onTap: _loading
+              ? null
+              : () => setState(() => _bypassBiometricOnce = true),
+          child: const Text(
+            'Accedi con la password',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primaryDarkColor,
+              decoration: TextDecoration.underline,
+            ),
+          ),
         ),
       ),
     );
