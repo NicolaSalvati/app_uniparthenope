@@ -287,23 +287,38 @@ class StudentHero extends StatelessWidget {
                       ],
                     ),
                   SizedBox(height: titleGap),
-                  Text(
-                    eyebrow.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      letterSpacing: 1.7,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primaryMidColor,
+                  // Se c'e' una foto in 'trailing', riserviamo lo spazio a
+                  // destra: la foto non occupa altezza nel flusso (galleggia
+                  // via Transform.translate), quindi senza questo margine un
+                  // saluto/nome lungo ci finirebbe sotto (sovrapposizione
+                  // vista nella home con nomi completi lunghi).
+                  Padding(
+                    padding: EdgeInsets.only(right: trailing != null ? 74 : 0),
+                    child: Text(
+                      eyebrow.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        letterSpacing: 1.7,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryMidColor,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    title,
-                    style: displayStyle(
-                      size: 25,
-                      weight: FontWeight.w600,
-                      color: Colors.white,
-                      height: 1.15,
+                  Padding(
+                    padding: EdgeInsets.only(right: trailing != null ? 74 : 0),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: displayStyle(
+                        size: 25,
+                        weight: FontWeight.w600,
+                        color: Colors.white,
+                        height: 1.15,
+                      ),
                     ),
                   ),
                   if (child != null) ...[const SizedBox(height: 12), child!],
