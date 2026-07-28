@@ -31,8 +31,73 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
     });
   }
 
-  double _importo(String raw) =>
-      double.tryParse(raw.replaceAll('.', '').replaceAll(',', '.')) ?? 0;
+  /// L'API restituisce l'importo già formattato (es. "16,00 €", con
+  /// simbolo euro e spazio non separabile) invece di un numero puro: senza
+  /// ripulirlo prima, double.tryParse falliva sempre e l'importo appariva 0.
+  /// Anno accademico (inizio) da una data dd/MM/yyyy, null se non
+  /// interpretabile (es. "null" letterale restituito dall'API).
+  int? _annoAccademicoChiave(String raw) {
+    final parti = raw.trim().split('/');
+    if (parti.length != 3) return null;
+    final mese = int.tryParse(parti[1]);
+    final anno = int.tryParse(parti[2]);
+    if (mese == null || anno == null) return null;
+    return mese >= 9 ? anno : anno - 1;
+  }
+
+  String _annoAccademicoEtichetta(int inizio) =>
+      '$inizio/${((inizio + 1) % 100).toString().padLeft(2, '0')}';
+
+  /// Raggruppa le card per anno accademico (più recente prima), con un
+  /// gruppo "Senza data" in fondo per le voci non databili — invece di un
+  /// unico elenco indistinto.
+  List<Widget> _sezioniPerAnno<T>(
+    List<T> voci,
+    String Function(T) dataGrezza,
+    Widget Function(T) card,
+  ) {
+    final gruppi = <int?, List<T>>{};
+    for (final v in voci) {
+      final chiave = _annoAccademicoChiave(dataGrezza(v));
+      gruppi.putIfAbsent(chiave, () => []).add(v);
+    }
+    final anni = gruppi.keys.where((k) => k != null).toList()
+      ..sort((a, b) => b!.compareTo(a!));
+    final ordinati = [...anni, if (gruppi.containsKey(null)) null];
+
+    final widgets = <Widget>[];
+    for (final anno in ordinati) {
+      final voci = gruppi[anno]!;
+      widgets.add(Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 10),
+        child: Row(
+          children: [
+            Text(
+              anno == null ? 'SENZA DATA' : _annoAccademicoEtichetta(anno),
+              style: const TextStyle(
+                fontSize: 11,
+                letterSpacing: 1,
+                fontWeight: FontWeight.w800,
+                color: AppColors.inkFaint,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Divider(
+                    height: 1, thickness: 1, color: AppColors.lineColor)),
+          ],
+        ),
+      ));
+      widgets.addAll(voci.map(card));
+    }
+    return widgets;
+  }
+
+  double _importo(String raw) {
+    final pulito = raw.replaceAll(RegExp(r'[^0-9.,\-]'), '');
+    return double.tryParse(pulito.replaceAll('.', '').replaceAll(',', '.')) ??
+        0;
+  }
 
   String _euro(double valore) {
     final fixed = valore.toStringAsFixed(2);
@@ -99,8 +164,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
               eyebrow: 'Pagamenti',
               title: 'Tasse e contributi',
               bottomSpace: 40,
-              // La freccia riporta al pannello "Menu".
-              onBack: () => studentBackToMenu(context),
+              // La freccia torna alla home (sezione raggiunta direttamente,
+              // non sottopagina di un'altra sezione).
             ),
 
             // -------------------- dock riepilogo --------------------
@@ -223,11 +288,22 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                         ? const StudentEmpty(
                             'Nessun pagamento in scadenza:\nla tua posizione \u00e8 regolare')
                         : Column(
-                            children: daPagare.map(_cardDaPagare).toList())
+                            children: _sezioniPerAnno(
+                              daPagare,
+                              (t) => t.scadFattura,
+                              _cardDaPagare,
+                            ),
+                          )
                   else
                     pagate.isEmpty
                         ? const StudentEmpty('Nessun pagamento registrato')
-                        : Column(children: pagate.map(_cardPagata).toList()),
+                        : Column(
+                            children: _sezioniPerAnno(
+                              pagate,
+                              (p) => p.dataPagamento,
+                              _cardPagata,
+                            ),
+                          ),
 
                   const SizedBox(height: 6),
                   const StudentNote(

@@ -14,26 +14,43 @@ import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+/// Voci del dock in alto nella bacheca appelli.
+enum FiltroAppelli { disponibili, prenotati, scaduti }
+
 /// Bacheca appelli: contatori, ricerca e appelli raggruppati per insegnamento.
 class ListaAppelliPage extends StatefulWidget {
-  const ListaAppelliPage({super.key});
+  /// Filtro aperto di default (es. dalla home, "Dettagli" sul prossimo
+  /// appello apre direttamente su "Prenotati").
+  final FiltroAppelli filtroIniziale;
+
+  const ListaAppelliPage({super.key, this.filtroIniziale = FiltroAppelli.disponibili});
 
   @override
   State<ListaAppelliPage> createState() => _ListaAppelliPageState();
 }
 
-/// Voci del dock in alto nella bacheca appelli.
-enum FiltroAppelli { disponibili, prenotati, scaduti }
+const _mesiAbbreviati = [
+  'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
+  'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
+];
+
+/// Righe mostrate per insegnamento prima di dover espandere.
+const _maxAppelliVisibili = 2;
 
 class _ListaAppelliPageState extends State<ListaAppelliPage> {
   String _query = '';
 
   /// Voce del dock attualmente selezionata.
-  FiltroAppelli _filtro = FiltroAppelli.disponibili;
+  late FiltroAppelli _filtro;
+
+  /// Nomi degli insegnamenti espansi (mostrano tutti gli appelli, non solo
+  /// i primi due).
+  final Set<String> _espansi = {};
 
   @override
   void initState() {
     super.initState();
+    _filtro = widget.filtroIniziale;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<BottomNavBarProvider>().updateIndex(1);
@@ -414,17 +431,14 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
 
   /// Card di una prenotazione: negli scaduti compare il bottone "Elimina".
   Widget _prenotazioneCard(ReservationInfo r, {required bool scaduta}) {
-    final raw = (r.dataEsa ?? '').toString();
-    final parsed = DateTime.tryParse(raw);
+    // Fix: le date di Esse3 arrivano come dd/MM/yyyy, non ISO — con
+    // DateTime.tryParse il riquadro data restava sempre vuoto.
+    final parsed = parseStudentDate(r.dataEsa);
     var giorno = '--';
     var mese = '';
     if (parsed != null) {
       giorno = parsed.day.toString();
-      const mesi = [
-        'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
-        'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
-      ];
-      mese = mesi[parsed.month - 1];
+      mese = _mesiAbbreviati[parsed.month - 1];
     }
 
     final aula = (r.aulaDes ?? '').trim();
@@ -592,10 +606,15 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     );
   }
 
-  /// `.group` — intestazione insegnamento + righe appello.
+  /// `.group` — intestazione insegnamento + righe appello (max 2, poi si
+  /// espande su richiesta).
   Widget _group(String name, List<CheckAppello> appelli) {
     final first = appelli.first;
     final teacher = first.docenteCompleto ?? first.docente ?? 'Docente';
+    final espanso = _espansi.contains(name);
+    final oltreIlLimite = appelli.length > _maxAppelliVisibili;
+    final visibili =
+        espanso || !oltreIlLimite ? appelli : appelli.take(_maxAppelliVisibili).toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -656,11 +675,52 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
               ],
             ),
           ),
-          for (var i = 0; i < appelli.length; i++) ...[
+          for (var i = 0; i < visibili.length; i++) ...[
             if (i > 0)
               const Divider(height: 1, thickness: 1, color: AppColors.lineColor),
-            _appelloRow(appelli[i], i == 0),
+            _appelloRow(visibili[i], i == 0),
           ],
+          if (oltreIlLimite)
+            InkWell(
+              onTap: () => setState(() {
+                if (espanso) {
+                  _espansi.remove(name);
+                } else {
+                  _espansi.add(name);
+                }
+              }),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: const BoxDecoration(
+                  border: Border(
+                      top: BorderSide(color: AppColors.lineColor)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      espanso
+                          ? 'Mostra meno'
+                          : 'Mostra altri ${appelli.length - _maxAppelliVisibili}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primaryDarkColor,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      espanso
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: AppColors.primaryDarkColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -670,18 +730,12 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     final raw = (a.dataEsame ?? '').toString();
     var day = '--';
     var month = '';
-    final parsed = DateTime.tryParse(raw);
+    // Fix: stesso parser usato per prenotati/scaduti, così "19 LUG" invece
+    // di un mese numerico grezzo quando la data non è ISO.
+    final parsed = parseStudentDate(raw);
     if (parsed != null) {
       day = parsed.day.toString();
-      const months = [
-        'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
-        'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
-      ];
-      month = months[parsed.month - 1];
-    } else if (raw.contains('/')) {
-      final parts = raw.split('/');
-      day = parts.first;
-      month = parts.length > 1 ? parts[1] : '';
+      month = _mesiAbbreviati[parsed.month - 1];
     }
 
     return Padding(

@@ -10,6 +10,7 @@ import 'package:appuniparthenope/provider/exam_provider.dart';
 import 'package:appuniparthenope/utilityFunctions/auth_utils_function.dart';
 import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
 import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
+import 'package:appuniparthenope/screens/student/lista_appelli_page.dart';
 import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
@@ -127,7 +128,10 @@ class _HomePageState extends State<HomePage> {
               title: name.isEmpty ? 'Studente' : name,
               back: false,
               height: 168,
-              bottomSpace: 14,
+              // Il dock bianco sotto (matricola/anno) risale di 24px sopra
+              // l'header (StudentDock usa Transform.translate(0,-24)): con
+              // meno spazio qui la pillola del corso ci finiva sotto.
+              bottomSpace: 32,
               // Saluto, nome e foto risalgono: niente spazio morto in alto.
               titleGap: 0,
               topSpace: 0,
@@ -148,22 +152,28 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               ),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .14),
-                  border: Border.all(color: Colors.white.withValues(alpha: .2)),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  (career['cdsDes'] ?? 'Corso di laurea').toString(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+              // Margine a destra: senza, la pillola (senza larghezza propria)
+              // si estende sotto la foto profilo che galleggia lì.
+              child: Padding(
+                padding: const EdgeInsets.only(right: 74),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .14),
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: .2)),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    (career['cdsDes'] ?? 'Corso di laurea').toString(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
@@ -312,8 +322,13 @@ class _HomePageState extends State<HomePage> {
                   StudentSectionTitle(
                     'Prossimo appello',
                     action: 'Tutti →',
-                    onAction: () =>
-                        Navigator.pushNamed(context, '/reservationStudent'),
+                    onAction: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ListaAppelliPage(
+                            filtroIniziale: FiltroAppelli.prenotati),
+                      ),
+                    ),
                   ),
                   if (prossimi.isEmpty)
                     const StudentEmpty('Nessun appello prenotato')
@@ -324,9 +339,7 @@ class _HomePageState extends State<HomePage> {
                   // ---------------- ultimi voti ----------------
                   StudentSectionTitle(
                     'Ultimi voti',
-                    action: avg == null
-                        ? null
-                        : 'Media ${avg.trenta.toStringAsFixed(2).replaceAll('.', ',')}',
+                    action: avg == null ? null : 'Media ${_formatMedia(avg.trenta)}',
                   ),
                   if (passed.isEmpty)
                     const StudentEmpty('Il libretto verrà mostrato qui')
@@ -429,8 +442,28 @@ class _HomePageState extends State<HomePage> {
       line1: line1,
       line2: line2,
       action: 'Dettagli',
-      onAction: () => Navigator.pushNamed(context, '/reservationStudent'),
+      // Porta alla bacheca appelli, scheda "Prenotati" — non alla vecchia
+      // pagina dedicata alle prenotazioni.
+      onAction: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              const ListaAppelliPage(filtroIniziale: FiltroAppelli.prenotati),
+        ),
+      ),
     );
+  }
+
+  /// Formatta una media voti senza farla sembrare un prezzo: interi come
+  /// "30" invece di "30,00", decimali solo quando servono ("27,5").
+  String _formatMedia(double v) {
+    final arrotondata = (v * 100).round() / 100;
+    if (arrotondata == arrotondata.roundToDouble()) {
+      return arrotondata.toInt().toString();
+    }
+    var testo = arrotondata.toStringAsFixed(2).replaceAll('.', ',');
+    if (testo.endsWith('0')) testo = testo.substring(0, testo.length - 1);
+    return testo;
   }
 
   /// Converte i numeri romani (I..V) usati dalle API in cifre arabe.
@@ -450,7 +483,8 @@ class _HomePageState extends State<HomePage> {
     return '$ore:${match.group(2)}';
   }
 
-  /// Card "Ultimi voti": elenco sobrio con voto, insegnamento, data e CFU.
+  /// Card "Ultimi voti": intestazione, mini grafico a barre e righe con
+  /// accento colorato a sinistra (stesso linguaggio visivo delle card Tasse).
   Widget _ultimiVoti(List<ExamData> passed, double? media) {
     final ordinati = [...passed]..sort((a, b) {
         final da = DateTime.tryParse((a.status.data ?? '').toString());
@@ -463,11 +497,13 @@ class _HomePageState extends State<HomePage> {
         ultimi.fold<double>(0, (s, e) => s + (e.cfu ?? 0)).toInt();
 
     return StudentCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
       radius: 22,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Column(
@@ -483,171 +519,221 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      media == null
-                          ? '\u2014'
-                          : media.toStringAsFixed(2).replaceAll('.', ','),
-                      style: displayStyle(size: 26, weight: FontWeight.w700),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          media == null ? '—' : _formatMedia(media),
+                          style:
+                              displayStyle(size: 30, weight: FontWeight.w700),
+                        ),
+                        if (media != null) ...[
+                          const SizedBox(width: 3),
+                          const Text('/30',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.inkFaint)),
+                        ],
+                      ],
                     ),
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  StudentPill('${ultimi.length} esami recenti', green: true),
-                  const SizedBox(height: 6),
-                  Text(
-                    '$cfuTotali CFU acquisiti',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.inkSoft,
-                    ),
-                  ),
-                ],
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryPaleColor,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('$cfuTotali CFU',
+                        style: displayStyle(
+                            size: 15,
+                            weight: FontWeight.w700,
+                            color: AppColors.primaryDarkColor)),
+                    const SizedBox(height: 2),
+                    Text('ultimi ${ultimi.length} esami',
+                        style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.inkSoft)),
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, thickness: 1, color: AppColors.lineColor),
+          if (ultimi.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _chart(ultimi),
+          ],
+          const SizedBox(height: 6),
           for (final e in ultimi) _rigaVoto(e),
         ],
       ),
     );
   }
 
-  /// Riga della card "Ultimi voti".
+  /// Riga della card "Ultimi voti": card compatta con accento a sinistra,
+  /// stesso linguaggio visivo delle card Tasse invece di righe con divisori.
   Widget _rigaVoto(ExamData e) {
     final lode = (e.status.lode ?? 0) >= 1;
     final voto = e.status.voto;
     final etichetta = lode ? '30L' : (voto?.toInt().toString() ?? 'OK');
     final eccellente = lode || (voto != null && voto >= 28);
+    final accento =
+        eccellente ? AppColors.greenColor : AppColors.primaryDarkColor;
+    final sfondo =
+        eccellente ? AppColors.greenPale : AppColors.primaryPaleColor;
     final data = DateTime.tryParse((e.status.data ?? '').toString());
     final dataTesto = data == null
         ? ''
         : '${data.day.toString().padLeft(2, '0')}/'
             '${data.month.toString().padLeft(2, '0')}/${data.year}';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color:
-                  eccellente ? AppColors.greenPale : AppColors.primaryPaleColor,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              etichetta,
-              style: displayStyle(
-                size: 15,
-                weight: FontWeight.w700,
-                color: eccellente
-                    ? AppColors.greenColor
-                    : AppColors.primaryDarkColor,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: AppColors.canvasColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.lineColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 4, color: accento),
+            Expanded(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: sfondo,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        etichetta,
+                        style: displayStyle(
+                          size: 13,
+                          weight: FontWeight.w700,
+                          color: accento,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _arabo(e.nome ?? 'Insegnamento'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.inkColor,
+                            ),
+                          ),
+                          if (dataTesto.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              dataTesto,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.inkSoft,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (e.cfu != null) ...[
+                      const SizedBox(width: 8),
+                      Text('${e.cfu!.toInt()} CFU',
+                          style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.inkSoft)),
+                    ],
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _arabo(e.nome ?? 'Insegnamento'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.inkColor,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  [
-                    if (dataTesto.isNotEmpty) dataTesto,
-                    if (e.cfu != null) '${e.cfu!.toInt()} CFU',
-                  ].join(' \u00b7 '),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.inkSoft,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  /// `.chart` — barre con gradiente azzurro, verdi per i 30 / 30 e lode.
-  // ignore: unused_element
-  Widget _chart(List<ExamData> grades) => StudentCard(
-        padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: grades.map((e) {
-            final lode = (e.status.lode ?? 0) >= 1;
-            final voto = e.status.voto;
-            final label = lode ? '30L' : (voto?.toInt().toString() ?? '—');
-            final height = voto == null ? 26.0 : 34.0 + (voto / 30.0) * 46.0;
-            final top = lode || (voto != null && voto >= 30);
-            return Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: displayStyle(
-                      size: 11,
-                      weight: FontWeight.w700,
-                      color: top ? AppColors.greenColor : AppColors.inkSoft,
-                    ),
+  /// Mini grafico a barre: colpo d'occhio sull'andamento degli ultimi voti.
+  Widget _chart(List<ExamData> grades) => Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: grades.map((e) {
+          final lode = (e.status.lode ?? 0) >= 1;
+          final voto = e.status.voto;
+          final label = lode ? '30L' : (voto?.toInt().toString() ?? 'OK');
+          final height = voto == null ? 26.0 : 34.0 + (voto / 30.0) * 46.0;
+          final top = lode || (voto != null && voto >= 28);
+          return Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: displayStyle(
+                    size: 11,
+                    weight: FontWeight.w700,
+                    color: top ? AppColors.greenColor : AppColors.inkSoft,
                   ),
-                  const SizedBox(height: 6),
-                  Container(
-                    height: height,
-                    margin: const EdgeInsets.symmetric(horizontal: 5),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: top
-                            ? const [AppColors.greenColor, kGreenMid]
-                            : const [
-                                AppColors.primaryMidColor,
-                                AppColors.primaryPaleColor,
-                              ],
-                      ),
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(8)),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  height: height,
+                  margin: const EdgeInsets.symmetric(horizontal: 5),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: top
+                          ? const [AppColors.greenColor, kGreenMid]
+                          : const [
+                              AppColors.primaryMidColor,
+                              AppColors.primaryPaleColor,
+                            ],
                     ),
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(8)),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    (e.nome ?? '').split(' ').take(2).join('\n'),
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 8.5,
-                      height: 1.25,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.inkFaint,
-                    ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  (e.nome ?? '').split(' ').take(2).join('\n'),
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 8.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.inkFaint,
                   ),
-                ],
-              ),
-            );
-          }).toList(),
-        ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
       );
 }

@@ -4,7 +4,6 @@ import 'package:appuniparthenope/model/studentService/student_course_data.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
 import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
-import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -195,8 +194,7 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
               eyebrow: 'Percorso di studi',
               title: 'Piano dei corsi',
               bottomSpace: 40,
-              // La freccia riporta al pannello "Menu".
-              onBack: () => studentBackToMenu(context),
+              // La freccia torna alla home (sezione raggiunta direttamente).
             ),
 
             // ------------- dock: anello CFU + metriche -------------

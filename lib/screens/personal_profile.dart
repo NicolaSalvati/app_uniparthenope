@@ -209,8 +209,7 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
             eyebrow: 'Area studente',
             title: 'Il tuo profilo',
             bottomSpace: 40,
-            // La freccia riporta al pannello "Menu".
-            onBack: () => studentBackToMenu(context),
+            // La freccia torna alla home (sezione raggiunta direttamente).
           ),
 
           // -------------------- dock identita' --------------------

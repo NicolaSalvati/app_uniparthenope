@@ -60,10 +60,8 @@ class _InfoAppPageState extends State<InfoAppPage> {
           final versionApp = snapshot.data ?? 'Unknown version';
 
           return Scaffold(
-            // La freccia in alto a sinistra riporta al pannello "Menu".
-            appBar: NavbarComponent(
-              onBack: () => studentBackToMenu(context),
-            ),
+            // La freccia in alto a sinistra torna alla home.
+            appBar: const NavbarComponent(),
             body: SingleChildScrollView(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

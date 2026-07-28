@@ -369,17 +369,25 @@ class StudentBackButton extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap ?? () => StudentBackButton.indietro(context),
+        // 44x44: area di tocco minima raccomandata (prima era 34, troppo
+        // piccola — "non sempre si riesce a cliccare bene").
         child: Container(
-          width: 34,
-          height: 34,
-          margin: const EdgeInsets.only(top: 8),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: .16),
-            border: Border.all(color: Colors.white.withValues(alpha: .22)),
+          width: 44,
+          height: 44,
+          margin: const EdgeInsets.only(top: 4),
+          alignment: Alignment.center,
+          child: Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: .16),
+              border: Border.all(color: Colors.white.withValues(alpha: .22)),
+            ),
+            child: const Icon(Icons.arrow_back_ios_new_rounded,
+                size: 15, color: Colors.white),
           ),
-          child: const Icon(Icons.arrow_back_ios_new_rounded,
-              size: 15, color: Colors.white),
         ),
       );
 }
@@ -793,6 +801,10 @@ class StudentRing extends StatelessWidget {
   final Color color;
   final double size;
 
+  /// Es. "/108": mostrato più piccolo, in coda a [value], invece di
+  /// infilarlo dentro [label] (che resta la sola didascalia, es. "CFU").
+  final String? suffix;
+
   const StudentRing({
     super.key,
     required this.percent,
@@ -800,6 +812,7 @@ class StudentRing extends StatelessWidget {
     required this.label,
     this.color = AppColors.greenColor,
     this.size = 78,
+    this.suffix,
   });
 
   @override
@@ -818,8 +831,24 @@ class StudentRing extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(value,
-                      style: displayStyle(size: 19, weight: FontWeight.w700)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(value,
+                          style:
+                              displayStyle(size: 19, weight: FontWeight.w700)),
+                      if (suffix != null) ...[
+                        const SizedBox(width: 1),
+                        Text(suffix!,
+                            style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.inkFaint)),
+                      ],
+                    ],
+                  ),
                   const SizedBox(height: 3),
                   Text(
                     label.toUpperCase(),

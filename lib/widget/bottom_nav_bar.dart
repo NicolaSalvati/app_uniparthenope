@@ -1,6 +1,7 @@
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
+import 'package:appuniparthenope/screens/student/lista_appelli_page.dart';
 import 'package:appuniparthenope/widget/logout_dialog_confirm.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
@@ -146,7 +147,13 @@ class BottomNavBarComponent extends StatelessWidget {
     if (index == 0) {
       Navigator.pushNamedAndRemoveUntil(context, route, (r) => false);
     } else {
-      Navigator.pushNamed(context, route);
+      // Fix: passare da una tab all'altra con pushNamed semplice accumulava
+      // schermate sullo stack senza mai pulirlo (Home -> Appelli -> Libretto
+      // -> Tessera -> ...): la freccia indietro tornava alla tab precedente
+      // invece che alla home. Si tiene solo la home sotto, si toglie tutto
+      // il resto, poi si spinge la tab scelta: indietro torna sempre lì.
+      Navigator.pushNamedAndRemoveUntil(
+          context, route, ModalRoute.withName('/homePage'));
     }
   }
 
@@ -292,7 +299,15 @@ void showStudentMenu(BuildContext context) {
                     _MenuEntry(Icons.calendar_month_outlined, 'Prenotazioni',
                         () {
                       Navigator.pop(sheetContext);
-                      Navigator.pushNamed(pageContext, '/reservationStudent');
+                      // Porta alla bacheca appelli nuova, scheda "Prenotati"
+                      // — non alla vecchia pagina dedicata.
+                      Navigator.push(
+                        pageContext,
+                        MaterialPageRoute(
+                          builder: (_) => const ListaAppelliPage(
+                              filtroIniziale: FiltroAppelli.prenotati),
+                        ),
+                      );
                     }),
                     // Il profilo personale appartiene alla carriera.
                     _MenuEntry(

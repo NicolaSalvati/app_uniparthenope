@@ -68,12 +68,10 @@ class AuthController {
 
         String? selectedCareerKey;
 
-        // PROVA GRAFICA: il Selettore Carriera viene mostrato SEMPRE, anche
-        // a chi ha una sola carriera.
-        // Comportamento definitivo -> ripristinare: if (careers.length > 1) {
-        if (careers.isNotEmpty) {
-          // Se lo studente ha scelto una carriera predefinita nel Selettore
-          // Carriera, quella viene aperta automaticamente all'accesso.
+        if (careers.length > 1) {
+          // Se lo studente ha gia' scelto una carriera predefinita nel
+          // Selettore Carriera (toggle verde), quella si apre da sola
+          // all'accesso: non ha senso richiederla di nuovo ogni volta.
           final prefs = await SharedPreferences.getInstance();
           final defaultKey =
               prefs.getString(CareerSelectorPage.defaultCareerPrefKey);
@@ -82,21 +80,21 @@ class AuthController {
           if (!context.mounted) {
             throw Exception('Context non piu disponibile');
           }
-          // PROVA GRAFICA: mostriamo il selettore anche quando esiste una
-          // carriera predefinita (dentro la schermata resta evidenziata).
-          // Comportamento definitivo -> ripristinare:
-          // selectedCareerKey = hasDefault
-          //     ? defaultKey
-          //     : await showCareerSelectionDialog(context, careers);
-          AppLogger.info(
-              'AUTH selettore carriera aperto (carriere: ${careers.length}, predefinita: ${hasDefault ? defaultKey : "nessuna"})');
-          selectedCareerKey =
-              await showCareerSelectionDialog(context, careers);
-          if (!context.mounted) {
-            throw Exception('Context non piu disponibile');
-          }
-          if (selectedCareerKey == null) {
-            throw Exception('Carriera non selezionata');
+          if (hasDefault) {
+            AppLogger.info(
+                'AUTH carriera predefinita trovata, selettore saltato: $defaultKey');
+            selectedCareerKey = defaultKey;
+          } else {
+            AppLogger.info(
+                'AUTH selettore carriera aperto (carriere: ${careers.length}, nessuna predefinita)');
+            selectedCareerKey =
+                await showCareerSelectionDialog(context, careers);
+            if (!context.mounted) {
+              throw Exception('Context non piu disponibile');
+            }
+            if (selectedCareerKey == null) {
+              throw Exception('Carriera non selezionata');
+            }
           }
         } else {
           selectedCareerKey = buildCareerSelectionKey(careers[0]);

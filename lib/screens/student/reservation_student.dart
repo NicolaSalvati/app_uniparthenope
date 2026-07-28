@@ -109,10 +109,8 @@ class _ReservationPageState extends State<ReservationPage>
 
     return Scaffold(
       extendBody: true,
-      // La freccia in alto a sinistra riporta al pannello "Menu".
-      appBar: NavbarComponent(
-        onBack: () => studentBackToMenu(context),
-      ),
+      // La freccia in alto a sinistra torna alla home.
+      appBar: const NavbarComponent(),
       body: reservations == null
           ? Center(
               child: SizedBox(

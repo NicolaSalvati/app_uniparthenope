@@ -142,8 +142,8 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
             children: [
               Row(
                 children: [
-                  // La freccia riporta al pannello "Menu".
-                  StudentBackButton(onTap: () => studentBackToMenu(context)),
+                  // La freccia torna alla home (sezione raggiunta direttamente).
+                  const StudentBackButton(),
                   const Spacer(),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,

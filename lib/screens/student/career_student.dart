@@ -34,6 +34,11 @@ class VoceLibretto {
   final bool idoneita;
   final String data;
 
+  /// Vero se l'esame e' stato tentato ma non risulta ancora superato
+  /// (esito diverso da 'S' su Esse3): come nella versione precedente, va
+  /// comunque mostrato nel libretto, non nascosto.
+  final bool inCorso;
+
   const VoceLibretto({
     required this.nome,
     required this.cfu,
@@ -42,6 +47,7 @@ class VoceLibretto {
     required this.lode,
     required this.idoneita,
     required this.data,
+    this.inCorso = false,
   });
 
   /// Vero se l'esame risulta superato oppure riconosciuto come idoneita'.
@@ -86,15 +92,28 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
     await StudentUtils.allStatusCourse(context, user, corsi);
   }
 
+  /// Solo la data (dd/MM/yyyy), senza l'orario che l'API restituisce sempre
+  /// a 00:00:00 e che non ha senso mostrare per un esame.
+  String _soloData(String raw) {
+    if (raw.trim().isEmpty) return '';
+    final data = DateTime.tryParse(raw);
+    if (data == null) return raw.split(' ').first;
+    return '${data.day.toString().padLeft(2, '0')}/'
+        '${data.month.toString().padLeft(2, '0')}/${data.year}';
+  }
+
   /// Chiave usata per riconoscere lo stesso insegnamento nelle due sorgenti.
   String _chiave(String? codice, String? nome) {
     final c = (codice ?? '').trim();
     return c.isNotEmpty ? c.toUpperCase() : (nome ?? '').trim().toLowerCase();
   }
 
-  /// Unisce la lista esami (`/students/myExams`) con il piano di studi e con lo
-  /// stato dei singoli corsi (`/students/checkExams`), cosi il libretto mostra
-  /// tutti gli insegnamenti gia' sostenuti, anche quelli senza voto numerico.
+  /// Costruisce il libretto direttamente dalla lista esami
+  /// (`/students/myExams`), come nella versione precedente: OGNI esame
+  /// restituito dall'API viene mostrato, anche quelli non ancora superati
+  /// (esito diverso da 'S', mostrati come "In corso"). Il merge con il
+  /// piano di studi era stato provato per arricchire i dati ma finiva per
+  /// nascondere esami veri: rimosso.
   List<VoceLibretto> _voci(
     List<ExamData> esami,
     List<CourseInfo> corsi,
@@ -104,49 +123,17 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
 
     for (final e in esami) {
       final esito = (e.status.esito ?? '').toUpperCase();
+      final superato = esito == 'S';
       voci[_chiave(e.codice, e.nome)] = VoceLibretto(
         nome: e.nome ?? 'Esame',
         cfu: (e.cfu ?? 0).toDouble(),
         anno: e.annoId ?? 1,
-        voto: e.status.voto,
-        lode: (e.status.lode ?? 0) >= 1,
-        idoneita: e.status.voto == null &&
-            (esito.contains('ID') || esito.contains('IDO')),
+        voto: superato ? e.status.voto : null,
+        lode: superato && (e.status.lode ?? 0) >= 1,
+        idoneita: superato && e.status.voto == null,
         data: e.status.data ?? '',
+        inCorso: !superato,
       );
-    }
-
-    for (final c in corsi) {
-      final codice = c.codice.trim();
-      final stato = stati[codice.isEmpty ? 'ad:${c.adId}' : codice];
-      final superatoDaPiano = stato != null &&
-          (stato.voto != null ||
-              stato.stato.toLowerCase().contains('super') ||
-              stato.tipo.toLowerCase().contains('ido'));
-      final chiave = _chiave(c.codice, c.nome);
-      final esistente = voci[chiave];
-
-      if (esistente == null) {
-        voci[chiave] = VoceLibretto(
-          nome: c.nome,
-          cfu: c.cfu,
-          anno: c.annoId,
-          voto: stato?.voto,
-          lode: (stato?.lode ?? 0) >= 1,
-          idoneita: superatoDaPiano && stato?.voto == null,
-          data: stato?.data ?? '',
-        );
-      } else if (!esistente.sostenuto && superatoDaPiano) {
-        voci[chiave] = VoceLibretto(
-          nome: esistente.nome,
-          cfu: esistente.cfu == 0 ? c.cfu : esistente.cfu,
-          anno: esistente.anno,
-          voto: stato?.voto,
-          lode: (stato?.lode ?? 0) >= 1,
-          idoneita: stato?.voto == null,
-          data: stato?.data ?? '',
-        );
-      }
     }
 
     final lista = voci.values.toList()
@@ -212,7 +199,8 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
                   StudentRing(
                     percent: pct,
                     value: cfuPar.toInt().toString(),
-                    label: '/${cfuTot.toInt()} cfu',
+                    suffix: '/${cfuTot.toInt()}',
+                    label: 'CFU',
                   ),
                   const SizedBox(width: 18),
                   Expanded(
@@ -278,21 +266,35 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
 
   /// Riga dell'elenco: badge del voto, insegnamento, data ed esito, CFU.
   Widget _riga(VoceLibretto v) {
-    // Tutti gli esami sostenuti sono mostrati: quando l'API non restituisce il
-    // voto (idoneita', esiti SU/OK/RI) al posto del numero compare "OK".
-    final Widget badge = v.lode
-        ? const StudentBadge('30L', background: Color(0xFF22543D), fontSize: 11)
-        : v.voto != null
-            ? StudentBadge.grade(v.voto)
-            : StudentBadge.idoneita();
+    // Tutti gli esami sono mostrati, sostenuti o no: quando l'API non
+    // restituisce il voto (idoneita') compare "\u2013", quando l'esame non
+    // e' ancora superato compare il badge "In corso".
+    // Come nella versione precedente: le idoneita' mostrano "OK" nella
+    // casella del voto, non un trattino generico.
+    final Widget badge = v.inCorso
+        ? const StudentBadge('\u2013',
+            background: AppColors.primaryPaleColor,
+            foreground: AppColors.primaryDarkColor,
+            dashed: true,
+            fontSize: 15)
+        : v.lode
+            ? const StudentBadge('30L',
+                background: Color(0xFF22543D), fontSize: 11)
+            : v.voto != null
+                ? StudentBadge.grade(v.voto)
+                : const StudentBadge('OK',
+                    background: AppColors.primaryPaleColor,
+                    foreground: AppColors.primaryDarkColor,
+                    fontSize: 12);
 
-    final String sottotitolo = v.voto != null
-        ? '${v.data} \u00b7 ${v.lode ? 'Con lode' : 'Superato'}'
+    final String data = _soloData(v.data);
+    final String esito = v.voto != null
+        ? (v.lode ? 'Con lode' : 'Superato')
         : v.idoneita
-            ? '${v.data} \u00b7 Idoneita\u0300'
-            : v.data.isNotEmpty
-                ? '${v.data} \u00b7 Superato'
-                : 'Superato \u00b7 senza voto';
+            ? 'Idoneita\u0300'
+            : 'Superato';
+    final String sottotitolo =
+        v.inCorso ? 'In corso' : (data.isEmpty ? esito : '$data \u00b7 $esito');
 
     return StudentRow(
       leading: badge,

@@ -312,11 +312,29 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                     ),
                     child: Column(
                       children: [
-                        _campo('University ID',
-                            career['matricola']?.toString()),
-                        _campo('Date of birth',
-                            anagrafe?.dataNascita?.split(' ').first),
-                        _campo('Tax code', anagrafe?.codFis ?? user.codFis),
+                        // ID e data di nascita affiancati: sono valori
+                        // brevi, in colonna unica sprecavano spazio e
+                        // rendevano la card pi\u00f9 lunga del necessario.
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                                child: _campo('University ID',
+                                    career['matricola']?.toString(),
+                                    mostraDivider: false)),
+                            const SizedBox(width: 20),
+                            Expanded(
+                                child: _campo('Date of birth',
+                                    anagrafe?.dataNascita?.split(' ').first,
+                                    mostraDivider: false)),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        const Divider(
+                            height: 1, thickness: 1, color: AppColors.lineColor),
+                        const SizedBox(height: 14),
+                        _campo('Tax code', anagrafe?.codFis ?? user.codFis,
+                            monospace: true),
                         _campo(
                           'Degree course',
                           facolta == null || facolta.isEmpty
@@ -519,7 +537,14 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
   }
 
   /// Riga dati: etichetta piccola maiuscola + valore serif.
-  Widget _campo(String etichetta, String? valore, {bool ultimo = false}) =>
+  ///
+  /// [mostraDivider] va a false per i campi affiancati in coppia in una
+  /// Row (es. University ID + Date of birth): il divisore lo disegna il
+  /// chiamante una volta sola, a piena larghezza, non ciascuno per conto suo.
+  Widget _campo(String etichetta, String? valore,
+          {bool ultimo = false,
+          bool mostraDivider = true,
+          bool monospace = false}) =>
       Padding(
         padding: EdgeInsets.only(bottom: ultimo ? 14 : 0),
         child: Column(
@@ -545,14 +570,15 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                     ? '\u2014'
                     : valore.trim(),
                 style: displayStyle(
-                  size: 16,
+                  size: monospace ? 15 : 16,
                   weight: FontWeight.w700,
                   color: AppColors.primaryDarkColor,
                   height: 1.3,
+                  letterSpacing: monospace ? .8 : null,
                 ),
               ),
             ),
-            if (!ultimo) ...[
+            if (!ultimo && mostraDivider) ...[
               const SizedBox(height: 14),
               const Divider(
                   height: 1, thickness: 1, color: AppColors.lineColor),
