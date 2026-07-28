@@ -252,25 +252,27 @@ class ApiCheckExamService {
       int errorOtherCourses = 0;
 
       for (final course in courseList) {
-        final erroreAd = errors[course.adId.toString()] as String?;
+        final erroreAd =
+            errors[course.adId.toString()] as Map<String, dynamic>?;
         final appelliCorso = byAdId[course.adId] ?? const <CheckAppello>[];
 
         CourseAppelliFetchStatus status;
         int statusCode;
         if (erroreAd != null) {
-          // Il gateway non riporta ancora il codice numerico per-AD nel
-          // batch, solo il messaggio: euristica sul testo per mantenere
-          // la stessa classificazione che aveva il percorso legacy.
-          if (erroreAd.contains('403')) {
+          // Il gateway riporta il codice numerico esplicito per-AD (non solo
+          // il messaggio testuale di esse3, che spesso non contiene affatto
+          // il numero — es. "Security failed" per un 403).
+          statusCode = erroreAd['status'] as int? ?? 0;
+          if (statusCode == 403) {
+            // Quasi sempre: nessun appello aperto ora per questo
+            // insegnamento (l'AD risulta comunque nel libretto), non un
+            // vero errore di autorizzazione.
             status = CourseAppelliFetchStatus.noAppelli;
-            statusCode = 403;
-          } else if (erroreAd.contains('500')) {
+          } else if (statusCode >= 500) {
             status = CourseAppelliFetchStatus.error500;
-            statusCode = 500;
             failed500CourseNames.add(course.nome);
           } else {
             status = CourseAppelliFetchStatus.errorOther;
-            statusCode = 0;
           }
         } else {
           status = CourseAppelliFetchStatus.success;
