@@ -1,16 +1,17 @@
 import 'dart:convert';
+import 'package:appuniparthenope/core/api_client.dart';
+import 'package:appuniparthenope/core/app_config.dart';
 import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/model/user_data_login.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
 
 class ApiService {
-  final String baseUrl = "https://api.uniparthenope.it";
+  final String baseUrl = AppConfig.baseUrl;
 
   Future<Directory> _resolveWritableDir() async {
     if (kIsWeb) {
@@ -27,7 +28,7 @@ class ApiService {
   Future<Map<String, dynamic>> login(
       String username, String password, BuildContext context) async {
     final url = Uri.parse('$baseUrl/UniparthenopeApp/v1/login');
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("$username:$password"))}',
     });
@@ -58,7 +59,7 @@ class ApiService {
     final url =
         Uri.parse('$baseUrl/UniparthenopeApp/v1/general/anagrafica/$id');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
     });
@@ -92,7 +93,7 @@ class ApiService {
         throw Exception('Ruolo non valido');
       }
 
-      final response = await http.get(
+      final response = await ApiClient.get(
         Uri.parse(url),
         headers: {
           'Authorization':
@@ -168,7 +169,7 @@ class ApiService {
         'IMG API start role=$role persId=$persId idAb=$idAb userId=${user.userId} kIsWeb=$kIsWeb url=$url',
       );
 
-      final response = await http.get(
+      final response = await ApiClient.get(
         Uri.parse(url),
         headers: {
           'Authorization':
@@ -227,7 +228,7 @@ class ApiService {
           Provider.of<AuthProvider>(context, listen: false).password!;
       final url = Uri.parse('$baseUrl/Badges/v2/generateQrCode');
 
-      final response = await http.get(
+      final response = await ApiClient.get(
         url,
         headers: {
           'Authorization':

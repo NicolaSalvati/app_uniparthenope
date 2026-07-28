@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
-import 'package:http/http.dart' as http;
+import 'package:appuniparthenope/core/api_client.dart';
+import 'package:appuniparthenope/core/app_config.dart';
 import 'package:provider/provider.dart';
 
 import '../model/studentService/events_data.dart';
@@ -9,12 +10,12 @@ import '../model/teacherService/room_data.dart';
 import '../provider/auth_provider.dart';
 
 class ApiUniversityService {
-  final String baseUrl = "https://api.uniparthenope.it";
+  final String baseUrl = AppConfig.baseUrl;
 
   Future<List<EventsInfo>> getEvents(BuildContext context) async {
     final url = Uri.parse('$baseUrl/GAUniparthenope/v1/getEvents');
 
-    final response = await http.get(url);
+    final response = await ApiClient.get(url);
 
     if (response.statusCode == 200) {
       final List<dynamic> jsonData = json.decode(response.body);
@@ -34,7 +35,7 @@ class ApiUniversityService {
 
     final url = Uri.parse('$baseUrl/GAUniparthenope/v2/getAllTodayRooms');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
     });

@@ -7,7 +7,6 @@ import 'package:appuniparthenope/screens/pta/home_pta.dart';
 import 'package:appuniparthenope/screens/pta/libraryService/registration_form.dart';
 import 'package:appuniparthenope/screens/pta/libraryService/view_all_access.dart';
 import 'package:appuniparthenope/screens/resturant/home_restaurant.dart';
-import 'package:appuniparthenope/screens/student/check_appello.dart';
 import 'package:appuniparthenope/screens/student/lista_appelli_page.dart';
 import 'package:appuniparthenope/screens/student/course_student.dart';
 import 'package:appuniparthenope/screens/weather_page.dart';
@@ -50,7 +49,6 @@ class AppRoutes {
   static const String courseStudent = '/courseStudent';
   static const String feesStudent = '/feesStudent';
   static const String reservationStudent = '/reservationStudent';
-  static const String checkappelloStudent = '/checkappelloStudent';
   static const String listaAppelliStudent = '/listaAppelliStudent';
   static const String careerSelector = '/careerSelector';
 
@@ -87,7 +85,6 @@ class AppRoutes {
     profileStudent: (context) => const PersonalProfilePage(),
     carrerStudent: (context) => const StudentCarrerPage(),
     reservationStudent: (context) => const ReservationPage(),
-    checkappelloStudent: (context) => const CheckAppelloPage(),
     listaAppelliStudent: (context) => const ListaAppelliPage(),
     courseStudent: (context) => const CourseStudentPage(),
     careerSelector: (context) => const CareerSelectorPage(),

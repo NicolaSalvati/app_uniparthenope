@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:appuniparthenope/main.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 /// Design system fedele al prototipo HTML "version2 design" (frame 390x844).
 ///
@@ -512,7 +513,9 @@ class StudentWavePainter extends CustomPainter {
       oldDelegate.fill != fill || oldDelegate.stroke != stroke;
 }
 
-/// `.seal` / `.t-seal` / `.sv-seal`: cerchio con la "P" in Fraunces.
+/// `.seal` / `.t-seal` / `.sv-seal`: cerchio con il sigillo dell'Ateneo
+/// (coccarda), tinto del colore richiesto — prima era una semplice "P"
+/// testuale, un placeholder rimasto dal primo abbozzo del redesign.
 class StudentSeal extends StatelessWidget {
   final double size;
   final Color color;
@@ -532,13 +535,11 @@ class StudentSeal extends StatelessWidget {
             width: 1.5,
           ),
         ),
-        child: Text(
-          'P',
-          style: displayStyle(
-            size: size * .41,
-            weight: FontWeight.w600,
-            color: color,
-          ),
+        child: SvgPicture.asset(
+          'assets/icon/coccarda.svg',
+          width: size * .5,
+          height: size * .5,
+          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
         ),
       );
 }
@@ -1089,6 +1090,13 @@ void showStudentToast(
   bool warning = false,
 }) {
   final colore = warning ? AppColors.inkSoft : AppColors.greenColor;
+  // Con StudentFrame(extendBody: true) lo Scaffold non riserva spazio per
+  // la navbar: un margine fisso finiva scalato in modo diverso da
+  // dispositivo a dispositivo (su alcuni sembrava "a meta' schermo").
+  // Calcoliamo l'offset dal vero ingombro della navbar (88, vedi
+  // BottomNavBarComponent.barHeight) + l'inset di sicurezza del device.
+  final bottomInset = MediaQuery.of(context).padding.bottom;
+  final marginBottom = 88 + bottomInset + 14;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -1097,7 +1105,7 @@ void showStudentToast(
         backgroundColor: Colors.transparent,
         elevation: 0,
         duration: const Duration(seconds: 2),
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+        margin: EdgeInsets.fromLTRB(20, 0, 20, marginBottom),
         padding: EdgeInsets.zero,
         content: Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),

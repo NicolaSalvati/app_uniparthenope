@@ -36,9 +36,10 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../core/api_client.dart';
+import '../core/app_config.dart';
 import '../core/logger.dart';
 import '../provider/auth_provider.dart';
 
@@ -82,7 +83,7 @@ class WalletOutcome {
 class WalletCardService {
   WalletCardService._();
 
-  static const String _baseUrl = 'https://api.uniparthenope.it';
+  static String get _baseUrl => AppConfig.baseUrl;
 
   /// Endpoint da implementare lato server.
   ///
@@ -135,20 +136,17 @@ class WalletCardService {
       );
     }
 
-    final path =
-        wallet == DigitalWallet.apple ? _applePath : _googlePath;
+    final path = wallet == DigitalWallet.apple ? _applePath : _googlePath;
 
     try {
-      final response = await http
-          .get(
-            Uri.parse('$_baseUrl$path'),
-            headers: {
-              'Authorization': 'Basic '
-                  '${base64Encode(utf8.encode('${user.userId}:$password'))}',
-              'Accept': 'application/json',
-            },
-          )
-          .timeout(_timeout);
+      final response = await ApiClient.get(
+        Uri.parse('$_baseUrl$path'),
+        headers: {
+          'Authorization': 'Basic '
+              '${base64Encode(utf8.encode('${user.userId}:$password'))}',
+          'Accept': 'application/json',
+        },
+      ).timeout(_timeout);
 
       // 404 / 501: endpoint non ancora attivo sul server. Non e' un errore
       // dell'utente, quindi si spiega la situazione senza allarmare.

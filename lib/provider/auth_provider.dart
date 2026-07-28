@@ -1,5 +1,6 @@
 import 'package:appuniparthenope/model/user_data_anagrafic.dart';
 import 'package:appuniparthenope/core/logger.dart';
+import 'package:appuniparthenope/core/secure_credentials_store.dart';
 import 'package:appuniparthenope/core/service_locator.dart';
 import 'package:appuniparthenope/service/api_login_service.dart';
 import 'package:appuniparthenope/service/local_grades_service.dart';
@@ -129,10 +130,10 @@ class AuthProvider with ChangeNotifier {
     await getIt<LocalGradesService>().clearAllScopedGrades();
     await getIt<NotificationService>().cancelAll();
 
-    // Ripulisci credenziali salvate/remember-me
+    // Ripulisci credenziali salvate/remember-me (stesso comportamento di
+    // prima: il logout esplicito cancella anche il "ricordami")
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('username');
-    await prefs.remove('password');
+    await SecureCredentialsStore.clear();
     await prefs.setBool('rememberMe', false);
 
     notifyListeners();

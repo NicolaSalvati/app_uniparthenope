@@ -121,14 +121,7 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
   }
 
   void _messaggio(String testo) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primaryDarkColor,
-        content: Text(testo),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    showStudentToast(context, testo, icon: Icons.info_outline_rounded);
   }
 
   @override

@@ -5,7 +5,8 @@ import 'package:appuniparthenope/model/studentService/student_course_data.dart';
 import 'package:appuniparthenope/model/studentService/exam_data.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:http/http.dart' as http;
+import 'package:appuniparthenope/core/api_client.dart';
+import 'package:appuniparthenope/core/app_config.dart';
 import 'package:appuniparthenope/model/user_data_login.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +14,7 @@ import '../model/studentService/reservation_data.dart';
 import '../provider/exam_provider.dart';
 
 class ApiStudentService {
-  final String baseUrl = "https://api.uniparthenope.it";
+  final String baseUrl = AppConfig.baseUrl;
 
   Future<Map<String, dynamic>> studentTotalExamsStats(
       User student, BuildContext context) async {
@@ -34,7 +35,7 @@ class ApiStudentService {
       final url =
           Uri.parse('$baseUrl/UniparthenopeApp/v1/students/totalExams/$matId');
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
       });
@@ -76,7 +77,7 @@ class ApiStudentService {
         'AVERAGE API start type=$averageType matId=$matId userId=$userId url=$url',
       );
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
       });
@@ -118,7 +119,7 @@ class ApiStudentService {
       final url =
           Uri.parse('$baseUrl/UniparthenopeApp/v2/students/myExams/$matId');
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
       });
@@ -154,7 +155,7 @@ class ApiStudentService {
     final url =
         Uri.parse('$baseUrl/UniparthenopeApp/v1/students/pianoId/$stuId');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("${student.userId}:$password"))}',
     });
@@ -202,7 +203,7 @@ class ApiStudentService {
     final url = Uri.parse(
         '$baseUrl/UniparthenopeApp/v1/students/exams/$stuId/$pianoId');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("${student.userId}:$password"))}',
     });
@@ -310,7 +311,7 @@ class ApiStudentService {
       final url = Uri.parse(
           '$baseUrl/UniparthenopeApp/v1/students/checkExams/$matId/$adsceId');
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
       });
@@ -354,7 +355,7 @@ class ApiStudentService {
       final url = Uri.parse(
           '$baseUrl/UniparthenopeApp/v1/students/getReservations/$matId');
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$userPassword"))}',
       });
@@ -389,7 +390,7 @@ class ApiStudentService {
 
     final url = Uri.parse('$baseUrl/GAUniparthenope/v1/getLectures/$matId');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("${user.userId}:$password"))}',
     });
@@ -439,7 +440,7 @@ class ApiStudentService {
     final url =
         Uri.parse('$baseUrl/UniparthenopeApp/v1/students/taxes/$persId');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("${student.userId}:$password"))}',
     });

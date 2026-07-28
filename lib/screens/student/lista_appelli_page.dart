@@ -96,8 +96,9 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
         r.adId == null ||
         r.appId == null ||
         session.stuId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Prenotazione non eliminabile in questo momento')));
+      showStudentToast(
+          context, 'Prenotazione non eliminabile in questo momento',
+          icon: Icons.error_outline_rounded, warning: true);
       return;
     }
 
@@ -134,11 +135,16 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
               courseList: session.courseList,
             );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(esito.isSuccess
+    showStudentToast(
+      context,
+      esito.isSuccess
           ? 'Prenotazione eliminata'
-          : esito.errorMessage ?? 'Errore durante l\u2019eliminazione'),
-    ));
+          : esito.errorMessage ?? 'Errore durante l\u2019eliminazione',
+      icon: esito.isSuccess
+          ? Icons.check_circle_rounded
+          : Icons.error_outline_rounded,
+      warning: !esito.isSuccess,
+    );
     if (esito.isSuccess) {
       await StudentUtils.allReservationStudent(context, session.user);
     }
@@ -180,12 +186,15 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
           courseList: session.courseList,
         );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(result.isSuccess
-            ? 'Prenotazione completata'
-            : result.errorMessage ?? 'Errore durante la prenotazione'),
-      ),
+    showStudentToast(
+      context,
+      result.isSuccess
+          ? 'Prenotazione completata'
+          : result.errorMessage ?? 'Errore durante la prenotazione',
+      icon: result.isSuccess
+          ? Icons.check_circle_rounded
+          : Icons.error_outline_rounded,
+      warning: !result.isSuccess,
     );
   }
 

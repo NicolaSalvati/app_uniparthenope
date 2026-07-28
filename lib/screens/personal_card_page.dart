@@ -133,11 +133,20 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
 
     return StudentFrame(
       bottomNavigationBar: const BottomNavBarComponent(),
-      child: ListView(
-        padding: EdgeInsets.zero,
+      // Testata fissa in fondo allo Stack: il contenuto sotto scorre in un
+      // riquadro separato (Positioned.fill) che parte sovrapposto di 54px,
+      // stesso effetto visivo di prima ma la testata non si muove più
+      // insieme allo scroll.
+      child: Stack(
         children: [
           // -------------------- testata --------------------
-          SizedBox(
+          // Positioned esplicito (non SizedBox nudo): da figlio diretto di
+          // uno Stack non riceverebbe piu' lo stretch a piena larghezza che
+          // otteneva gratis da ListView.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
             // Testata leggermente piu' alta: logo, onda e foto scendono un
             // poco verso il basso.
             height: 246,
@@ -226,302 +235,308 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
           ),
 
           // -------------------- identita' --------------------
-          Transform.translate(
-            offset: const Offset(0, -54),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                    boxShadow: studentShadow,
-                  ),
-                  child: CircleAvatar(
-                    radius: 46,
-                    backgroundColor: AppColors.primaryPaleColor,
-                    backgroundImage: studentProfileProvider(auth.profileImage),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    fullName.isEmpty ? 'Studente' : fullName,
-                    textAlign: TextAlign.center,
-                    style: displayStyle(
-                      size: 26,
-                      weight: FontWeight.w700,
-                      color: AppColors.primaryDarkColor,
-                      height: 1.15,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.greenPale,
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: AppColors.greenColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '$stato \u00b7 $aa',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: kLodeGreen,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // -------------------- dati --------------------
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
+          Positioned.fill(
+            top: 246 - 54,
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
+                      shape: BoxShape.circle,
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.lineColor),
                       boxShadow: studentShadow,
                     ),
-                    child: Column(
+                    child: CircleAvatar(
+                      radius: 46,
+                      backgroundColor: AppColors.primaryPaleColor,
+                      backgroundImage:
+                          studentProfileProvider(auth.profileImage),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      fullName.isEmpty ? 'Studente' : fullName,
+                      textAlign: TextAlign.center,
+                      style: displayStyle(
+                        size: 26,
+                        weight: FontWeight.w700,
+                        color: AppColors.primaryDarkColor,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.greenPale,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        // ID e data di nascita affiancati: sono valori
-                        // brevi, in colonna unica sprecavano spazio e
-                        // rendevano la card pi\u00f9 lunga del necessario.
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                                child: _campo('University ID',
-                                    career['matricola']?.toString(),
-                                    mostraDivider: false)),
-                            const SizedBox(width: 20),
-                            Expanded(
-                                child: _campo('Date of birth',
-                                    anagrafe?.dataNascita?.split(' ').first,
-                                    mostraDivider: false)),
-                          ],
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: AppColors.greenColor,
+                            shape: BoxShape.circle,
+                          ),
                         ),
-                        const SizedBox(height: 14),
-                        const Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: AppColors.lineColor),
-                        const SizedBox(height: 14),
-                        _campo('Tax code', anagrafe?.codFis ?? user.codFis,
-                            monospace: true),
-                        _campo(
-                          'Degree course',
-                          facolta == null || facolta.isEmpty
-                              ? corso
-                              : '$corso \u00b7 $facolta',
-                          ultimo: true,
+                        const SizedBox(width: 8),
+                        Text(
+                          '$stato \u00b7 $aa',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: kLodeGreen,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 18),
+                  const SizedBox(height: 24),
 
-                // -------------------- codice dinamico --------------------
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.lineColor),
-                      boxShadow: studentShadow,
+                  // -------------------- dati --------------------
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.lineColor),
+                        boxShadow: studentShadow,
+                      ),
+                      child: Column(
+                        children: [
+                          // ID e data di nascita affiancati: sono valori
+                          // brevi, in colonna unica sprecavano spazio e
+                          // rendevano la card pi\u00f9 lunga del necessario.
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                  child: _campo('University ID',
+                                      career['matricola']?.toString(),
+                                      mostraDivider: false)),
+                              const SizedBox(width: 20),
+                              Expanded(
+                                  child: _campo('Date of birth',
+                                      anagrafe?.dataNascita?.split(' ').first,
+                                      mostraDivider: false)),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          const Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: AppColors.lineColor),
+                          const SizedBox(height: 14),
+                          _campo('Tax code', anagrafe?.codFis ?? user.codFis,
+                              monospace: true),
+                          _campo(
+                            'Degree course',
+                            facolta == null || facolta.isEmpty
+                                ? corso
+                                : '$corso \u00b7 $facolta',
+                            ultimo: true,
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              'Codice dinamico',
-                              style: displayStyle(
-                                size: 16.5,
-                                weight: FontWeight.w700,
+                  ),
+                  const SizedBox(height: 18),
+
+                  // -------------------- codice dinamico --------------------
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.lineColor),
+                        boxShadow: studentShadow,
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Codice dinamico',
+                                style: displayStyle(
+                                  size: 16.5,
+                                  weight: FontWeight.w700,
+                                  color: AppColors.primaryDarkColor,
+                                ),
+                              ),
+                              const Spacer(),
+                              GestureDetector(
+                                onTap: _aggiornamentoInCorso
+                                    ? null
+                                    : () => _rigeneraQr(),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryPaleColor,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _aggiornamentoInCorso
+                                          ? const SizedBox(
+                                              width: 13,
+                                              height: 13,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color:
+                                                    AppColors.primaryDarkColor,
+                                              ),
+                                            )
+                                          : const Icon(Icons.refresh_rounded,
+                                              size: 14,
+                                              color:
+                                                  AppColors.primaryDarkColor),
+                                      const SizedBox(width: 6),
+                                      const Text(
+                                        'Cambia',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.primaryDarkColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          GestureDetector(
+                            onTap: _aggiornamentoInCorso
+                                ? null
+                                : () => _rigeneraQr(),
+                            child: Container(
+                              width: 196,
+                              height: 196,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(
+                                    color: AppColors.primaryMidColor, width: 2),
+                              ),
+                              child: const QRCodeWidget(
+                                size: 168,
+                                borderWidth: 0,
+                                radius: 12,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Mostralo in segreteria, biblioteca o mensa.\nSi aggiorna ogni 60 secondi.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.inkSoft,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryPaleColor,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'SEC $_codiceSicurezza  \u00b7  \u21bb $minuti:$secondi',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                letterSpacing: .6,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: [FontFeature.tabularFigures()],
                                 color: AppColors.primaryDarkColor,
                               ),
                             ),
-                            const Spacer(),
-                            GestureDetector(
-                              onTap: _aggiornamentoInCorso
-                                  ? null
-                                  : () => _rigeneraQr(),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryPaleColor,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _aggiornamentoInCorso
-                                        ? const SizedBox(
-                                            width: 13,
-                                            height: 13,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: AppColors.primaryDarkColor,
-                                            ),
-                                          )
-                                        : const Icon(Icons.refresh_rounded,
-                                            size: 14,
-                                            color: AppColors.primaryDarkColor),
-                                    const SizedBox(width: 6),
-                                    const Text(
-                                      'Cambia',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.primaryDarkColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // -------------------- azioni --------------------
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: ElevatedButton.icon(
+                            onPressed: () => _nonDisponibile('Wallet'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryDarkColor,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 17),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(18)),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-                        GestureDetector(
-                          onTap: _aggiornamentoInCorso
-                              ? null
-                              : () => _rigeneraQr(),
-                          child: Container(
-                            width: 196,
-                            height: 196,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(
-                                  color: AppColors.primaryMidColor, width: 2),
-                            ),
-                            child: const QRCodeWidget(
-                              size: 168,
-                              borderWidth: 0,
-                              radius: 12,
+                            icon: const Icon(
+                                Icons.account_balance_wallet_outlined,
+                                size: 18),
+                            label: const Text(
+                              'Aggiungi a Wallet',
+                              style: TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w800),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Mostralo in segreteria, biblioteca o mensa.\nSi aggiorna ogni 60 secondi.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.5,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.inkSoft,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryPaleColor,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            'SEC $_codiceSicurezza  \u00b7  \u21bb $minuti:$secondi',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              letterSpacing: .6,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                              color: AppColors.primaryDarkColor,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _nonDisponibile('Export PDF'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primaryDarkColor,
+                              backgroundColor: Colors.white,
+                              side:
+                                  const BorderSide(color: AppColors.lineColor),
+                              padding: const EdgeInsets.symmetric(vertical: 17),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(18)),
+                            ),
+                            icon: const Icon(Icons.picture_as_pdf_outlined,
+                                size: 18),
+                            label: const Text(
+                              'PDF',
+                              style: TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w800),
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 18),
 
-                // -------------------- azioni --------------------
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: ElevatedButton.icon(
-                          onPressed: () => _nonDisponibile('Wallet'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryDarkColor,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 17),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18)),
-                          ),
-                          icon: const Icon(
-                              Icons.account_balance_wallet_outlined,
-                              size: 18),
-                          label: const Text(
-                            'Aggiungi a Wallet',
-                            style: TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _nonDisponibile('Export PDF'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primaryDarkColor,
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: AppColors.lineColor),
-                            padding: const EdgeInsets.symmetric(vertical: 17),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18)),
-                          ),
-                          icon: const Icon(Icons.picture_as_pdf_outlined,
-                              size: 18),
-                          label: const Text(
-                            'PDF',
-                            style: TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Spazio finale: consente di scorrere oltre i bottoni
-                // "Aggiungi a Wallet" / "PDF" senza che la navbar li copra.
-                const SizedBox(height: 150),
-              ],
+                  // Spazio finale: consente di scorrere oltre i bottoni
+                  // "Aggiungi a Wallet" / "PDF" senza che la navbar li copra.
+                  const SizedBox(height: 150),
+                ],
+              ),
             ),
           ),
         ],

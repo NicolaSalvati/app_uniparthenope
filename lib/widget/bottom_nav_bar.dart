@@ -282,8 +282,10 @@ void showStudentMenu(BuildContext context) {
                           GestureDetector(
                             onTap: () {
                               Navigator.pop(sheetContext);
-                              Navigator.pushNamed(
-                                  pageContext, '/careerSelector');
+                              Navigator.pushNamedAndRemoveUntil(
+                                  pageContext,
+                                  '/careerSelector',
+                                  ModalRoute.withName('/homePage'));
                             },
                             child: const StudentPill('Cambia'),
                           ),
@@ -297,37 +299,47 @@ void showStudentMenu(BuildContext context) {
                     _MenuEntry(
                         Icons.person_outline_rounded, 'Profilo personale', () {
                       Navigator.pop(sheetContext);
-                      Navigator.pushNamed(pageContext, '/profileStudent');
+                      Navigator.pushNamedAndRemoveUntil(pageContext,
+                          '/profileStudent', ModalRoute.withName('/homePage'));
                     }),
                     if (careers.length > 1)
                       _MenuEntry(Icons.school_outlined, 'Cambia carriera', () {
                         Navigator.pop(sheetContext);
-                        Navigator.pushNamed(pageContext, '/careerSelector');
+                        Navigator.pushNamedAndRemoveUntil(
+                            pageContext,
+                            '/careerSelector',
+                            ModalRoute.withName('/homePage'));
                       }),
                     _MenuEntry(Icons.badge_outlined, 'Student Card', () {
                       Navigator.pop(sheetContext);
-                      Navigator.pushNamed(pageContext, '/qrCodePage');
+                      Navigator.pushNamedAndRemoveUntil(pageContext,
+                          '/qrCodePage', ModalRoute.withName('/homePage'));
                     }),
                     _MenuEntry(Icons.menu_book_outlined, 'Piano dei corsi', () {
                       Navigator.pop(sheetContext);
-                      Navigator.pushNamed(pageContext, '/courseStudent');
+                      Navigator.pushNamedAndRemoveUntil(pageContext,
+                          '/courseStudent', ModalRoute.withName('/homePage'));
                     }),
                     // Icona tasse nello stesso blu delle altre voci.
                     _MenuEntry(Icons.euro_rounded, 'Tasse e contributi', () {
                       Navigator.pop(sheetContext);
-                      Navigator.pushNamed(pageContext, '/feesStudent');
+                      Navigator.pushNamedAndRemoveUntil(pageContext,
+                          '/feesStudent', ModalRoute.withName('/homePage'));
                     }),
                     _MenuEntry(Icons.calendar_month_outlined, 'Prenotazioni',
                         () {
                       Navigator.pop(sheetContext);
                       // Porta alla bacheca appelli nuova, scheda "Prenotati"
-                      // — non alla vecchia pagina dedicata.
-                      Navigator.push(
+                      // — non alla vecchia pagina dedicata. pushAndRemoveUntil
+                      // (non push semplice) per lo stesso motivo delle altre
+                      // voci: solo Home resta sotto, la freccia torna sempre lì.
+                      Navigator.pushAndRemoveUntil(
                         pageContext,
                         MaterialPageRoute(
                           builder: (_) => const ListaAppelliPage(
                               filtroIniziale: FiltroAppelli.prenotati),
                         ),
+                        ModalRoute.withName('/homePage'),
                       );
                     }),
                   ]),
@@ -336,15 +348,18 @@ void showStudentMenu(BuildContext context) {
                     _MenuEntry(Icons.location_on_outlined, 'Sedi e servizi',
                         () {
                       Navigator.pop(sheetContext);
-                      Navigator.pushNamed(pageContext, '/campusServices');
+                      Navigator.pushNamedAndRemoveUntil(pageContext,
+                          '/campusServices', ModalRoute.withName('/homePage'));
                     }),
                     _MenuEntry(Icons.cloud_outlined, 'Meteo Parthenope', () {
                       Navigator.pop(sheetContext);
-                      Navigator.pushNamed(pageContext, '/watherPage');
+                      Navigator.pushNamedAndRemoveUntil(pageContext,
+                          '/watherPage', ModalRoute.withName('/homePage'));
                     }),
                     _MenuEntry(Icons.info_outline_rounded, 'Informazioni', () {
                       Navigator.pop(sheetContext);
-                      Navigator.pushNamed(pageContext, '/infoAppPage');
+                      Navigator.pushNamedAndRemoveUntil(pageContext,
+                          '/infoAppPage', ModalRoute.withName('/homePage'));
                     }),
                   ]),
                   const SizedBox(height: 34),

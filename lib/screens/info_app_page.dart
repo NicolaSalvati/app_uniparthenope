@@ -11,6 +11,7 @@ import '../provider/auth_provider.dart';
 import '../provider/bottom_nav_bar_provider.dart';
 import '../widget/bottom_nav_bar.dart';
 import '../widget/navbar.dart';
+import '../widget/student_design.dart' show StudentLoading;
 
 class InfoAppPage extends StatefulWidget {
   const InfoAppPage({super.key});
@@ -284,15 +285,14 @@ class _InfoAppPageState extends State<InfoAppPage> {
             body: Center(child: Text('Error loading app version')),
           );
         } else {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: StudentLoading());
         }
       },
     );
   }
 
   /// Piccolo riquadro informativo usato nella testata blu.
-  Widget _infoChip(IconData icona, String etichetta, String valore) =>
-      Expanded(
+  Widget _infoChip(IconData icona, String etichetta, String valore) => Expanded(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
@@ -435,7 +435,8 @@ class _InfoAppPageState extends State<InfoAppPage> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              localizations.translate('report_problem_subtitle'),
+                              localizations
+                                  .translate('report_problem_subtitle'),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: Colors.white.withValues(alpha: 0.9),
@@ -624,16 +625,19 @@ class _InfoAppPageState extends State<InfoAppPage> {
     return InputDecoration(
       labelText: label,
       labelStyle: const TextStyle(color: AppColors.primaryColor),
-      prefixIcon: icon == null ? null : Icon(icon, color: AppColors.primaryColor),
+      prefixIcon:
+          icon == null ? null : Icon(icon, color: AppColors.primaryColor),
       filled: true,
       fillColor: const Color(0xFFF6FAFF),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
+        borderSide:
+            BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
+        borderSide:
+            BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
       ),
       focusedBorder: const OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),

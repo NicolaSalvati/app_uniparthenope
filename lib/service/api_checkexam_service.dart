@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/core/result.dart';
 import 'package:appuniparthenope/model/studentService/student_course_data.dart';
+import 'package:appuniparthenope/core/api_client.dart';
+import 'package:appuniparthenope/core/app_config.dart';
 import 'package:http/http.dart' as http;
 
 import '../model/studentService/check_appello_data.dart';
@@ -117,9 +119,10 @@ class _CourseFetchOutcome {
 }
 
 class ApiCheckExamService {
-  final String baseUrl = "https://api.uniparthenope.it";
+  final String baseUrl = AppConfig.baseUrl;
   static const int _max500Attempts = 3;
   static const Duration _retryDelay = Duration(milliseconds: 350);
+
   /// Gli appelli vengono richiesti in parallelo a blocchi di 3 insegnamenti.
   static const int _maxConcurrentCourseRequests = 3;
 
@@ -429,7 +432,7 @@ class ApiCheckExamService {
 
     while (attempts < _max500Attempts) {
       attempts++;
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization': authHeader,
       });
       statusCode = response.statusCode;
@@ -614,7 +617,7 @@ class ApiCheckExamService {
         'Accept': 'application/json',
       };
 
-      final response = await http.post(
+      final response = await ApiClient.post(
         url,
         headers: headers,
         body: bodyContent,
@@ -672,7 +675,7 @@ class ApiCheckExamService {
       final url = Uri.parse(
           '$baseUrl/UniparthenopeApp/v1/students/deleteExam/$cdsId/$adId/$appId/$stuId');
 
-      final response = await http.delete(url, headers: headers);
+      final response = await ApiClient.delete(url, headers: headers);
 
       if (response.statusCode == 200 ||
           response.statusCode == 201 ||

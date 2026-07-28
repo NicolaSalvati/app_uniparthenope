@@ -186,97 +186,102 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
         : '$inizio/${((inizio + 1) % 100).toString().padLeft(2, '0')}';
 
     return StudentFrame(
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            StudentHero(
-              eyebrow: 'Percorso di studi',
-              title: 'Piano dei corsi',
-              bottomSpace: 40,
-              // La freccia torna alla home (sezione raggiunta direttamente).
-            ),
+      // Header fisso e solo il resto scorre sotto: stesso schema di
+      // Libretto/Tasse, altrimenti l'header scompare scrollando e il
+      // contenuto ci finisce sopra.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StudentHero(
+            eyebrow: 'Percorso di studi',
+            title: 'Piano dei corsi',
+            bottomSpace: 40,
+            // La freccia torna alla home (sezione raggiunta direttamente).
+          ),
 
-            // ------------- dock: anello CFU + metriche -------------
-            StudentDock(
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  StudentRing(
-                    percent: pct.toDouble(),
-                    value: cfuAnno.toInt().toString(),
-                    label: 'CFU',
-                    color: AppColors.primaryColor,
-                    size: 92,
+          // ------------- dock: anello CFU + metriche -------------
+          StudentDock(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                StudentRing(
+                  percent: pct.toDouble(),
+                  value: cfuAnno.toInt().toString(),
+                  label: 'CFU',
+                  color: AppColors.primaryColor,
+                  size: 92,
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$_annoScelto\u00b0 anno accademico',
+                        style: displayStyle(
+                          size: 17,
+                          weight: FontWeight.w700,
+                          color: AppColors.primaryDarkColor,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${(career['cdsDes'] ?? 'Corso di laurea')} \u00b7 $aa',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          height: 1.3,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          _metrica('${dellAnno.length}', 'Corsi'),
+                          const SizedBox(width: 16),
+                          _metrica('$superati', 'Superati'),
+                          const SizedBox(width: 16),
+                          _metrica('$inCorso', 'In corso'),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$_annoScelto\u00b0 anno accademico',
-                          style: displayStyle(
-                            size: 17,
-                            weight: FontWeight.w700,
-                            color: AppColors.primaryDarkColor,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${(career['cdsDes'] ?? 'Corso di laurea')} \u00b7 $aa',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            height: 1.3,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.inkSoft,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            _metrica('${dellAnno.length}', 'Corsi'),
-                            const SizedBox(width: 16),
-                            _metrica('$superati', 'Superati'),
-                            const SizedBox(width: 16),
-                            _metrica('$inCorso', 'In corso'),
-                          ],
-                        ),
-                      ],
+                ),
+              ],
+            ),
+          ),
+
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ------------- tab anno dinamiche 1..N -------------
+                    StudentTabs(
+                      items: [for (final a in anni) '$a\u00b0 anno'],
+                      selected: (_annoScelto - 1).clamp(0, anni.length - 1),
+                      onChanged: (i) => setState(() => _annoScelto = anni[i]),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 20),
+
+                    if (corsi == null)
+                      const SizedBox(height: 300, child: StudentLoading())
+                    else if (dellAnno.isEmpty)
+                      const StudentEmpty(
+                          'Nessun insegnamento previsto per questo anno')
+                    else
+                      ..._sezioni(dellAnno),
+                  ],
+                ),
               ),
             ),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // ------------- tab anno dinamiche 1..N -------------
-                  StudentTabs(
-                    items: [for (final a in anni) '$a\u00b0 anno'],
-                    selected: (_annoScelto - 1).clamp(0, anni.length - 1),
-                    onChanged: (i) => setState(() => _annoScelto = anni[i]),
-                  ),
-                  const SizedBox(height: 20),
-
-                  if (corsi == null)
-                    const SizedBox(height: 300, child: StudentLoading())
-                  else if (dellAnno.isEmpty)
-                    const StudentEmpty(
-                        'Nessun insegnamento previsto per questo anno')
-                  else
-                    ..._sezioni(dellAnno),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -326,7 +331,8 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
     aggiungi('1\u00b0 semestre', voci.where((v) => v.semestre == 1).toList());
     aggiungi('2\u00b0 semestre', voci.where((v) => v.semestre == 2).toList());
 
-    final altri = voci.where((v) => v.semestre != 1 && v.semestre != 2).toList();
+    final altri =
+        voci.where((v) => v.semestre != 1 && v.semestre != 2).toList();
     // Se nessun corso ha il semestre, si evita l'intestazione inutile.
     if (altri.length == voci.length) {
       for (final v in altri) {
@@ -358,8 +364,8 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
             ),
             const SizedBox(width: 12),
             const Expanded(
-              child: Divider(
-                  height: 1, thickness: 1, color: AppColors.lineColor),
+              child:
+                  Divider(height: 1, thickness: 1, color: AppColors.lineColor),
             ),
           ],
         ),

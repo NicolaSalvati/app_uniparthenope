@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:appuniparthenope/core/secure_credentials_store.dart';
 import 'package:appuniparthenope/utilityFunctions/auth_utils_function.dart';
 import 'package:appuniparthenope/widget/custom_loading_indicator.dart';
 import 'package:flutter/material.dart';
@@ -81,10 +82,13 @@ class _LoginFormState extends State<LoginForm> {
 
   Future<void> _loadSavedCredentials() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final rememberMe = prefs.getBool('rememberMe') ?? false;
+    final saved = rememberMe ? await SecureCredentialsStore.read() : null;
+    if (!mounted) return;
     setState(() {
-      _usernameController.text = prefs.getString('username') ?? '';
-      _passwordController.text = prefs.getString('password') ?? '';
-      _rememberMe = prefs.getBool('rememberMe') ?? false;
+      _usernameController.text = saved?.username ?? '';
+      _passwordController.text = saved?.password ?? '';
+      _rememberMe = rememberMe;
     });
   }
 
@@ -150,9 +154,9 @@ class _LoginFormState extends State<LoginForm> {
 
   Future<void> _authenticateBiometric() async {
     if (_authInProgress) return;
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String? savedUsername = prefs.getString('username');
-    final String? savedPassword = prefs.getString('password');
+    final saved = await SecureCredentialsStore.read();
+    final String? savedUsername = saved?.username;
+    final String? savedPassword = saved?.password;
 
     if (!mounted) return;
 
@@ -229,11 +233,9 @@ class _LoginFormState extends State<LoginForm> {
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     if (_rememberMe) {
-      await prefs.setString('username', username);
-      await prefs.setString('password', password);
+      await SecureCredentialsStore.save(username: username, password: password);
     } else {
-      await prefs.remove('username');
-      await prefs.remove('password');
+      await SecureCredentialsStore.clear();
     }
     await prefs.setBool('rememberMe', _rememberMe);
   }
@@ -433,8 +435,7 @@ class _LoginFormState extends State<LoginForm> {
           ),
           if (password)
             GestureDetector(
-              onTap: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
+              onTap: () => setState(() => _obscurePassword = !_obscurePassword),
               child: Padding(
                 padding: const EdgeInsets.only(left: 6, right: 3),
                 child: Icon(
@@ -462,9 +463,8 @@ class _LoginFormState extends State<LoginForm> {
             width: 22,
             height: 22,
             decoration: BoxDecoration(
-              color: _rememberMe
-                  ? AppColors.primaryDarkColor
-                  : Colors.transparent,
+              color:
+                  _rememberMe ? AppColors.primaryDarkColor : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: _rememberMe
@@ -474,8 +474,7 @@ class _LoginFormState extends State<LoginForm> {
               ),
             ),
             child: _rememberMe
-                ? const Icon(Icons.check_rounded,
-                    size: 14, color: Colors.white)
+                ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
                 : null,
           ),
         ),
@@ -544,8 +543,7 @@ class _LoginFormState extends State<LoginForm> {
             else
               const Padding(
                 padding: EdgeInsets.only(right: 9),
-                child:
-                    Icon(Icons.login_rounded, size: 21, color: Colors.white),
+                child: Icon(Icons.login_rounded, size: 21, color: Colors.white),
               ),
             Text(
               'Accedi',
@@ -678,8 +676,7 @@ class _LoginFormState extends State<LoginForm> {
                   color: AppColors.primaryPaleColor,
                   shape: BoxShape.circle,
                 ),
-                child:
-                    Icon(icona, size: 17, color: AppColors.primaryDarkColor),
+                child: Icon(icona, size: 17, color: AppColors.primaryDarkColor),
               ),
               const SizedBox(height: 6),
               FittedBox(
