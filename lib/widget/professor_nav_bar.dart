@@ -247,6 +247,27 @@ void showProfessorMenu(BuildContext context) {
                 ),
                 const SizedBox(height: 22),
                 StudentListCard(children: [
+                  // Come nel menu studente: il profilo personale in cima.
+                  StudentRow(
+                    leading: _menuIcon(Icons.person_outline_rounded),
+                    title: 'Profilo personale',
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/profileProfessor');
+                    },
+                    trailing: const Icon(Icons.chevron_right_rounded,
+                        size: 17, color: AppColors.inkFaint),
+                  ),
+                  StudentRow(
+                    leading: _menuIcon(Icons.contact_page_outlined),
+                    title: 'Tessera docente',
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/qrCodeProfessor');
+                    },
+                    trailing: const Icon(Icons.chevron_right_rounded,
+                        size: 17, color: AppColors.inkFaint),
+                  ),
                   StudentRow(
                     leading: _menuIcon(Icons.meeting_room_outlined),
                     title: 'Aule universitarie',

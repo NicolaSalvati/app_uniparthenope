@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 
 import 'provider/check_exam_provider.dart';
 import 'provider/rooms_provider.dart';
+import 'provider/professor_schedule_provider.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -51,6 +52,8 @@ void main() async {
         ChangeNotifierProvider(create: (context) => WeatherDataProvider()),
         ChangeNotifierProvider(create: (context) => TaxesDataProvider()),
         ChangeNotifierProvider(create: (context) => RoomsProvider()),
+        ChangeNotifierProvider(
+            create: (context) => ProfessorScheduleProvider()),
         ChangeNotifierProvider(create: (context) => BottomNavBarProvider()),
         ChangeNotifierProvider(create: (context) => UpdateProvider()),
       ],

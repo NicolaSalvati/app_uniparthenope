@@ -95,7 +95,8 @@ class StudentUtils {
         AppLogger.warning(
           'AVERAGE API returned inconsistent zero values; using local fallback from exams',
         );
-        examDataProvider.setTotalAverageExamStudent(localFallback, localFallback);
+        examDataProvider.setTotalAverageExamStudent(
+            localFallback, localFallback);
         examDataProvider.setAverageLoadWarningKey(
           'career_avg_fallback_from_exams',
         );
@@ -315,7 +316,11 @@ class StudentUtils {
   }
 
   /// Ottiene e imposta tutti gli eventi dell'università.
-  static Future<void> allEvents(BuildContext context) async {
+  ///
+  /// Restituisce `true`/`false` per distinguere un errore di rete da una
+  /// lista realmente vuota (altrimenti la UI resta bloccata sullo spinner
+  /// per sempre, senza sapere che la richiesta e' gia' fallita).
+  static Future<bool> allEvents(BuildContext context) async {
     final UniServiceController eventController = UniServiceController();
 
     try {
@@ -328,8 +333,9 @@ class StudentUtils {
 
       // Aggiorna il provider con tutti gli eventi dell'università.
       eventsDataProvider.setAllEvents(allEvents);
+      return true;
     } catch (_) {
-      return;
+      return false;
     }
   }
 

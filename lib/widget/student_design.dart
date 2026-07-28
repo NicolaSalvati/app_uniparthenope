@@ -399,12 +399,42 @@ class StudentSkylinePainter extends CustomPainter {
   const StudentSkylinePainter();
 
   static const List<List<double>> _points = [
-    [0, 106], [0, 62], [20, 62], [20, 46], [40, 46], [40, 62], [60, 62],
-    [60, 26], [62, 26], [62, 62], [90, 62], [90, 79], [120, 79], [120, 36],
-    [150, 36], [150, 79], [180, 79], [180, 53], [182, 53], [182, 79],
-    [210, 79], [210, 16], [212, 16], [212, 79], [250, 79], [250, 62],
-    [280, 62], [280, 40], [310, 40], [310, 62], [340, 62], [340, 75],
-    [370, 75], [370, 48], [390, 48], [390, 106],
+    [0, 106],
+    [0, 62],
+    [20, 62],
+    [20, 46],
+    [40, 46],
+    [40, 62],
+    [60, 62],
+    [60, 26],
+    [62, 26],
+    [62, 62],
+    [90, 62],
+    [90, 79],
+    [120, 79],
+    [120, 36],
+    [150, 36],
+    [150, 79],
+    [180, 79],
+    [180, 53],
+    [182, 53],
+    [182, 79],
+    [210, 79],
+    [210, 16],
+    [212, 16],
+    [212, 79],
+    [250, 79],
+    [250, 62],
+    [280, 62],
+    [280, 40],
+    [310, 40],
+    [310, 62],
+    [340, 62],
+    [340, 75],
+    [370, 75],
+    [370, 48],
+    [390, 48],
+    [390, 106],
   ];
 
   @override
@@ -521,7 +551,8 @@ class StudentSeal extends StatelessWidget {
 class StudentDock extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
-  const StudentDock({super.key, required this.child, this.padding = EdgeInsets.zero});
+  const StudentDock(
+      {super.key, required this.child, this.padding = EdgeInsets.zero});
 
   @override
   Widget build(BuildContext context) => Transform.translate(
@@ -585,7 +616,8 @@ class StudentListCard extends StatelessWidget {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
-        rows.add(const Divider(height: 1, thickness: 1, color: AppColors.lineColor));
+        rows.add(
+            const Divider(height: 1, thickness: 1, color: AppColors.lineColor));
       }
       rows.add(children[i]);
     }
@@ -742,7 +774,8 @@ class StudentPill extends StatelessWidget {
             : AppColors.primaryDarkColor;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -764,7 +797,8 @@ class StudentSectionTitle extends StatelessWidget {
   final String title;
   final String? action;
   final VoidCallback? onAction;
-  const StudentSectionTitle(this.title, {super.key, this.action, this.onAction});
+  const StudentSectionTitle(this.title,
+      {super.key, this.action, this.onAction});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -978,7 +1012,9 @@ class StudentSegmented extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: active ? AppColors.primaryDarkColor : Colors.transparent,
+                    color: active
+                        ? AppColors.primaryDarkColor
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -1468,6 +1504,56 @@ class StudentEmpty extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                     fontSize: 12, height: 1.4, color: AppColors.inkSoft)),
+          ),
+        ),
+      );
+}
+
+/// Stato di errore esplicito (richiesta fallita), distinto da "vuoto" e da
+/// "in caricamento": senza questo le tre situazioni erano indistinguibili
+/// (dato null → sempre spinner, anche se la richiesta era gia' fallita).
+class StudentErrorState extends StatelessWidget {
+  final String text;
+  final VoidCallback? onRetry;
+  const StudentErrorState(this.text, {super.key, this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => StudentCard(
+        borderColor: kCoralPale,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          child: Column(
+            children: [
+              const Icon(Icons.error_outline_rounded,
+                  size: 28, color: AppColors.errorColor),
+              const SizedBox(height: 10),
+              Text(text,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.inkSoft)),
+              if (onRetry != null) ...[
+                const SizedBox(height: 14),
+                GestureDetector(
+                  onTap: onRetry,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryPaleColor,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text('Riprova',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryDarkColor)),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       );

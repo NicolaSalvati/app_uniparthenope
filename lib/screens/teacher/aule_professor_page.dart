@@ -18,13 +18,35 @@ class AuleProfessorPage extends StatefulWidget {
 }
 
 class _AuleProfessorPageState extends State<AuleProfessorPage> {
+  bool _caricamento = true;
+  bool _errore = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      StudentUtils.allRooms(context);
+      if (mounted) _carica();
     });
+  }
+
+  /// `StudentUtils.allRooms` rilancia l'eccezione in caso di errore: prima
+  /// nessuno la intercettava, quindi la UI restava sullo spinner per sempre.
+  Future<void> _carica() async {
+    setState(() {
+      _caricamento = true;
+      _errore = false;
+    });
+    try {
+      await StudentUtils.allRooms(context);
+      if (!mounted) return;
+      setState(() => _caricamento = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _caricamento = false;
+        _errore = true;
+      });
+    }
   }
 
   int _auleAttive(AllTodayRooms sede) => (sede.services ?? const <Service>[])
@@ -54,9 +76,14 @@ class _AuleProfessorPageState extends State<AuleProfessorPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (rooms == null)
+                    if (_caricamento)
                       const SizedBox(height: 280, child: StudentLoading())
-                    else if (rooms.isEmpty)
+                    else if (_errore)
+                      StudentErrorState(
+                        'Non è stato possibile caricare le aule.\nControlla la connessione e riprova.',
+                        onRetry: _carica,
+                      )
+                    else if (rooms == null || rooms.isEmpty)
                       const StudentEmpty('Nessuna sede disponibile')
                     else
                       for (final sede in rooms) _sedeCard(sede),

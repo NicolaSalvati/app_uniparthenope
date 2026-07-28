@@ -18,15 +18,34 @@ class CorsiProfessorPage extends StatefulWidget {
 }
 
 class _CorsiProfessorPageState extends State<CorsiProfessorPage> {
+  bool _caricamento = true;
+  bool _errore = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final user = context.read<AuthProvider>().authenticatedUser?.user;
-      if (user == null) return;
-      ProfessorUtils.professorSession(context, user);
-      ProfessorUtils.allCourseProfessor(context, user);
+      if (mounted) _carica();
+    });
+  }
+
+  /// Carica corsi e sessione gestendo esplicitamente l'errore: prima, se
+  /// l'API falliva, il dato restava `null` per sempre e la UI mostrava lo
+  /// spinner all'infinito, indistinguibile da un vero "nessun corso".
+  Future<void> _carica() async {
+    setState(() {
+      _caricamento = true;
+      _errore = false;
+    });
+    final user = context.read<AuthProvider>().authenticatedUser?.user;
+    if (user == null) return;
+    await ProfessorUtils.professorSession(context, user);
+    if (!mounted) return;
+    final riuscito = await ProfessorUtils.allCourseProfessor(context, user);
+    if (!mounted) return;
+    setState(() {
+      _caricamento = false;
+      _errore = !riuscito;
     });
   }
 
@@ -70,9 +89,14 @@ class _CorsiProfessorPageState extends State<CorsiProfessorPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (corsi == null)
+                    if (_caricamento)
                       const SizedBox(height: 280, child: StudentLoading())
-                    else if (corsi.isEmpty)
+                    else if (_errore)
+                      StudentErrorState(
+                        'Non è stato possibile caricare i corsi.\nControlla la connessione e riprova.',
+                        onRetry: _carica,
+                      )
+                    else if (corsi == null || corsi.isEmpty)
                       const StudentEmpty('Nessun corso per questa sessione')
                     else
                       for (final c in corsi) _corsoCard(c),

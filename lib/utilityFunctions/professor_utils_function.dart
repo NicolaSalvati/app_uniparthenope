@@ -10,7 +10,12 @@ import 'package:provider/provider.dart';
 /// Classe di utility per le operazioni legate ai professori.
 class ProfessorUtils {
   /// Ottiene tutti i corsi di un professore.
-  static Future<void> allCourseProfessor(
+  ///
+  /// Restituisce `true` se il caricamento e' andato a buon fine, `false` se
+  /// la richiesta e' fallita: prima veniva solo inghiottita in silenzio, cosi'
+  /// la UI non poteva distinguere "nessun corso" da "richiesta fallita" (in
+  /// entrambi i casi il dato restava null/vuoto per sempre).
+  static Future<bool> allCourseProfessor(
       BuildContext context, User authenticatedUser) async {
     final ProfessorController totalCourseController = ProfessorController();
     final courseDataProvider =
@@ -19,19 +24,21 @@ class ProfessorUtils {
       // Ottiene la sessione del professore per l'anno accademico corrente.
       final professorSession = await totalCourseController.professorSession(
           authenticatedUser, context);
-      if (!context.mounted) return;
+      if (!context.mounted) return false;
 
       // Ottiene l'ID dell'anno accademico dalla sessione del professore.
       final aaId = professorSession.aaId;
+      if (aaId == null) return false;
 
       // Ottiene tutti i corsi del professore usando l'ID dell'anno accademico.
       final allCourseProfessor = await totalCourseController
-          .fetchAllCourseProfessor(authenticatedUser, aaId!, context);
+          .fetchAllCourseProfessor(authenticatedUser, aaId, context);
 
       // Aggiorna il provider con i corsi del professore.
       courseDataProvider.setAllCoursesProfessor(allCourseProfessor);
+      return true;
     } catch (_) {
-      return;
+      return false;
     }
   }
 

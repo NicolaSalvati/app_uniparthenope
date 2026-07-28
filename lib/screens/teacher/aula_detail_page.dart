@@ -4,7 +4,9 @@ import 'package:appuniparthenope/widget/professor_nav_bar.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 
-/// Dettaglio di una sede: aule con un'attivita' oggi, orario e occupazione.
+/// Dettaglio di una sede: aule con un'attivita' oggi, orario e stato reale
+/// (in corso ora / programmata / libera) — predisposto per una futura
+/// prenotazione/cancellazione quando ci sara' un'API dedicata.
 class AulaDetailPage extends StatelessWidget {
   final AllTodayRooms sede;
   const AulaDetailPage({super.key, required this.sede});
@@ -32,27 +34,11 @@ class AulaDetailPage extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 130),
                 child: servizi.isEmpty
                     ? const StudentEmpty('Nessuna aula con attività oggi')
-                    : Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: AppColors.lineColor),
-                          boxShadow: studentShadowSm,
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (var i = 0; i < servizi.length; i++) ...[
-                              if (i > 0)
-                                const Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: AppColors.lineColor),
-                              _roomRow(servizi[i]),
-                            ],
-                          ],
-                        ),
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final s in servizi) _roomCard(context, s)
+                        ],
                       ),
               ),
             ),
@@ -62,19 +48,47 @@ class AulaDetailPage extends StatelessWidget {
     );
   }
 
-  Widget _roomRow(Service s) {
+  Widget _roomCard(BuildContext context, Service s) {
     final room = s.room;
     final capacity = room?.capacity;
-    // L'API restituisce `availability` sempre uguale alla capienza (nessun
-    // conteggio presenze in tempo reale): calcolare un'occupazione da quel
-    // campo mostrava "0/N" su ogni aula, un dato falso. Si mostra solo la
-    // capienza nominale, non un'occupazione che l'API non fornisce davvero.
     final orario = (s.start != null && s.end != null)
         ? '🕐 ${_ora(s.start!)} – ${_ora(s.end!)}'
         : '';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+    // Stato reale ricavabile dai dati che l'API fornisce davvero (orario
+    // dell'attivita' rispetto ad adesso), non un conteggio presenze finto.
+    final now = DateTime.now();
+    final inCorso = s.start != null &&
+        s.end != null &&
+        now.isAfter(s.start!) &&
+        now.isBefore(s.end!);
+    final concluso = s.end != null && now.isAfter(s.end!);
+
+    final String statoTesto = inCorso
+        ? 'In corso ora'
+        : concluso
+            ? 'Attività conclusa'
+            : 'Programmata';
+    final Color statoColore = inCorso
+        ? AppColors.primaryDarkColor
+        : concluso
+            ? AppColors.inkSoft
+            : AppColors.greenColor;
+    final Color statoSfondo = inCorso
+        ? AppColors.primaryPaleColor
+        : concluso
+            ? AppColors.lineColor
+            : AppColors.greenPale;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.lineColor),
+        boxShadow: studentShadowSm,
+      ),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -83,7 +97,7 @@ class AulaDetailPage extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(room?.name ?? 'Aula',
-                    style: displayStyle(size: 13, weight: FontWeight.w700)),
+                    style: displayStyle(size: 14, weight: FontWeight.w700)),
               ),
               if (capacity != null)
                 Container(
@@ -108,14 +122,65 @@ class AulaDetailPage extends StatelessWidget {
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.inkSoft)),
-          if (orario.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(orario,
-                style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primaryDarkColor)),
-          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (orario.isNotEmpty)
+                Text(orario,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primaryDarkColor)),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: statoSfondo,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(statoTesto,
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: statoColore)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: inCorso
+                  ? null
+                  : () => showStudentToast(
+                        context,
+                        'Prenotazione aule: funzionalità in arrivo',
+                        icon: Icons.schedule_rounded,
+                        warning: true,
+                      ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor:
+                    inCorso ? AppColors.inkFaint : AppColors.primaryDarkColor,
+                side: BorderSide(
+                    color: inCorso
+                        ? AppColors.lineColor
+                        : AppColors.primaryMidColor),
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13)),
+              ),
+              icon: Icon(
+                  inCorso
+                      ? Icons.lock_clock_rounded
+                      : Icons.event_available_rounded,
+                  size: 16),
+              label: Text(
+                inCorso ? 'Aula occupata ora' : 'Prenota questa fascia',
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
         ],
       ),
     );

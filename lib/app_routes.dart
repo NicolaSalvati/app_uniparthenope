@@ -27,6 +27,8 @@ import 'screens/teacher/home_professor.dart';
 import 'screens/teacher/aule_professor_page.dart';
 import 'screens/teacher/corsi_professor_page.dart';
 import 'screens/teacher/eventi_professor_page.dart';
+import 'screens/teacher/personal_card_professor_page.dart';
+import 'screens/teacher/personal_profile_professor_page.dart';
 
 class AppRoutes {
   static const String loginPage = '/loginPage';
@@ -61,6 +63,8 @@ class AppRoutes {
   static const String auleProfessor = '/auleProfessor';
   static const String corsiProfessor = '/corsiProfessor';
   static const String eventiProfessor = '/eventiProfessor';
+  static const String qrCodeProfessor = '/qrCodeProfessor';
+  static const String profileProfessor = '/profileProfessor';
 
   //Library roots
   static const String libraryPage = '/libraryPage';
@@ -100,6 +104,8 @@ class AppRoutes {
     auleProfessor: (context) => const AuleProfessorPage(),
     corsiProfessor: (context) => const CorsiProfessorPage(),
     eventiProfessor: (context) => const EventiProfessorPage(),
+    qrCodeProfessor: (context) => const PersonalCardProfessorPage(),
+    profileProfessor: (context) => const PersonalProfileProfessorPage(),
 
     //Library roots
     libraryPage: (context) => const LibraryPage(),
