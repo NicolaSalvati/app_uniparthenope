@@ -16,4 +16,13 @@ class AppConfig {
 
   static String get baseUrl =>
       useV3Gateway ? _v3GatewayBaseUrl : _legacyBaseUrl;
+
+  /// Interruttore SEPARATO da [useV3Gateway]: il nuovo endpoint batch degli
+  /// appelli (chiamata diretta a esse3.cineca.it) risponde 403/412 con le
+  /// credenziali reali — verificato il 28/07/2026, non è un problema di
+  /// paginazione. Disattivato finché non si capisce l'auth corretta verso
+  /// esse3 diretto; nel frattempo si usa il percorso legacy per-corso
+  /// (funzionante, invariato) anche col gateway v3 attivo per tutto il resto.
+  static const bool useV3ExamSessionsBatch =
+      bool.fromEnvironment('USE_V3_EXAM_SESSIONS_BATCH', defaultValue: false);
 }

@@ -140,12 +140,11 @@ class ApiCheckExamService {
     required int cdsId,
     required List<CourseInfo> courseList,
   }) async {
-    // Col gateway v3 attivo si usa l'endpoint batch nativo (un'unica
-    // chiamata, paginazione completa, parallelismo lato server — niente
-    // più N round-trip col vecchio checkAppello legacy). Con
-    // USE_V3_GATEWAY=false resta il percorso legacy sotto, per poter
-    // ancora confrontare i due comportamenti.
-    if (AppConfig.useV3Gateway) {
+    // Il batch nativo v3 (chiamata diretta a esse3.cineca.it) risponde
+    // 403/412 con credenziali reali — vedi AppConfig.useV3ExamSessionsBatch.
+    // Finché non è risolto si passa dal percorso legacy per-corso, che
+    // funziona attraverso il gateway esattamente come sempre.
+    if (AppConfig.useV3Gateway && AppConfig.useV3ExamSessionsBatch) {
       return _getAppelliStudentV3(
         userId: userId,
         password: password,
