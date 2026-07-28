@@ -76,12 +76,27 @@ class _HomePageState extends State<HomePage> {
     final passed = grades.where((e) => e.status.voto != null).toList();
     final cfu = stats?.cfuPar ??
         passed.fold<double>(0, (sum, e) => sum + (e.cfu ?? 0));
-    final total = stats?.cfuTot ?? ((detail?['durataAnni'] == 2) ? 120 : 180);
+    final totaleGrezzo =
+        stats?.cfuTot ?? ((detail?['durataAnni'] == 2) ? 120 : 180);
+    // Fix: se i CFU ottenuti superano il totale dichiarato (dati non
+    // ancora aggiornati sul lato Esse3), il totale sale ad allinearsi,
+    // invece di mostrare una percentuale/frazione senza senso (es. "130 su
+    // 108 CFU"). Così funzionava già prima.
+    final total = cfu > totaleGrezzo ? cfu : totaleGrezzo;
     final pct = total > 0 ? (cfu / total).clamp(0.0, 1.0).toDouble() : 0.0;
     // Esami realmente superati e realmente mancanti: il totale arriva dal
     // piano di studi (allCourseStudent) e, se assente, dalle statistiche.
     final piano = exams.allCourseStudent ?? const <CourseInfo>[];
     final superati = passed.length;
+
+    // Fix: su una carriera conclusa (laurea già conseguita) il confronto
+    // per nome tra piano di studi ed esami superati può risultare
+    // incompleto (equipollenze, piani cambiati nel tempo, ecc.) e segnare
+    // esami "da sostenere" che in realtà non ci sono più: la carriera non
+    // attiva non può avere nulla da sostenere, per definizione.
+    final statoCareer = (career['staStuDes'] ?? '').toString().toLowerCase();
+    final carrieraAttiva =
+        statoCareer.isEmpty || statoCareer.contains('attiv');
 
     // Confronto per nome normalizzato tra piano di studi ed esami superati:
     // cosi' "da sostenere" contiene solo gli esami realmente mancanti.
@@ -94,9 +109,11 @@ class _HomePageState extends State<HomePage> {
     final int totaleEsami = piano.isNotEmpty
         ? piano.length
         : (grades.isNotEmpty ? grades.length : superati);
-    final mancanti = piano.isNotEmpty
-        ? daSostenere
-        : ((totaleEsami - superati) < 0 ? 0 : totaleEsami - superati);
+    final mancanti = !carrieraAttiva
+        ? 0
+        : piano.isNotEmpty
+            ? daSostenere
+            : ((totaleEsami - superati) < 0 ? 0 : totaleEsami - superati);
 
     // Solo le prenotazioni future, ordinate dalla piu' vicina.
     final oggi = DateTime.now();
@@ -118,10 +135,10 @@ class _HomePageState extends State<HomePage> {
 
     return StudentFrame(
       bottomNavigationBar: const BottomNavBarComponent(),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      // L'header blu resta fisso: solo il resto scorre sotto di lui.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             // ---------------- hero ----------------
             StudentHero(
               eyebrow: _greeting,
@@ -179,6 +196,12 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
 
+            Expanded(
+              child: SingleChildScrollView(
+                clipBehavior: Clip.none,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
             // ---------------- dock: id-strip ----------------
             StudentDock(
               child: StudentIdStrip(cells: [
@@ -189,7 +212,7 @@ class _HomePageState extends State<HomePage> {
             ),
 
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 130),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 180),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -348,8 +371,11 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
             ),
-          ],
-        ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

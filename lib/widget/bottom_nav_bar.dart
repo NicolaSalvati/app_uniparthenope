@@ -24,11 +24,23 @@ class BottomNavBarComponent extends StatelessWidget {
     _StudentNavItem(Icons.menu_rounded, 'Menu'),
   ];
 
+  /// Rotte associate a ciascuna tab (le stesse di [_open]): usate per capire
+  /// quale icona evidenziare guardando la rotta VERA in cui ci si trova,
+  /// non una variabile aggiornata a mano da ogni schermata (che una pagina
+  /// su tre si dimenticava di chiamare, lasciando l'icona sbagliata attiva).
+  static const _routes = [
+    '/homePage',
+    '/listaAppelliStudent',
+    '/carrerStudent',
+    '/qrCodePage',
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final navigation = context.watch<BottomNavBarProvider>();
-    // La barra resta sempre fissa e opaca: e' il contenuto che sparisce
-    // sfumando sotto di essa durante lo scroll.
+    final rottaAttuale = ModalRoute.of(context)?.settings.name;
+    final indiceAttivo = _routes.indexOf(rottaAttuale ?? '');
+    // La barra resta sempre fissa: e' il contenuto che sparisce sfumando
+    // sotto di essa durante lo scroll.
     return SafeArea(
         top: false,
         // Barra piu' vicina al bordo inferiore dello schermo.
@@ -38,14 +50,16 @@ class BottomNavBarComponent extends StatelessWidget {
         child: Container(
           height: barHeight,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          // Barra completamente bianca e sempre leggibile sopra ai contenuti.
+          // Vetro vero: bianco translucido (non opaco, altrimenti il blur
+          // dietro non si vede più) + bordo chiaro che simula il riflesso,
+          // come il "liquid glass" di Apple.
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Colors.white.withValues(alpha: .62),
             borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: AppColors.lineColor),
+            border: Border.all(color: Colors.white.withValues(alpha: .55)),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primaryDarkColor.withValues(alpha: .18),
+                color: AppColors.primaryDarkColor.withValues(alpha: .16),
                 blurRadius: 26,
                 spreadRadius: -6,
                 offset: const Offset(0, 10),
@@ -54,8 +68,7 @@ class BottomNavBarComponent extends StatelessWidget {
           ),
           child: Row(
             children: List.generate(_items.length, (index) {
-              // I sottomenu evidenziano la voce "Menu", non la Tessera.
-              final selected = navigation.currentIndex == index;
+              final selected = indiceAttivo == index;
               final item = _items[index];
               return Expanded(
                 child: Semantics(

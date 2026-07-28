@@ -137,22 +137,30 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
     final pagate = taxes?.payed ?? <Payed>[];
     final daPagare = taxes?.toPay ?? <ToPay>[];
 
-    var totalePagato = 0.0;
-    for (final p in pagate) {
-      totalePagato += _importo(p.importo);
-    }
-    var totaleDaPagare = 0.0;
-    for (final d in daPagare) {
-      totaleDaPagare += _importo(d.importo);
-    }
-    final totale = totalePagato + totaleDaPagare;
-    final pct = totale > 0
-        ? (totalePagato / totale).clamp(0.0, 1.0).toDouble()
-        : (daPagare.isEmpty ? 1.0 : 0.0);
-
     final now = DateTime.now();
     final inizio = now.month >= 9 ? now.year : now.year - 1;
     final aa = '$inizio/${((inizio + 1) % 100).toString().padLeft(2, '0')}';
+
+    // Fix: il totale in intestazione diceva "TOTALE VERSATO $aa" ma sommava
+    // TUTTI i pagamenti mai fatti, anche di anni passati (es. 2019) — il
+    // conto non corrispondeva all'anno scritto. Ora somma solo l'anno
+    // accademico corrente, come dichiara l'etichetta.
+    final pagateAnno =
+        pagate.where((p) => _annoAccademicoChiave(p.dataPagamento) == inizio);
+    var totalePagato = 0.0;
+    for (final p in pagateAnno) {
+      totalePagato += _importo(p.importo);
+    }
+    final daPagareAnno = daPagare
+        .where((d) => _annoAccademicoChiave(d.scadFattura) == inizio);
+    var totaleDaPagareAnno = 0.0;
+    for (final d in daPagareAnno) {
+      totaleDaPagareAnno += _importo(d.importo);
+    }
+    final totaleAnno = totalePagato + totaleDaPagareAnno;
+    final pct = totaleAnno > 0
+        ? (totalePagato / totaleAnno).clamp(0.0, 1.0).toDouble()
+        : (daPagare.isEmpty ? 1.0 : 0.0);
 
     return StudentFrame(
       bottomNavigationBar: const BottomNavBarComponent(),
@@ -209,7 +217,7 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '${pagate.length} pagament${pagate.length == 1 ? 'o' : 'i'} \u00b7 ${daPagare.length} in scadenza',
+                              '${pagateAnno.length} pagament${pagateAnno.length == 1 ? 'o' : 'i'} \u00b7 ${daPagareAnno.length} in scadenza',
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,

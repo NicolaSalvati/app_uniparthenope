@@ -469,10 +469,15 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                 width: 52,
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  color: scaduta ? kCoralPale : AppColors.greenPale,
+                  // "Scaduto" e' uno stato normale (l'appello e' solo
+                  // passato), non un errore: niente rosso/corallo, un
+                  // grigio neutro come nelle app serie.
+                  color: scaduta
+                      ? AppColors.lineColor
+                      : AppColors.greenPale,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                      color: scaduta ? kCoral : kGreenMid),
+                      color: scaduta ? AppColors.inkFaint : kGreenMid),
                 ),
                 child: Column(
                   children: [
@@ -481,7 +486,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                           size: 18,
                           weight: FontWeight.w700,
                           color: scaduta
-                              ? AppColors.errorColor
+                              ? AppColors.inkSoft
                               : AppColors.greenColor,
                           height: 1,
                         )),
@@ -493,7 +498,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                         letterSpacing: .6,
                         fontWeight: FontWeight.w800,
                         color: scaduta
-                            ? AppColors.errorColor
+                            ? AppColors.inkSoft
                             : AppColors.greenColor,
                       ),
                     ),
@@ -538,7 +543,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
               StudentPill(
                 scaduta ? 'Appello scaduto' : 'Prenotazione attiva',
                 green: !scaduta,
-                coral: scaduta,
+                // Neutro (default blu tenue), non rosso: e' un appello
+                // passato, non un errore.
               ),
               const Spacer(),
               GestureDetector(

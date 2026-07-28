@@ -178,7 +178,11 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
 
     final sostenute = tutte.where((v) => v.sostenuto).length;
     final cfuPar = (stats?.cfuPar ?? 0).toDouble();
-    final cfuTot = (stats?.cfuTot ?? 0).toDouble();
+    // Fix: se i CFU ottenuti superano il totale dichiarato (dati Esse3 non
+    // ancora aggiornati), il totale sale ad allinearsi — stessa correzione
+    // della home, altrimenti si vede una frazione senza senso.
+    final cfuTotGrezzo = (stats?.cfuTot ?? 0).toDouble();
+    final cfuTot = cfuPar > cfuTotGrezzo ? cfuPar : cfuTotGrezzo;
     final pct = cfuTot > 0 ? (cfuPar / cfuTot).clamp(0.0, 1.0).toDouble() : 0.0;
 
     return StudentFrame(

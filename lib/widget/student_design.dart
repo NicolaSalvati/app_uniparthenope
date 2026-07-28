@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' show pi;
 import 'dart:ui' as ui;
 
 import 'package:appuniparthenope/main.dart';
@@ -867,6 +868,9 @@ class StudentRing extends StatelessWidget {
       );
 }
 
+/// Anello vero (tratto, non più una "torta" piena mascherata da un cerchio
+/// bianco sopra): estremità arrotondate e sfumatura sul tratto percorso,
+/// come i progress ring delle app più curate.
 class _RingPainter extends CustomPainter {
   final double percent;
   final Color color;
@@ -874,10 +878,31 @@ class _RingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawArc(rect, 0, 6.28318, true,
-        Paint()..color = AppColors.primaryPaleColor);
-    canvas.drawArc(rect, -1.5708, 6.28318 * percent, true, Paint()..color = color);
+    final strokeWidth = size.width * .1;
+    final rect = Rect.fromLTWH(
+      strokeWidth / 2,
+      strokeWidth / 2,
+      size.width - strokeWidth,
+      size.height - strokeWidth,
+    );
+
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..color = color.withValues(alpha: .14);
+    canvas.drawArc(rect, 0, 2 * pi, false, track);
+
+    if (percent <= 0) return;
+    final progress = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..shader = SweepGradient(
+        startAngle: -pi / 2,
+        endAngle: -pi / 2 + 2 * pi * percent,
+        colors: [color.withValues(alpha: .55), color],
+      ).createShader(rect);
+    canvas.drawArc(rect, -pi / 2, 2 * pi * percent, false, progress);
   }
 
   @override
@@ -1017,6 +1042,63 @@ class StudentTabs extends StatelessWidget {
           }),
         ),
       );
+}
+
+/// Notifica flottante stilizzata (icona + pillola arrotondata), al posto
+/// dello SnackBar Material di default (rettangolare, senza icona, banale).
+void showStudentToast(
+  BuildContext context,
+  String message, {
+  IconData icon = Icons.check_circle_rounded,
+  bool warning = false,
+}) {
+  final colore = warning ? AppColors.inkSoft : AppColors.greenColor;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        duration: const Duration(seconds: 2),
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+        padding: EdgeInsets.zero,
+        content: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          decoration: BoxDecoration(
+            color: AppColors.primaryDarkColor,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: studentShadow,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colore.withValues(alpha: .22),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 16, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 }
 
 /// `.note` — callout azzurro con icona.
@@ -1391,14 +1473,80 @@ class StudentEmpty extends StatelessWidget {
       );
 }
 
-class StudentLoading extends StatelessWidget {
-  const StudentLoading({super.key});
+/// Loader marcato Uniparthenope: sigillo dell'ateneo fermo al centro, anello
+/// con gradiente del brand che ruota attorno — non il cerchietto Material
+/// generico di prima.
+class StudentLoading extends StatefulWidget {
+  final double size;
+  const StudentLoading({super.key, this.size = 56});
 
   @override
-  Widget build(BuildContext context) => const Center(
-        child: CircularProgressIndicator(
-            color: AppColors.primaryColor, strokeWidth: 3),
+  State<StudentLoading> createState() => _StudentLoadingState();
+}
+
+class _StudentLoadingState extends State<StudentLoading>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              RotationTransition(
+                turns: _controller,
+                child: CustomPaint(
+                  size: Size.square(widget.size),
+                  painter: const _BrandRingPainter(),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.all(widget.size * .22),
+                child: Image.asset('assets/logo.png', fit: BoxFit.contain),
+              ),
+            ],
+          ),
+        ),
       );
+}
+
+class _BrandRingPainter extends CustomPainter {
+  const _BrandRingPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * .06
+      ..strokeCap = StrokeCap.round
+      ..shader = SweepGradient(
+        startAngle: 0,
+        endAngle: pi * 1.6,
+        colors: [
+          AppColors.primaryColor.withValues(alpha: 0),
+          AppColors.primaryMidColor,
+          AppColors.primaryDarkColor,
+        ],
+      ).createShader(rect);
+    canvas.drawArc(
+        rect.deflate(paint.strokeWidth / 2), -pi / 2, pi * 1.6, false, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Sfondo "vetro" usato dalla navbar: blur + saturazione come nel CSS

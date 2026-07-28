@@ -89,26 +89,14 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
       _secondiRimanenti = _durataCodice;
     });
     if (!automatico) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.primaryDarkColor,
-          content: Text('Codice QR aggiornato'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+      showStudentToast(context, 'Codice QR aggiornato',
+          icon: Icons.qr_code_2_rounded);
     }
   }
 
   void _nonDisponibile(String cosa) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primaryDarkColor,
-        content: Text('$cosa non ancora disponibile'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    showStudentToast(context, '$cosa non ancora disponibile',
+        icon: Icons.schedule_rounded, warning: true);
   }
 
   @override
