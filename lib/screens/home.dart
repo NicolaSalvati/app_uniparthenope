@@ -1,31 +1,23 @@
-import 'package:appuniparthenope/main.dart';
-import 'package:appuniparthenope/core/logger.dart';
-import 'package:appuniparthenope/widget/ServicesWidget/CalendarWidget/calendar_card.dart';
-import 'package:appuniparthenope/widget/alert_dialog.dart';
-import 'package:appuniparthenope/widget/update_dialog.dart';
-import 'package:appuniparthenope/provider/update_provider.dart';
-import 'package:appuniparthenope/service/notification_service.dart';
-import 'package:appuniparthenope/core/service_locator.dart';
-import 'package:appuniparthenope/widget/redesign/r_navbar.dart';
-import 'package:appuniparthenope/widget/redesign/r_nav_router.dart';
-import 'package:appuniparthenope/theme/redesign_colors.dart';
-import 'package:appuniparthenope/theme/redesign_text.dart';
-import 'package:appuniparthenope/provider/exam_provider.dart';
-import 'package:appuniparthenope/model/studentService/reservation_data.dart';
 import 'dart:async';
-import 'dart:io' show File;
+
+import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/model/studentService/exam_data.dart';
+import 'package:appuniparthenope/model/studentService/reservation_data.dart';
+import 'package:appuniparthenope/model/studentService/student_course_data.dart';
+import 'package:appuniparthenope/provider/auth_provider.dart';
+import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
+import 'package:appuniparthenope/provider/exam_provider.dart';
+import 'package:appuniparthenope/utilityFunctions/auth_utils_function.dart';
+import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
+import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
+import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
+import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../app_localizations.dart';
-import '../provider/auth_provider.dart';
-import '../provider/bottom_nav_bar_provider.dart';
-import '../utilityFunctions/auth_utils_function.dart';
-import '../utilityFunctions/student_utils_function.dart';
-import '../widget/HomeWidget/section_title.dart';
-import '../widget/HomeWidget/personal_home_widget.dart';
-import '../widget/HomeWidget/service_user_group.dart';
-import '../widget/bottom_nav_bar_prof.dart';
 
+/// Home fedele alla schermata "Home" del prototipo HTML:
+/// hero con skyline + glow, dock con `.id-strip`, `.qa` a 4 colonne,
+/// `.prog` con anello CFU, `.next-card` e grafico `.chart` degli ultimi voti.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -37,663 +29,556 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _loadData();
-    _checkForUpdates();
-    _requestNotificationPermissions();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _setNavBarIndex();
-  }
-
-  Future<void> _checkForUpdates() async {
+  Future<void> _load() async {
+    context.read<BottomNavBarProvider>().updateIndex(0);
+    final auth = context.read<AuthProvider>().authenticatedUser;
+    if (auth == null) return;
+    final user = auth.user;
+    await StudentUtils.anagrafeUser(context, user);
     if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final updateProvider =
-          Provider.of<UpdateProvider>(context, listen: false);
-      updateProvider.checkForUpdate().then((_) {
-        if (mounted && updateProvider.hasUpdate) {
-          _showUpdateDialog(updateProvider);
-        }
-      });
-    });
+    unawaited(AuthUtilsFunction.userImg(context));
+    unawaited(StudentUtils.fetchDataAndUpdateStats(context, user));
+    unawaited(StudentUtils.allCourseStudent(context, user));
+    unawaited(StudentUtils.allReservationStudent(context, user));
+    unawaited(StudentUtils.taxesStudent(context, user));
+    // Appelli precaricati subito dopo l'autenticazione: il service li richiede
+    // in parallelo a blocchi di 3 insegnamenti.
+    unawaited(CheckExamUtils.allAppelliStudent(context, user));
   }
-
-  void _showUpdateDialog(UpdateProvider updateProvider) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return UpdateDialog(
-          currentVersion: updateProvider.currentVersion,
-          newVersion: updateProvider.newVersion,
-          releaseNotes: updateProvider.releaseNotes,
-          downloadUrl: updateProvider.downloadUrl,
-          onDismiss: () {
-            updateProvider.reset();
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _requestNotificationPermissions() async {
-    final notificationService = getIt<NotificationService>();
-    try {
-      await notificationService.requestPermissions();
-    } catch (_) {
-      return;
-    }
-  }
-
-  void _setNavBarIndex() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final bottomNavBarProvider =
-          Provider.of<BottomNavBarProvider>(context, listen: false);
-      bottomNavBarProvider.updateIndex(1);
-    });
-  }
-
-  Future<void> _loadData() async {
-    final authenticatedUser =
-        Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
-
-    AppLogger.info('HOME LOAD start hasUser=${authenticatedUser != null}');
-
-    if (authenticatedUser != null) {
-      if (!mounted) return;
-
-      if (authenticatedUser.user.grpDes == 'Studenti') {
-        AppLogger.info(
-          'HOME LOAD role=Studenti userId=${authenticatedUser.user.userId}',
-        );
-        await StudentUtils.anagrafeUser(context, authenticatedUser.user);
-        if (!mounted) return;
-
-        unawaited(
-          AuthUtilsFunction.userImg(context).catchError((e, stackTrace) {
-            AppLogger.warning(
-                'HOME LOAD user image background failure', e, stackTrace);
-          }),
-        );
-        unawaited(
-          StudentUtils.allReservationStudent(context, authenticatedUser.user)
-              .catchError((e, stackTrace) {
-            AppLogger.warning(
-                'HOME LOAD reservations background failure', e, stackTrace);
-          }),
-        );
-        unawaited(
-          StudentUtils.fetchDataAndUpdateStats(context, authenticatedUser.user)
-              .catchError((e, stackTrace) {
-            AppLogger.warning(
-                'HOME LOAD career stats background failure', e, stackTrace);
-          }),
-        );
-        AppLogger.info('HOME LOAD studenti data completed');
-      } else if (authenticatedUser.user.grpDes == 'Docenti') {
-        AppLogger.info(
-          'HOME LOAD role=Docenti userId=${authenticatedUser.user.userId}',
-        );
-        await StudentUtils.anagrafeUser(context, authenticatedUser.user);
-        if (!mounted) return;
-        unawaited(
-          AuthUtilsFunction.userImg(context).catchError((e, stackTrace) {
-            AppLogger.warning(
-                'HOME LOAD teacher image background failure', e, stackTrace);
-          }),
-        );
-        AppLogger.info('HOME LOAD docenti data completed');
-      } else {
-        AppLogger.warning(
-          'HOME LOAD unsupported role=${authenticatedUser.user.grpDes}',
-        );
-        if (!mounted) return;
-        CustomAlertDialog(
-          title: AppLocalizations.of(context).translate('error_anagrafic'),
-          content:
-              AppLocalizations.of(context).translate('error_loading_anagrafic'),
-          buttonText: AppLocalizations.of(context).translate('close'),
-          color: AppColors.errorColor,
-        );
-      }
-    } else {
-      AppLogger.warning('HOME LOAD aborted: authenticatedUser is null');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final authenticatedUser =
-        Provider.of<AuthProvider>(context).authenticatedUser;
-    final profileImage = Provider.of<AuthProvider>(context).profileImage;
-    final selectedCareer =
-        Provider.of<AuthProvider>(context, listen: false).selectedCareer;
-
-    if (authenticatedUser == null) {
-      return const Scaffold(body: ColoredBox(color: RColors.parchment));
-    }
-
-    Future<void> profileTap() async {
-      await StudentUtils.anagrafeUser(context, authenticatedUser.user);
-      if (!context.mounted) return;
-      if (authenticatedUser.user.grpDes == 'Studenti') {
-        AuthUtilsFunction.userImg(context);
-      }
-      final updatedAnagrafeUser =
-          Provider.of<AuthProvider>(context, listen: false).anagrafeUser;
-      if (updatedAnagrafeUser != null) {
-        Navigator.pushReplacementNamed(context, '/profileStudent',
-            arguments: updatedAnagrafeUser);
-      }
-    }
-
-    final isStudent = authenticatedUser.user.grpDes == 'Studenti';
-
-    if (!isStudent) {
-      // Docenti / PTA: interfaccia non ancora coperta dal redesign.
-      return Scaffold(
-        backgroundColor: Colors.white,
-        body: SingleChildScrollView(
-          child: Column(
-            children: [
-              const SizedBox(height: 70),
-              PersonalCardUser(
-                onTap: profileTap,
-                firstName: authenticatedUser.user.firstName ?? '',
-                lastName: authenticatedUser.user.lastName ?? '',
-                identificativoLabel:
-                    '${AppLocalizations.of(context).translate('profid')}:',
-                id: authenticatedUser.user.docenteId?.toString() ?? 'N/A',
-                profileImage: profileImage,
-              ),
-              const SizedBox(height: 20),
-              SectionTitle(
-                  title: AppLocalizations.of(context).translate('calendar')),
-              const CalendarCard(),
-              const SizedBox(height: 20),
-              SectionTitle(
-                  title: AppLocalizations.of(context).translate('services')),
-              ServiceGroupProfCard(authenticatedUser: authenticatedUser),
-              const SizedBox(height: 10),
-            ],
-          ),
-        ),
-        bottomNavigationBar: const BottomNavBarProfComponent(),
-      );
-    }
-
-    return _RStudentHome(
-      firstName: authenticatedUser.user.firstName ?? '',
-      lastName: authenticatedUser.user.lastName ?? '',
-      profileImage: profileImage,
-      cdsDes: selectedCareer?['cdsDes']?.toString() ?? '',
-      matricola: selectedCareer?['matricola']?.toString() ?? '—',
-      annoCorso:
-          selectedCareer?['dettaglioTratto']?['annoCorso']?.toString(),
-      onAvatarTap: profileTap,
-    );
-  }
-}
-
-class _RStudentHome extends StatelessWidget {
-  final String firstName;
-  final String lastName;
-  final String? profileImage;
-  final String cdsDes;
-  final String matricola;
-  final String? annoCorso;
-  final VoidCallback onAvatarTap;
-
-  const _RStudentHome({
-    required this.firstName,
-    required this.lastName,
-    required this.profileImage,
-    required this.cdsDes,
-    required this.matricola,
-    required this.annoCorso,
-    required this.onAvatarTap,
-  });
 
   String get _greeting {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Buongiorno,';
+    if (hour < 13) return 'Buongiorno,';
     if (hour < 18) return 'Buon pomeriggio,';
     return 'Buonasera,';
   }
 
-  String get _annoAccademico {
-    final now = DateTime.now();
-    final startYear = now.month >= 9 ? now.year : now.year - 1;
-    final endYear = (startYear + 1) % 100;
-    return '$startYear/${endYear.toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final totalExamStats =
-        context.watch<ExamDataProvider>().totalExamStudent;
-    final allExams = context.watch<ExamDataProvider>().allExamStudent;
-    final reservations =
-        context.watch<ExamDataProvider>().allReservationInfo;
+    final auth = context.watch<AuthProvider>();
+    final exams = context.watch<ExamDataProvider>();
+    final user = auth.authenticatedUser?.user;
+    if (user == null) return const StudentFrame(child: StudentLoading());
 
-    final cfuPar = totalExamStats?.cfuPar.toInt() ??
-        (allExams
-                ?.where((e) => e.status.esito == 'S')
-                .fold<double>(0, (s, e) => s + (e.cfu ?? 0))
-                .toInt() ??
-            0);
-    final cfuTot = totalExamStats?.cfuTot.toInt() ??
-        (allExams?.fold<double>(0, (s, e) => s + (e.cfu ?? 0)).toInt() ?? 0);
-    final numAdSuperate = totalExamStats?.numAdSuperate ??
-        allExams?.where((e) => e.status.esito == 'S').length ??
-        0;
-    final totAdSuperate = totalExamStats?.totAdSuperate ?? allExams?.length ?? 0;
-    final progress = cfuTot > 0 ? (cfuPar / cfuTot).clamp(0, 1).toDouble() : 0.0;
+    final career = auth.selectedCareer ?? const <String, dynamic>{};
+    final detail = career['dettaglioTratto'] as Map<String, dynamic>?;
+    final stats = exams.totalExamStudent;
+    final avg = exams.weightedAverageStatsStudent;
+    final grades = exams.allExamStudent ?? <ExamData>[];
+    final reservations = exams.allReservationInfo ?? <ReservationInfo>[];
 
-    final nextReservation = _nextReservation(reservations);
+    final passed = grades.where((e) => e.status.voto != null).toList();
+    final cfu = stats?.cfuPar ??
+        passed.fold<double>(0, (sum, e) => sum + (e.cfu ?? 0));
+    final total = stats?.cfuTot ?? ((detail?['durataAnni'] == 2) ? 120 : 180);
+    final pct = total > 0 ? (cfu / total).clamp(0.0, 1.0).toDouble() : 0.0;
+    // Esami realmente superati e realmente mancanti: il totale arriva dal
+    // piano di studi (allCourseStudent) e, se assente, dalle statistiche.
+    final piano = exams.allCourseStudent ?? const <CourseInfo>[];
+    final superati = passed.length;
 
-    return Scaffold(
-      backgroundColor: RColors.parchment,
-      extendBody: true,
-      body: SingleChildScrollView(
+    // Confronto per nome normalizzato tra piano di studi ed esami superati:
+    // cosi' "da sostenere" contiene solo gli esami realmente mancanti.
+    String chiave(String? valore) => (valore ?? '')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final superatiKey = passed.map((e) => chiave(e.nome)).toSet();
+    final daSostenere =
+        piano.where((c) => !superatiKey.contains(chiave(c.nome))).length;
+    final int totaleEsami = piano.isNotEmpty
+        ? piano.length
+        : (grades.isNotEmpty ? grades.length : superati);
+    final mancanti = piano.isNotEmpty
+        ? daSostenere
+        : ((totaleEsami - superati) < 0 ? 0 : totaleEsami - superati);
+
+    // Solo le prenotazioni future, ordinate dalla piu' vicina.
+    final oggi = DateTime.now();
+    final prossimi = reservations.where((r) {
+      final d = parseStudentDate(r.dataEsa);
+      return d == null ||
+          !d.isBefore(DateTime(oggi.year, oggi.month, oggi.day));
+    }).toList()
+      ..sort((a, b) {
+        final da = parseStudentDate(a.dataEsa);
+        final db = parseStudentDate(b.dataEsa);
+        if (da == null || db == null) return 0;
+        return da.compareTo(db);
+      });
+
+    final name = '${user.firstName ?? ''} ${user.lastName ?? ''}'.trim();
+    final aa = detail?['aaIscrId']?.toString() ?? '—';
+    final anno = detail?['annoCorso']?.toString();
+
+    return StudentFrame(
+      bottomNavigationBar: const BottomNavBarComponent(),
+      child: SingleChildScrollView(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ---- home-hero ----
-            _HomeHeroContent(
-              greeting: _greeting,
-              fullName: '$firstName $lastName'.trim(),
-              cdsDes: cdsDes,
-              profileImage: profileImage,
-              onAvatarTap: onAvatarTap,
+            // ---------------- hero ----------------
+            StudentHero(
+              eyebrow: _greeting,
+              title: name.isEmpty ? 'Studente' : name,
+              back: false,
+              height: 168,
+              bottomSpace: 14,
+              // Saluto, nome e foto risalgono: niente spazio morto in alto.
+              titleGap: 0,
+              topSpace: 0,
+              // La foto non occupa spazio nel flusso: il saluto parte subito
+              // sotto la status bar e la foto resta allineata al nome.
+              trailing: SizedBox(
+                width: 62,
+                height: 0,
+                child: OverflowBox(
+                  maxHeight: 200,
+                  alignment: Alignment.topCenter,
+                  child: Transform.translate(
+                    offset: const Offset(0, 18),
+                    child: StudentProfileAvatar(
+                      image: auth.profileImage,
+                      radius: 30,
+                    ),
+                  ),
+                ),
+              ),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .14),
+                  border: Border.all(color: Colors.white.withValues(alpha: .2)),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  (career['cdsDes'] ?? 'Corso di laurea').toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
             ),
 
-            // ---- id-card ----
-            Transform.translate(
-              offset: const Offset(0, -26),
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 20),
-                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
-                decoration: BoxDecoration(
-                  color: RColors.card,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: RColors.shadow,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                        child: _IdCell(label: 'Matricola', value: matricola)),
-                    _IdDivider(),
-                    Expanded(
-                        child:
-                            _IdCell(label: 'Anno Acc.', value: _annoAccademico)),
-                    _IdDivider(),
-                    Expanded(
-                      child: _IdCell(
-                        label: 'Anno',
-                        value: annoCorso != null ? '$annoCorso°' : '—',
+            // ---------------- dock: id-strip ----------------
+            StudentDock(
+              child: StudentIdStrip(cells: [
+                ['Matricola', (career['matricola'] ?? '—').toString()],
+                ['Anno acc.', aa],
+                ['Anno', anno == null ? '—' : '$anno°'],
+              ]),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 130),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ---------------- quick actions ----------------
+                  Row(
+                    children: [
+                      Expanded(
+                        child: StudentQuickAction(
+                          icon: Icons.contact_page_outlined,
+                          label: 'Tessera',
+                          onTap: () =>
+                              Navigator.pushNamed(context, '/qrCodePage'),
+                        ),
                       ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: StudentQuickAction(
+                          icon: Icons.calendar_today_outlined,
+                          label: 'Appelli',
+                          onTap: () => Navigator.pushNamed(
+                              context, '/listaAppelliStudent'),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: StudentQuickAction(
+                          icon: Icons.attach_money_rounded,
+                          label: 'Tasse',
+                          green: true,
+                          onTap: () =>
+                              Navigator.pushNamed(context, '/feesStudent'),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: StudentQuickAction(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          label: 'Corsi',
+                          onTap: () =>
+                              Navigator.pushNamed(context, '/courseStudent'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+
+                  // ---------------- percorso accademico ----------------
+                  StudentSectionTitle(
+                    'Percorso accademico',
+                    action: 'Libretto →',
+                    onAction: () =>
+                        Navigator.pushNamed(context, '/carrerStudent'),
+                  ),
+                  StudentCard(
+                    padding: const EdgeInsets.all(17),
+                    child: Row(
+                      children: [
+                        StudentRing(
+                          percent: pct,
+                          value: '${(pct * 100).round()}%',
+                          label: 'CFU',
+                          size: 86,
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text.rich(
+                                TextSpan(children: [
+                                  TextSpan(
+                                    text: '${cfu.toInt()}',
+                                    style: displayStyle(
+                                        size: 25, weight: FontWeight.w700),
+                                  ),
+                                  TextSpan(
+                                    text: ' / ${total.toInt()} CFU',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.inkSoft,
+                                    ),
+                                  ),
+                                ]),
+                              ),
+                              const SizedBox(height: 10),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: Stack(
+                                  children: [
+                                    Container(
+                                        height: 8,
+                                        color: AppColors.primaryPaleColor),
+                                    FractionallySizedBox(
+                                      widthFactor: pct,
+                                      child: Container(
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          gradient: LinearGradient(colors: [
+                                            AppColors.primaryColor,
+                                            AppColors.greenColor,
+                                          ]),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 9),
+                              Row(
+                                children: [
+                                  _legend(AppColors.greenColor,
+                                      '$superati superati'),
+                                  const SizedBox(width: 14),
+                                  _legend(
+                                    AppColors.primaryPaleColor,
+                                    '$mancanti da sostenere',
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // ---------------- prossimo appello ----------------
+                  StudentSectionTitle(
+                    'Prossimo appello',
+                    action: 'Tutti →',
+                    onAction: () =>
+                        Navigator.pushNamed(context, '/reservationStudent'),
+                  ),
+                  if (prossimi.isEmpty)
+                    const StudentEmpty('Nessun appello prenotato')
+                  else
+                    _nextCard(prossimi.first),
+                  const SizedBox(height: 20),
+
+                  // ---------------- ultimi voti ----------------
+                  StudentSectionTitle(
+                    'Ultimi voti',
+                    action: avg == null
+                        ? null
+                        : 'Media ${avg.trenta.toStringAsFixed(2).replaceAll('.', ',')}',
+                  ),
+                  if (passed.isEmpty)
+                    const StudentEmpty('Il libretto verrà mostrato qui')
+                  else
+                    _ultimiVoti(passed, avg?.trenta),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _legend(Color color, String text) => Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: AppColors.inkSoft,
+            ),
+          ),
+        ],
+      );
+
+  /// Card del prossimo appello prenotato: interpreta la data restituita dalle
+  /// API e mostra tipo di prova, orario, docente e aula.
+  Widget _nextCard(ReservationInfo r) {
+    final raw = (r.dataEsa ?? '').toString();
+    DateTime? data = DateTime.tryParse(raw);
+    if (data == null && raw.contains('/')) {
+      final parti = raw.split(RegExp(r'[/ :]'));
+      if (parti.length >= 3) {
+        final giorno = int.tryParse(parti[0]);
+        final mese = int.tryParse(parti[1]);
+        final anno = int.tryParse(parti[2]);
+        if (giorno != null && mese != null && anno != null) {
+          data = DateTime(anno < 100 ? 2000 + anno : anno, mese, giorno);
+        }
+      }
+    }
+
+    const mesi = [
+      'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
+      'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
+    ];
+    final String day = data == null ? '—' : data.day.toString();
+    final String month = data == null ? '' : mesi[data.month - 1];
+
+    final bool haOra = data != null && (data.hour != 0 || data.minute != 0);
+    final String ora = haOra
+        ? '${data.hour.toString().padLeft(2, '0')}:'
+            '${data.minute.toString().padLeft(2, '0')}'
+        : '';
+    final String tipo = _arabo((r.desApp ?? '').trim().isEmpty
+        ? 'Appello'
+        : r.desApp!.trim());
+    // Se l'orario non arriva nella data, viene cercato nei campi testuali.
+    final String oraTesto = ora.isNotEmpty
+        ? ora
+        : _orarioDaTesto('${r.note ?? ''} ${r.desApp ?? ''} '
+            '${r.nomeAppello ?? ''} $raw');
+    final String line1 =
+        oraTesto.isEmpty ? tipo : '$tipo \u00b7 ore $oraTesto';
+
+    final String docente =
+        '${r.nomePres ?? ''} ${r.cognomePres ?? ''}'.trim();
+    final String aula = (r.aulaDes ?? '').trim();
+    final List<String> dettagli = [
+      if (docente.isNotEmpty) 'Prof. $docente',
+      if (aula.isNotEmpty) aula,
+    ];
+    const mesiLunghi = [
+      'gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno',
+      'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre',
+    ];
+    final String line2 = dettagli.isNotEmpty
+        ? dettagli.join(' · ')
+        : data == null
+            ? ''
+            : '${data.day} ${mesiLunghi[data.month - 1]} ${data.year}';
+
+    return StudentNextCard(
+      eyebrow: [
+        'Prenotato',
+        if (oraTesto.isNotEmpty) 'ore $oraTesto',
+        if (aula.isNotEmpty) 'aula $aula',
+      ].join(' \u00b7 '),
+      title: _arabo(r.nomeAppello ?? 'Appello'),
+      day: day,
+      month: month,
+      line1: line1,
+      line2: line2,
+      action: 'Dettagli',
+      onAction: () => Navigator.pushNamed(context, '/reservationStudent'),
+    );
+  }
+
+  /// Converte i numeri romani (I..V) usati dalle API in cifre arabe.
+  String _arabo(String testo) {
+    const mappa = {'I': '1', 'II': '2', 'III': '3', 'IV': '4', 'V': '5'};
+    return testo.replaceAllMapped(
+      RegExp(r'\b(III|II|IV|V|I)\b'),
+      (m) => mappa[m.group(0)] ?? m.group(0)!,
+    );
+  }
+
+  /// Estrae un orario `HH:mm` da un testo libero (note, descrizione, data).
+  String _orarioDaTesto(String testo) {
+    final match = RegExp(r'\b([01]?\d|2[0-3])[:.]([0-5]\d)\b').firstMatch(testo);
+    if (match == null) return '';
+    final ore = match.group(1)!.padLeft(2, '0');
+    return '$ore:${match.group(2)}';
+  }
+
+  /// Card "Ultimi voti": elenco sobrio con voto, insegnamento, data e CFU.
+  Widget _ultimiVoti(List<ExamData> passed, double? media) {
+    final ordinati = [...passed]..sort((a, b) {
+        final da = DateTime.tryParse((a.status.data ?? '').toString());
+        final db = DateTime.tryParse((b.status.data ?? '').toString());
+        if (da == null || db == null) return 0;
+        return db.compareTo(da);
+      });
+    final ultimi = ordinati.take(4).toList();
+    final cfuTotali =
+        ultimi.fold<double>(0, (s, e) => s + (e.cfu ?? 0)).toInt();
+
+    return StudentCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      radius: 22,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'MEDIA PONDERATA',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        letterSpacing: 1.3,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.inkFaint,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      media == null
+                          ? '\u2014'
+                          : media.toStringAsFixed(2).replaceAll('.', ','),
+                      style: displayStyle(size: 26, weight: FontWeight.w700),
                     ),
                   ],
                 ),
               ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  _SectionHead(
-                    title: 'Percorso accademico',
-                    linkLabel: 'Libretto →',
-                    onTap: () => Navigator.pushReplacementNamed(
-                        context, '/carrerStudent'),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: RColors.card,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: RColors.line),
-                      boxShadow: RColors.shadow,
+                  StudentPill('${ultimi.length} esami recenti', green: true),
+                  const SizedBox(height: 6),
+                  Text(
+                    '$cfuTotali CFU acquisiti',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.inkSoft,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text('$cfuPar',
-                                style: RText.fraunces(
-                                    size: 30, weight: FontWeight.w600)),
-                            const SizedBox(width: 3),
-                            Text('/ $cfuTot CFU',
-                                style: RText.sans(
-                                    size: 14,
-                                    weight: FontWeight.w600,
-                                    color: RColors.inkSoft)),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text('$numAdSuperate esami sostenuti su $totAdSuperate',
-                            style: RText.sans(
-                                size: 10.5,
-                                weight: FontWeight.w600,
-                                color: RColors.inkSoft)),
-                        const SizedBox(height: 14),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: progress,
-                            minHeight: 7,
-                            backgroundColor: RColors.azzurroPale,
-                            valueColor:
-                                const AlwaysStoppedAnimation(RColors.gold),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  _SectionHead(
-                    title: 'Prossimo appello',
-                    linkLabel: 'Tutti →',
-                    onTap: () => Navigator.pushReplacementNamed(
-                        context, '/listaAppelliStudent'),
-                  ),
-                  if (nextReservation == null)
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: RColors.card,
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: RColors.shadow,
-                        border: const Border(
-                            left: BorderSide(color: RColors.gold, width: 4)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('NESSUN APPELLO PRENOTATO',
-                              style: RText.sans(
-                                  size: 10,
-                                  weight: FontWeight.w700,
-                                  color: RColors.inkSoft,
-                                  letterSpacing: 0.5)),
-                          const SizedBox(height: 6),
-                          Text('Non hai esami in programma',
-                              style: RText.fraunces(size: 16)),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Prenota un appello dalla Bacheca Esami per vederlo comparire qui.',
-                            style: RText.sans(
-                                size: 12, color: RColors.inkSoft, height: 1.4),
-                          ),
-                          const SizedBox(height: 14),
-                          InkWell(
-                            onTap: () => Navigator.pushReplacementNamed(
-                                context, '/listaAppelliStudent'),
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: RColors.azzurroDeep,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text('Vai alla bacheca →',
-                                  style: RText.sans(
-                                      size: 12,
-                                      weight: FontWeight.w700,
-                                      color: Colors.white)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    _NextExamCard(reservation: nextReservation),
-                ],
-              ),
-            ),
-            const SizedBox(height: 96),
-          ],
-        ),
-      ),
-      bottomNavigationBar: RNavBar(
-        current: RNavTab.home,
-        onTap: (tab) => handleRNavTap(context, RNavTab.home, tab),
-      ),
-    );
-  }
-
-  ReservationInfo? _nextReservation(List<ReservationInfo>? reservations) {
-    if (reservations == null || reservations.isEmpty) return null;
-    final now = DateTime.now();
-    final upcoming = reservations
-        .map((r) => (r, r.getDateTimeFromString()))
-        .where((e) => e.$2 != null && e.$2!.isAfter(now))
-        .toList()
-      ..sort((a, b) => a.$2!.compareTo(b.$2!));
-    return upcoming.isEmpty ? null : upcoming.first.$1;
-  }
-}
-
-class _HomeHeroContent extends StatelessWidget {
-  final String greeting;
-  final String fullName;
-  final String cdsDes;
-  final String? profileImage;
-  final VoidCallback onAvatarTap;
-
-  const _HomeHeroContent({
-    required this.greeting,
-    required this.fullName,
-    required this.cdsDes,
-    required this.profileImage,
-    required this.onAvatarTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final hasImage = profileImage != null && profileImage!.trim().isNotEmpty;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
-      decoration: const BoxDecoration(gradient: RColors.heroGradient),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 14, bottom: 34),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(greeting, style: RText.eyebrow(color: RColors.goldSoft)),
-                        const SizedBox(height: 4),
-                        Text(fullName, style: RText.heroTitle()),
-                      ],
-                    ),
-                  ),
-                  InkWell(
-                    onTap: onAvatarTap,
-                    customBorder: const CircleBorder(),
-                    child: Container(
-                    width: 66,
-                    height: 66,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: RColors.goldSoft, width: 2.5),
-                      image: hasImage
-                          ? DecorationImage(
-                              image: FileImage(File(profileImage!)),
-                              fit: BoxFit.cover,
-                            )
-                          : const DecorationImage(
-                              image:
-                                  AssetImage('assets/user_profile_default.jpg'),
-                              fit: BoxFit.cover,
-                            ),
-                    ),
-                  ),
                   ),
                 ],
               ),
-              if (cdsDes.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 13, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(20),
-                    border:
-                        Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                  ),
-                  child: Text(
-                    cdsDes,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: RText.sans(
-                        size: 10.5, weight: FontWeight.w700, color: Colors.white),
-                  ),
-                ),
-              ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _IdCell extends StatelessWidget {
-  final String label;
-  final String value;
-  const _IdCell({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(label.toUpperCase(),
-            style: RText.sans(
-                size: 9.5,
-                weight: FontWeight.w700,
-                color: RColors.inkSoft,
-                letterSpacing: 0.5)),
-        const SizedBox(height: 6),
-        Text(value, style: RText.fraunces(size: 17, weight: FontWeight.w700)),
-      ],
-    );
-  }
-}
-
-class _IdDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) =>
-      Container(width: 1, height: 34, color: RColors.line);
-}
-
-class _SectionHead extends StatelessWidget {
-  final String title;
-  final String linkLabel;
-  final VoidCallback onTap;
-
-  const _SectionHead(
-      {required this.title, required this.linkLabel, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 13, top: 0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(title, style: RText.sectionTitle()),
-          InkWell(
-            onTap: onTap,
-            child: Text(linkLabel,
-                style: RText.sans(
-                    size: 11, weight: FontWeight.w700, color: RColors.gold)),
-          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, thickness: 1, color: AppColors.lineColor),
+          for (final e in ultimi) _rigaVoto(e),
         ],
       ),
     );
   }
-}
 
-class _NextExamCard extends StatelessWidget {
-  final ReservationInfo reservation;
-  const _NextExamCard({required this.reservation});
+  /// Riga della card "Ultimi voti".
+  Widget _rigaVoto(ExamData e) {
+    final lode = (e.status.lode ?? 0) >= 1;
+    final voto = e.status.voto;
+    final etichetta = lode ? '30L' : (voto?.toInt().toString() ?? 'OK');
+    final eccellente = lode || (voto != null && voto >= 28);
+    final data = DateTime.tryParse((e.status.data ?? '').toString());
+    final dataTesto = data == null
+        ? ''
+        : '${data.day.toString().padLeft(2, '0')}/'
+            '${data.month.toString().padLeft(2, '0')}/${data.year}';
 
-  @override
-  Widget build(BuildContext context) {
-    final date = reservation.getDateTimeFromString();
-    final dateLabel = date != null
-        ? '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}'
-        : '';
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: RColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: RColors.line),
-        boxShadow: RColors.shadow,
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         children: [
           Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: RColors.gold,
-              borderRadius: BorderRadius.circular(12),
-            ),
+            width: 44,
+            height: 44,
             alignment: Alignment.center,
-            child: date != null
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('${date.day}',
-                          style: RText.fraunces(
-                              size: 16,
-                              weight: FontWeight.w700,
-                              color: Colors.white)),
-                      Text(_monthShort(date.month),
-                          style: RText.sans(
-                              size: 8,
-                              weight: FontWeight.w700,
-                              color: Colors.white)),
-                    ],
-                  )
-                : const Icon(Icons.event, color: Colors.white),
+            decoration: BoxDecoration(
+              color:
+                  eccellente ? AppColors.greenPale : AppColors.primaryPaleColor,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              etichetta,
+              style: displayStyle(
+                size: 15,
+                weight: FontWeight.w700,
+                color: eccellente
+                    ? AppColors.greenColor
+                    : AppColors.primaryDarkColor,
+              ),
+            ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(reservation.nomeAppello ?? '',
-                    style: RText.fraunces(size: 14, weight: FontWeight.w600)),
+                Text(
+                  _arabo(e.nome ?? 'Insegnamento'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkColor,
+                  ),
+                ),
                 const SizedBox(height: 3),
                 Text(
                   [
-                    if (dateLabel.isNotEmpty) dateLabel,
-                    if ((reservation.aulaDes ?? '').isNotEmpty)
-                      reservation.aulaDes!,
-                  ].join(' · '),
-                  style: RText.sans(size: 10.5, color: RColors.inkSoft),
+                    if (dataTesto.isNotEmpty) dataTesto,
+                    if (e.cfu != null) '${e.cfu!.toInt()} CFU',
+                  ].join(' \u00b7 '),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.inkSoft,
+                  ),
                 ),
               ],
             ),
@@ -703,8 +588,66 @@ class _NextExamCard extends StatelessWidget {
     );
   }
 
-  String _monthShort(int m) => const [
-        'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
-        'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
-      ][m - 1];
+  /// `.chart` — barre con gradiente azzurro, verdi per i 30 / 30 e lode.
+  // ignore: unused_element
+  Widget _chart(List<ExamData> grades) => StudentCard(
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: grades.map((e) {
+            final lode = (e.status.lode ?? 0) >= 1;
+            final voto = e.status.voto;
+            final label = lode ? '30L' : (voto?.toInt().toString() ?? '—');
+            final height = voto == null ? 26.0 : 34.0 + (voto / 30.0) * 46.0;
+            final top = lode || (voto != null && voto >= 30);
+            return Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: displayStyle(
+                      size: 11,
+                      weight: FontWeight.w700,
+                      color: top ? AppColors.greenColor : AppColors.inkSoft,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    height: height,
+                    margin: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: top
+                            ? const [AppColors.greenColor, kGreenMid]
+                            : const [
+                                AppColors.primaryMidColor,
+                                AppColors.primaryPaleColor,
+                              ],
+                      ),
+                      borderRadius:
+                          const BorderRadius.vertical(top: Radius.circular(8)),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    (e.nome ?? '').split(' ').take(2).join('\n'),
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 8.5,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.inkFaint,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+      );
 }

@@ -1,383 +1,349 @@
-import 'package:appuniparthenope/app_localizations.dart';
-import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
 import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/widget/logout_dialog_confirm.dart';
+import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:ui';
-import '../provider/auth_provider.dart';
-import '../provider/exam_provider.dart';
 
+/// Navbar `.navbar` del prototipo HTML: flottante in basso (bottom 22, left/right
+/// 20), radius 30, vetro bianco traslucido con blur 22 e bordo bianco .7.
+/// Rispetto al prototipo l'ingombro e' stato aumentato (barra piu' grande):
+/// Barra di navigazione principale dell'area studente.
 class BottomNavBarComponent extends StatelessWidget {
   const BottomNavBarComponent({super.key});
 
+  static const double barHeight = 88;
+
+  static const _items = <_StudentNavItem>[
+    _StudentNavItem(Icons.home_rounded, 'Home'),
+    _StudentNavItem(Icons.calendar_month_outlined, 'Appelli'),
+    _StudentNavItem(Icons.school_outlined, 'Libretto'),
+    _StudentNavItem(Icons.contact_page_outlined, 'Tessera'),
+    _StudentNavItem(Icons.menu_rounded, 'Menu'),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final navigationProvider = Provider.of<BottomNavBarProvider>(context);
-    final authenticatedUser =
-        Provider.of<AuthProvider>(context).authenticatedUser;
-    final examDataProvider =
-        Provider.of<ExamDataProvider>(context, listen: false);
-    final currentIndex = navigationProvider.currentIndex;
-
-    final items = [
-      'assets/icon/careerIcon.png', // Carriera
-      'assets/icon/homeIcon.png', // Home
-      'assets/icon/menubarIcon.png', // Menu
-    ];
-
-    return Container(
-      margin: const EdgeInsets.all(16),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(35),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            height: 70,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withValues(alpha: 0.15),
-                  Colors.white.withValues(alpha: 0.05),
-                ],
+    final navigation = context.watch<BottomNavBarProvider>();
+    // La barra resta sempre fissa e opaca: e' il contenuto che sparisce
+    // sfumando sotto di essa durante lo scroll.
+    return SafeArea(
+        top: false,
+        // Barra piu' vicina al bordo inferiore dello schermo.
+        minimum: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: StudentGlass(
+        radius: 30,
+        child: Container(
+          height: barHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          // Barra completamente bianca e sempre leggibile sopra ai contenuti.
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: AppColors.lineColor),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryDarkColor.withValues(alpha: .18),
+                blurRadius: 26,
+                spreadRadius: -6,
+                offset: const Offset(0, 10),
               ),
-              borderRadius: BorderRadius.circular(35),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.2),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 30,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: List.generate(items.length, (index) {
-                final isSelected = index == currentIndex &&
-                    index != 2; // Il menu non è mai "selezionato"
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      navigationProvider.updateIndex(index);
-                      _handleNavigation(
-                          context, index, authenticatedUser, examDataProvider);
-                    },
-                    child: Container(
-                      color: Colors.transparent,
-                      child: Center(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 400),
-                          curve: Curves.easeInOutCubicEmphasized,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 8),
+            ],
+          ),
+          child: Row(
+            children: List.generate(_items.length, (index) {
+              // I sottomenu evidenziano la voce "Menu", non la Tessera.
+              final selected = navigation.currentIndex == index;
+              final item = _items[index];
+              return Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: selected,
+                  label: item.label,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => _open(context, index),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          width: 42,
+                          height: 42,
                           decoration: BoxDecoration(
-                            gradient: isSelected
-                                ? LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
+                            gradient: selected
+                                ? const LinearGradient(
+                                    begin: Alignment(-0.4, -1),
+                                    end: Alignment(0.4, 1),
                                     colors: [
-                                      AppColors.primaryColor
-                                          .withValues(alpha: 0.3),
-                                      AppColors.primaryColor
-                                          .withValues(alpha: 0.2),
+                                      AppColors.primaryColor,
+                                      AppColors.primaryDarkColor,
                                     ],
                                   )
                                 : null,
-                            borderRadius: BorderRadius.circular(25),
-                            border: isSelected
-                                ? Border.all(
-                                    color: Colors.white.withValues(alpha: 0.4),
-                                    width: 1.5,
-                                  )
-                                : null,
-                            boxShadow: isSelected
+                            borderRadius: BorderRadius.circular(21),
+                            boxShadow: selected
                                 ? [
                                     BoxShadow(
-                                      color: AppColors.primaryColor
-                                          .withValues(alpha: 0.15),
-                                      blurRadius: 20,
-                                      spreadRadius: 0,
+                                      color: AppColors.primaryDarkColor
+                                          .withValues(alpha: .5),
+                                      blurRadius: 10,
+                                      spreadRadius: -2,
                                       offset: const Offset(0, 4),
                                     ),
                                   ]
                                 : null,
                           ),
-                          child: AnimatedScale(
-                            scale: isSelected ? 1.0 : 0.85,
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOutCubic,
-                            child: Image.asset(
-                              items[index],
-                              width: 32,
-                              height: 32,
-                              color: isSelected
-                                  ? AppColors.primaryColor
-                                  : Colors.grey[400],
-                            ),
+                          child: Icon(
+                            item.icon,
+                            size: 22,
+                            color: selected ? Colors.white : AppColors.inkSoft,
                           ),
                         ),
-                      ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight:
+                                selected ? FontWeight.w800 : FontWeight.w600,
+                            color: selected
+                                ? AppColors.primaryDarkColor
+                                : AppColors.inkSoft,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              }),
-            ),
+                ),
+              );
+            }),
           ),
         ),
       ),
     );
   }
 
-  void _handleNavigation(BuildContext context, int index,
-      dynamic authenticatedUser, ExamDataProvider examDataProvider) {
-    switch (index) {
-      case 0:
-        StudentUtils.fetchDataAndUpdateStats(context, authenticatedUser.user);
-        _pushIfNeeded(context, '/carrerStudent');
-        break;
-      case 1:
-        _replaceIfNeeded(context, '/homePage');
-        break;
-      case 2:
-        _showMenu(context, authenticatedUser, examDataProvider);
-        break;
+  void _open(BuildContext context, int index) {
+    final navigation = context.read<BottomNavBarProvider>();
+    if (index == 4) {
+      _showStudentMenu(context);
+      return;
+    }
+    navigation.updateIndex(index);
+    const routes = [
+
+      '/homePage',
+      '/listaAppelliStudent',
+      '/carrerStudent',
+      '/qrCodePage'
+    ];
+    final route = routes[index];
+    if (ModalRoute.of(context)?.settings.name == route) return;
+    if (index == 0) {
+      Navigator.pushNamedAndRemoveUntil(context, route, (r) => false);
+    } else {
+      Navigator.pushNamed(context, route);
     }
   }
 
-  void _showMenu(BuildContext context, dynamic authenticatedUser,
-      ExamDataProvider examDataProvider) {
-    final pageContext = context;
+  /// `.menu-backdrop` + `.menu-sheet` del prototipo.
+  void _showStudentMenu(BuildContext context) => showStudentMenu(context);
+}
 
-    showModalBottomSheet(
-      context: pageContext,
+/// Riapre il pannello "Menu" dopo essere usciti da un sottomenu.
+void studentBackToMenu(BuildContext context) {
+  final navigator = Navigator.of(context);
+  final menuContext = navigator.context;
+  if (navigator.canPop()) {
+    navigator.pop();
+  } else {
+    navigator.pushNamedAndRemoveUntil('/homePage', (r) => false);
+  }
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    showStudentMenu(menuContext);
+  });
+}
+
+/// `.menu-backdrop` + `.menu-sheet` del prototipo.
+void showStudentMenu(BuildContext context) {
+  {
+    final pageContext = context;
+    final auth = context.read<AuthProvider>();
+    final user = auth.authenticatedUser?.user;
+    final career = auth.selectedCareer;
+    final careers = user?.trattiCarriera ?? const [];
+    final fullName = '${user?.firstName ?? ''} ${user?.lastName ?? ''}'.trim();
+    final matricola = career?['matricola']?.toString() ?? '—';
+    final course = career?['cdsDes']?.toString() ?? '';
+
+    showModalBottomSheet<void>(
+      context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      isDismissible: true,
-      enableDrag: true,
-      builder: (context) => ClipRRect(
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(30),
-          topRight: Radius.circular(30),
-        ),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white.withValues(alpha: 0.94),
-                  const Color(0xFFF7FBFF).withValues(alpha: 0.96),
-                ],
-              ),
-              border: Border(
-                top: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.78),
-                  width: 1.4,
-                ),
-                left: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.28),
-                  width: 1,
-                ),
-                right: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.28),
-                  width: 1,
-                ),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.10),
-                  blurRadius: 34,
-                  spreadRadius: 0,
-                  offset: const Offset(0, -12),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
+      backgroundColor: const Color(0x8016283D),
+      builder: (sheetContext) => FractionallySizedBox(
+        heightFactor: .78,
+        child: Container(
+          // Pannello piu' piccolo e con tutto il contenuto piu' in basso.
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+          decoration: const BoxDecoration(
+            color: AppColors.canvasColor,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
                       width: 44,
                       height: 5,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Colors.grey[300]!.withValues(alpha: 0.65),
-                            Colors.grey[400]!.withValues(alpha: 0.9),
-                            Colors.grey[300]!.withValues(alpha: 0.65),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(999),
+                        color: AppColors.lineColor,
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            AppColors.primaryColor.withValues(alpha: 0.12),
-                            AppColors.primaryColor.withValues(alpha: 0.05),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: AppColors.primaryColor.withValues(alpha: 0.10),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              gradient: AppColors.blueGradient,
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primaryColor
-                                      .withValues(alpha: 0.18),
-                                  blurRadius: 18,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.menu_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
+                  ),
+                  const SizedBox(height: 34),
+                  // Card profilo compatta: lascia piu' spazio alle voci.
+                  StudentCard(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(
+                      children: [
+                        // Foto reale dello studente, come nel mockup.
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: AppColors.primaryPaleColor, width: 2),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              AppLocalizations.of(context).translate('menu'),
-                              style: const TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primaryDarkColor,
+                          child: CircleAvatar(
+                            radius: 20,
+                            backgroundColor: AppColors.primaryPaleColor,
+                            backgroundImage:
+                                studentProfileProvider(auth.profileImage),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                fullName.isEmpty ? 'Studente' : fullName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: displayStyle(
+                                    size: 14, weight: FontWeight.w700),
                               ),
-                            ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '$matricola${course.isEmpty ? '' : ' · $course'}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  height: 1.3,
+                                  color: AppColors.inkSoft,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
+                        if (careers.length > 1)
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              Navigator.pushNamed(
+                                  pageContext, '/careerSelector');
+                            },
+                            child: const StudentPill('Cambia'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const _MenuLabel('CARRIERA'),
+                  _MenuGroup(children: [
+                    if (careers.length > 1)
+                      _MenuEntry(Icons.school_outlined, 'Cambia carriera', () {
+                        Navigator.pop(sheetContext);
+                        Navigator.pushNamed(pageContext, '/careerSelector');
+                      }),
+                    _MenuEntry(Icons.badge_outlined, 'Student Card', () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/qrCodePage');
+                    }),
+                    _MenuEntry(Icons.menu_book_outlined, 'Piano dei corsi', () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/courseStudent');
+                    }),
+                    // Icona tasse nello stesso blu delle altre voci.
+                    _MenuEntry(Icons.euro_rounded, 'Tasse e contributi', () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/feesStudent');
+                    }),
+                    _MenuEntry(Icons.calendar_month_outlined, 'Prenotazioni',
+                        () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/reservationStudent');
+                    }),
+                    // Il profilo personale appartiene alla carriera.
+                    _MenuEntry(
+                        Icons.person_outline_rounded, 'Profilo personale', () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/profileStudent');
+                    }),
+                  ]),
+                  const _MenuLabel('ATENEO E APP'),
+                  _MenuGroup(children: [
+                    _MenuEntry(Icons.location_on_outlined, 'Sedi e servizi', () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/campusServices');
+                    }),
+                    _MenuEntry(Icons.cloud_outlined, 'Meteo Parthenope', () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/watherPage');
+                    }),
+                    _MenuEntry(Icons.info_outline_rounded, 'Informazioni', () {
+                      Navigator.pop(sheetContext);
+                      Navigator.pushNamed(pageContext, '/infoAppPage');
+                    }),
+                  ]),
+                  const SizedBox(height: 34),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.errorColor,
+                        backgroundColor: kCoralPale,
+                        side: BorderSide(
+                            color:
+                                AppColors.errorColor.withValues(alpha: .18)),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    // Menu Items
-                    // _buildMenuItem(
-                    //   context,
-                    //   icon: Icons.school,
-                    //   title: AppLocalizations.of(context).translate('career'),
-                    //   onTap: () {
-                    //     Navigator.pop(context);
-                    //     StudentUtils.fetchDataAndUpdateStats(
-                    //         context, authenticatedUser.user);
-                    //     Navigator.pushNamed(context, '/carrerStudent');
-                    //   },
-                    // ),
-                    _buildMenuItem(
-                      context,
-                      icon: Icons.credit_card,
-                      title:
-                          AppLocalizations.of(context).translate('studentcard'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _pushIfNeeded(pageContext, '/qrCodePage');
-                      },
-                    ),
-                    _buildMenuItem(
-                      context,
-                      icon: Icons.event_note,
-                      title:
-                          AppLocalizations.of(context).translate('reservation'),
-                      onTap: () async {
-                        // Prima carichiamo i dati
-                        await StudentUtils.allReservationStudent(
-                            pageContext, authenticatedUser.user);
-                        // Poi chiudiamo il menu e navighiamo
-                        if (pageContext.mounted) {
-                          Navigator.pop(context);
-                          _pushIfNeeded(pageContext, '/reservationStudent');
-                        }
-                      },
-                    ),
-                    // _buildMenuItem(
-                    //   context,
-                    //   icon: Icons.book,
-                    //   title: AppLocalizations.of(context).translate('courses'),
-                    //   onTap: () async {
-                    //     // Prima carichiamo i dati
-                    //     await StudentUtils.allCourseStudent(
-                    //         context, authenticatedUser.user);
-                    //     if (context.mounted) {
-                    //       await StudentUtils.allReservationStudent(
-                    //           context, authenticatedUser.user);
-                    //     }
-                    //     // Poi chiudiamo il menu e navighiamo
-                    //     if (context.mounted) {
-                    //       Navigator.pop(context);
-                    //       Navigator.pushNamed(context, '/courseStudent');
-                    //     }
-                    //   },
-                    // ),
-                    // _buildMenuItem(
-                    //   context,
-                    //   icon: Icons.account_balance,
-                    //   title: AppLocalizations.of(context).translate('fees_uni'),
-                    //   onTap: () async {
-                    //     // Prima carichiamo i dati
-                    //     await StudentUtils.taxesStudent(
-                    //         context, authenticatedUser.user);
-                    //     // Poi chiudiamo il menu e navighiamo
-                    //     if (context.mounted) {
-                    //       Navigator.pop(context);
-                    //       Navigator.pushNamed(context, '/feesStudent');
-                    //     }
-                    //   },
-                    // ),
-                    _buildMenuItem(
-                      context,
-                      icon: Icons.info_outline,
-                      title: AppLocalizations.of(context).translate('info_app'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _pushIfNeeded(pageContext, '/infoAppPage');
-                      },
-                    ),
-                    _buildMenuItem(
-                      context,
-                      icon: Icons.logout,
-                      title: AppLocalizations.of(context).translate('logout'),
-                      onTap: () {
-                        Navigator.pop(context);
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
                         showDialog(
-                          context: context,
-                          builder: (BuildContext context) {
-                            return const LogoutConfirmationDialog();
-                          },
+                          context: pageContext,
+                          builder: (_) => const LogoutConfirmationDialog(),
                         );
                       },
-                      isLast: true,
-                      iconColor: Colors.red,
-                      showArrow: false,
+                      icon: const Icon(Icons.logout_rounded, size: 17),
+                      label: const Text("Esci dall'account",
+                          style: TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w800)),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -385,103 +351,66 @@ class BottomNavBarComponent extends StatelessWidget {
       ),
     );
   }
+}
 
-  void _pushIfNeeded(BuildContext context, String routeName) {
-    if (ModalRoute.of(context)?.settings.name == routeName) {
-      return;
-    }
+class _StudentNavItem {
+  final IconData icon;
+  final String label;
+  const _StudentNavItem(this.icon, this.label);
+}
 
-    Navigator.pushNamed(context, routeName);
-  }
+class _MenuLabel extends StatelessWidget {
+  final String text;
+  const _MenuLabel(this.text);
 
-  void _replaceIfNeeded(BuildContext context, String routeName) {
-    if (ModalRoute.of(context)?.settings.name == routeName) {
-      return;
-    }
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 10,
+            letterSpacing: 1.2,
+            fontWeight: FontWeight.w800,
+            color: AppColors.inkFaint,
+          ),
+        ),
+      );
+}
 
-    Navigator.pushReplacementNamed(context, routeName);
-  }
+class _MenuGroup extends StatelessWidget {
+  final List<Widget> children;
+  const _MenuGroup({required this.children});
 
-  Widget _buildMenuItem(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-    bool isLast = false,
-    Color? iconColor,
-    bool showArrow = true,
-  }) {
-    final displayIconColor = iconColor ?? AppColors.primaryColor;
+  @override
+  Widget build(BuildContext context) => StudentListCard(children: children);
+}
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+class _MenuEntry extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+  final bool green;
+  const _MenuEntry(this.icon, this.title, this.onTap, {this.green = false});
+
+  @override
+  Widget build(BuildContext context) => StudentRow(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        splashColor: displayIconColor.withValues(alpha: 0.06),
-        highlightColor: displayIconColor.withValues(alpha: 0.03),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        // Icone piu' piccole e discrete: 30px con glifo 16.
+        leading: Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.78),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: displayIconColor.withValues(
-                alpha: isLast ? 0.18 : 0.10,
-              ),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            color: green ? AppColors.greenPale : AppColors.primaryPaleColor,
+            borderRadius: BorderRadius.circular(9),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      displayIconColor.withValues(alpha: 0.18),
-                      displayIconColor.withValues(alpha: 0.08),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  icon,
-                  color: displayIconColor,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: isLast ? FontWeight.w700 : FontWeight.w600,
-                    color: Colors.black87,
-                  ),
-                ),
-              ),
-              if (showArrow)
-                Icon(
-                  Icons.arrow_forward_ios,
-                  size: 16,
-                  color: Colors.grey[400],
-                ),
-            ],
-          ),
+          child: Icon(icon,
+              size: 16,
+              color: green ? AppColors.greenColor : AppColors.primaryDarkColor),
         ),
-      ),
-    );
-  }
+        title: title,
+        trailing: const Icon(Icons.chevron_right_rounded,
+            size: 17, color: AppColors.inkFaint),
+      );
 }

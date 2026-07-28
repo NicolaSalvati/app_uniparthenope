@@ -241,10 +241,24 @@ class ApiService {
 
         // Ottieni la directory di salvataggio dell'applicazione
         final appDocDir = await _resolveWritableDir();
-        // Crea un nuovo file nell'applicazione directory
-        File imageFile = File('${appDocDir.path}/my_qrCode.jpg');
-        // Scrivi i byte dell'immagine nel file
+
+        // Il file cambia nome a ogni richiesta: senza questo accorgimento la
+        // cache delle immagini di Flutter continuerebbe a mostrare il vecchio
+        // QR-Code anche dopo averlo rigenerato.
+        final stamp = DateTime.now().millisecondsSinceEpoch;
+        final File imageFile = File('${appDocDir.path}/my_qrCode_$stamp.jpg');
         await imageFile.writeAsBytes(imageData);
+
+        // Ripulisce i QR-Code generati in precedenza.
+        try {
+          for (final f in appDocDir.listSync()) {
+            if (f is File &&
+                f.path != imageFile.path &&
+                f.uri.pathSegments.last.startsWith('my_qrCode')) {
+              f.deleteSync();
+            }
+          }
+        } catch (_) {}
 
         return imageFile.path;
       } else {

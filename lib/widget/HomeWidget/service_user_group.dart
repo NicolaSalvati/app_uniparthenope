@@ -174,7 +174,7 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
           if (!context.mounted) return;
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/listaAppelliStudent');
         },
       ),
@@ -190,7 +190,7 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
           if (!context.mounted) return;
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/courseStudent');
         },
       ),
@@ -201,7 +201,7 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
           StudentUtils.taxesStudent(context, widget.authenticatedUser.user);
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/feesStudent');
         },
       ),
@@ -276,7 +276,7 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
           StudentUtils.allRooms(context);
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/classroomTeachers');
         },
       ),
@@ -299,7 +299,7 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
           StudentUtils.allEvents(context);
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/eventsTeachers');
         },
       ),
@@ -310,7 +310,7 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
           WeatherFunctions.getWeather(context);
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/watherPage');
         },
       ),

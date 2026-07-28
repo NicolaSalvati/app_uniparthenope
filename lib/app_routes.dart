@@ -12,6 +12,7 @@ import 'package:appuniparthenope/screens/student/lista_appelli_page.dart';
 import 'package:appuniparthenope/screens/student/course_student.dart';
 import 'package:appuniparthenope/screens/weather_page.dart';
 import 'package:appuniparthenope/screens/student/career_student.dart';
+import 'package:appuniparthenope/screens/student/career_selector_page.dart';
 import 'package:appuniparthenope/screens/student/reservation_student.dart';
 import 'package:appuniparthenope/widget/ServicesWidget/CourseWidget/professor/sessions_available_professor_courses.dart';
 import 'package:flutter/material.dart';
@@ -22,14 +23,12 @@ import 'screens/student/fees_student.dart';
 import 'screens/teacher/classroom_teachers.dart';
 import 'screens/teacher/course_teachers.dart';
 import 'screens/teacher/events_teachers.dart';
-import 'screens/university_services_page.dart';
 
 class AppRoutes {
   static const String loginPage = '/loginPage';
   static const String infoAppPage = '/infoAppPage';
   static const String qrCodePage = '/qrCodePage';
   static const String watherPage = '/watherPage';
-  static const String universityServices = '/universityServices';
 
   //Role
   static const String home = '/homePage';
@@ -37,6 +36,7 @@ class AppRoutes {
   static const String homeResturant = '/homeResturant';
   static const String homePhD = '/homePhD';
   static const String homeGuest = '/homeGuest';
+  static const String campusServices = '/campusServices';
 
   //Student roots
   static const String profileStudent = '/profileStudent';
@@ -46,6 +46,7 @@ class AppRoutes {
   static const String reservationStudent = '/reservationStudent';
   static const String checkappelloStudent = '/checkappelloStudent';
   static const String listaAppelliStudent = '/listaAppelliStudent';
+  static const String careerSelector = '/careerSelector';
 
   //Teachers roots
   static const String classroomTeachers = '/classroomTeachers';
@@ -62,13 +63,13 @@ class AppRoutes {
     loginPage: (context) => const LoginForm(),
     infoAppPage: (context) => const InfoAppPage(),
     qrCodePage: (context) => const PersonalCardPage(),
-    universityServices: (context) => const UniversityServicesPage(),
 
     //Role
     homePTA: (context) => const PTAHomePage(),
     homeResturant: (context) => const HomeRestaurateursPage(),
     homePhD: (context) => const HomePhDPage(),
     homeGuest: (context) => const HomeGuestPage(),
+    campusServices: (context) => const HomeGuestPage(fromStudent: true),
 
     //Student roots
     profileStudent: (context) => const PersonalProfilePage(),
@@ -77,6 +78,7 @@ class AppRoutes {
     checkappelloStudent: (context) => const CheckAppelloPage(),
     listaAppelliStudent: (context) => const ListaAppelliPage(),
     courseStudent: (context) => const CourseStudentPage(),
+    careerSelector: (context) => const CareerSelectorPage(),
     feesStudent: (context) => const FeesUniStudentPage(),
     watherPage: (context) => const WeatherUniPage(),
 

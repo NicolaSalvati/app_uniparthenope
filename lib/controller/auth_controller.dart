@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:appuniparthenope/service/api_login_service.dart';
 import 'package:appuniparthenope/model/user_data_login.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../screens/student/career_selector_page.dart';
 import '../widget/alert_dialog.dart';
-import '../widget/career_selector_dialog.dart';
 
 class AuthController {
   final ApiService apiService = ApiService();
@@ -66,8 +68,30 @@ class AuthController {
 
         String? selectedCareerKey;
 
-        if (careers.length > 1) {
-          selectedCareerKey = await showCareerSelectionDialog(context, careers);
+        // PROVA GRAFICA: il Selettore Carriera viene mostrato SEMPRE, anche
+        // a chi ha una sola carriera.
+        // Comportamento definitivo -> ripristinare: if (careers.length > 1) {
+        if (careers.isNotEmpty) {
+          // Se lo studente ha scelto una carriera predefinita nel Selettore
+          // Carriera, quella viene aperta automaticamente all'accesso.
+          final prefs = await SharedPreferences.getInstance();
+          final defaultKey =
+              prefs.getString(CareerSelectorPage.defaultCareerPrefKey);
+          final hasDefault = defaultKey != null &&
+              careers.any((c) => buildCareerSelectionKey(c) == defaultKey);
+          if (!context.mounted) {
+            throw Exception('Context non piu disponibile');
+          }
+          // PROVA GRAFICA: mostriamo il selettore anche quando esiste una
+          // carriera predefinita (dentro la schermata resta evidenziata).
+          // Comportamento definitivo -> ripristinare:
+          // selectedCareerKey = hasDefault
+          //     ? defaultKey
+          //     : await showCareerSelectionDialog(context, careers);
+          AppLogger.info(
+              'AUTH selettore carriera aperto (carriere: ${careers.length}, predefinita: ${hasDefault ? defaultKey : "nessuna"})');
+          selectedCareerKey =
+              await showCareerSelectionDialog(context, careers);
           if (!context.mounted) {
             throw Exception('Context non piu disponibile');
           }
@@ -166,10 +190,12 @@ class AuthController {
   Future<String?> showCareerSelectionDialog(
       BuildContext context, List<Map<String, dynamic>> careers) async {
     return Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (BuildContext context) {
-          return CustomCareerSelectionDialog(careers: careers);
-        },
+      MaterialPageRoute<String>(
+        settings: const RouteSettings(name: '/careerSelector'),
+        builder: (BuildContext context) => CareerSelectorPage(
+          careers: careers,
+          selectionMode: true,
+        ),
       ),
     );
   }

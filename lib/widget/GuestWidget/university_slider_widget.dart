@@ -63,9 +63,10 @@ class _UniversitySliderWidgetState extends State<UniversitySliderWidget> {
         descrizione: AppLocalizations.of(context).translate('sede_centrale'),
         indirizzo: 'Via Ammiraglio Ferdinando Acton, 38, 80133 Napoli NA',
         immagini: [
-          'assets/university/caroselloSedi/SedeC1.jpg',
           'assets/university/caroselloSedi/SedeC2.png',
+          'assets/university/caroselloSedi/SedeC2-2.png',
           'assets/university/caroselloSedi/SedeC3.png',
+          'assets/university/caroselloSedi/SedeC3-3.png',
           'assets/university/caroselloSedi/SedeC4.png',
           'assets/university/caroselloSedi/SedeC5.png',
           'assets/university/caroselloSedi/SedeC6.png',

@@ -1,29 +1,20 @@
-import 'package:appuniparthenope/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
-import '../../model/studentService/check_appello_data.dart';
-import '../../model/studentService/reservation_data.dart';
-import '../../provider/check_exam_provider.dart';
-import '../../provider/exam_provider.dart';
-import '../../theme/redesign_colors.dart';
-import '../../theme/redesign_text.dart';
-import '../../utilityFunctions/exam_utils_function.dart';
-import '../../utilityFunctions/student_utils_function.dart';
-import '../../widget/custom_loading_indicator.dart';
-import '../../widget/compact_loading_dialog.dart';
-import '../../widget/ServicesWidget/AppointmentsWidget/single_appointment_card.dart';
-import '../../widget/redesign/hero_header.dart';
-import '../../widget/redesign/r_nav_router.dart';
-import '../../widget/redesign/r_navbar.dart';
+import 'dart:async';
 
-/// 📋 Schermata Semplificata per Visualizzare gli Appelli Disponibili
-///
-/// Questa schermata mostra:
-/// - Lista di appelli disponibili per lo studente
-/// - Possibilità di prenotarsi a un appello
-/// - Loading states e error handling
-/// - Pull-to-refresh per aggiornare la lista
+import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/model/studentService/check_appello_data.dart';
+import 'package:appuniparthenope/model/studentService/reservation_data.dart';
+import 'package:appuniparthenope/provider/auth_provider.dart';
+import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
+import 'package:appuniparthenope/provider/check_exam_provider.dart';
+import 'package:appuniparthenope/provider/exam_provider.dart';
+import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
+import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
+import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
+import 'package:appuniparthenope/widget/student_design.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+/// Bacheca appelli: contatori, ricerca e appelli raggruppati per insegnamento.
 class ListaAppelliPage extends StatefulWidget {
   const ListaAppelliPage({super.key});
 
@@ -31,752 +22,599 @@ class ListaAppelliPage extends StatefulWidget {
   State<ListaAppelliPage> createState() => _ListaAppelliPageState();
 }
 
+/// Voci del dock in alto nella bacheca appelli.
+enum FiltroAppelli { disponibili, prenotati, scaduti }
+
 class _ListaAppelliPageState extends State<ListaAppelliPage> {
-  late CheckDateExamProvider checkExamProvider;
-  bool _isInitialized = false;
+  String _query = '';
 
-  // ---- Bacheca Esami (redesign): stato della UI unificata ----
-  int _selectedSegment = 1; // 0 Prenotati, 1 Disponibili, 2 Scaduti
-  final TextEditingController _searchController = TextEditingController();
-  String _searchQuery = '';
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
+  /// Voce del dock attualmente selezionata.
+  FiltroAppelli _filtro = FiltroAppelli.disponibili;
 
   @override
   void initState() {
     super.initState();
-    // Carica gli appelli al primo avvio
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadAppelli();
+      if (!mounted) return;
+      context.read<BottomNavBarProvider>().updateIndex(1);
+      _load();
     });
   }
 
-  /// Carica gli appelli dall'API
-  ///
-  /// Recupera dati da AuthProvider e ExamProvider, quindi chiama il provider
-  Future<void> _loadAppelli({bool forceRefresh = false}) async {
-    if (_isInitialized) return;
+  Future<void> _load() async {
+    final auth = context.read<AuthProvider>().authenticatedUser?.user;
+    if (auth != null) {
+      // Prenotazioni: servono per le schede "Prenotati" e "Scaduti".
+      unawaited(StudentUtils.allReservationStudent(context, auth));
+    }
+    final session =
+        await CheckExamUtils.resolveStudentExamSessionContext(context);
+    if (session == null || !mounted) return;
+    // Il service interroga gli insegnamenti in parallelo, a blocchi di 3.
+    await context.read<CheckDateExamProvider>().fetchAllAppelliStudent(
+          userId: session.user.userId!,
+          password: session.password,
+          cdsId: session.cdsId,
+          courseList: session.courseList,
+        );
+  }
 
-    checkExamProvider =
-        Provider.of<CheckDateExamProvider>(context, listen: false);
-
-    final examSessionContext =
+  /// Elimina la prenotazione a un appello (usata negli "Scaduti").
+  Future<void> _cancella(ReservationInfo r) async {
+    final session =
         await CheckExamUtils.resolveStudentExamSessionContext(context);
     if (!mounted) return;
-
-    if (examSessionContext == null) {
-      _showErrorSnapBar(
-          AppLocalizations.of(context).translate('user_data_unavailable'));
+    if (session == null ||
+        r.adId == null ||
+        r.appId == null ||
+        session.stuId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Prenotazione non eliminabile in questo momento')));
       return;
     }
 
-    await _loadAppelliWithCourseList(
-      examSessionContext.user,
-      examSessionContext.password,
-      examSessionContext.cdsId,
-      examSessionContext.courseList,
-      forceRefresh: forceRefresh,
+    final conferma = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text('Elimina prenotazione'),
+        content: Text(
+            'Vuoi eliminare la prenotazione a ${r.nomeAppello ?? 'questo appello'}?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annulla')),
+          FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.errorColor),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Elimina')),
+        ],
+      ),
+    );
+    if (conferma != true || !mounted) return;
+
+    final esito = await context.read<CheckDateExamProvider>().cancelExamReservation(
+          userId: session.user.userId!,
+          password: session.password,
+          cdsId: session.cdsId,
+          adId: r.adId!,
+          appId: r.appId!,
+          stuId: session.stuId!,
+          dettaglioTratto: session.dettaglioTratto,
+          courseList: session.courseList,
+        );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(esito.isSuccess
+          ? 'Prenotazione eliminata'
+          : esito.errorMessage ?? 'Errore durante l\u2019eliminazione'),
+    ));
+    if (esito.isSuccess) {
+      await StudentUtils.allReservationStudent(context, session.user);
+    }
+  }
+
+  Future<void> _book(CheckAppello appello) async {
+    final session =
+        await CheckExamUtils.resolveStudentExamSessionContext(context);
+    if (session == null ||
+        appello.adId == null ||
+        appello.appId == null ||
+        !mounted) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text('Conferma prenotazione'),
+        content: Text('Vuoi prenotare ${appello.esame ?? 'questo appello'}?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annulla')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Prenota')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final result = await context.read<CheckDateExamProvider>().bookExamAppello(
+          userId: session.user.userId!,
+          password: session.password,
+          cdsId: session.cdsId,
+          adId: appello.adId!,
+          appId: appello.appId!,
+          dettaglioTratto: session.dettaglioTratto,
+          courseList: session.courseList,
+        );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result.isSuccess
+            ? 'Prenotazione completata'
+            : result.errorMessage ?? 'Errore durante la prenotazione'),
+      ),
     );
   }
 
-  /// Carica gli appelli con lista corsi disponibile
-  Future<void> _loadAppelliWithCourseList(
-    dynamic user,
-    String password,
-    int cdsId,
-    dynamic courseList, {
-    bool forceRefresh = false,
-  }) async {
-    try {
-      await checkExamProvider.fetchAllAppelliStudent(
-        userId: user.userId!,
-        password: password,
-        cdsId: cdsId,
-        courseList: courseList,
-        forceRefresh: forceRefresh,
-      );
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<CheckDateExamProvider>();
 
-      if (mounted) {
-        setState(() {
-          _isInitialized = true;
-        });
+    final tutti = provider.allAppelliStudent
+        .where((a) =>
+            (a.esame ?? '').toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+
+    // Prenotazioni reali dello studente: servono sia per le tab
+    // "Prenotati"/"Scaduti" sia per escludere i doppioni dai "Disponibili".
+    final tutteLePrenotazioni =
+        context.watch<ExamDataProvider>().allReservationInfo ??
+            const <ReservationInfo>[];
+    final idPrenotati = tutteLePrenotazioni
+        .map((r) => '${r.adId ?? ''}-${r.appId ?? ''}')
+        .toSet();
+
+    // "Disponibili": tutti gli appelli aperti (scritti e orali) non prenotati.
+    final disponibili = tutti
+        .where((a) =>
+            !idPrenotati.contains('${a.adId ?? ''}-${a.appId ?? ''}') &&
+            !_scaduto(a))
+        .toList();
+
+    final prenotazioni = tutteLePrenotazioni
+        .where((r) =>
+            (r.nomeAppello ?? '').toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+    final prenotati = prenotazioni.where((r) => !_scadutaPren(r)).toList();
+    final scaduti = prenotazioni.where(_scadutaPren).toList();
+
+    final groups = <String, List<CheckAppello>>{};
+    if (_filtro == FiltroAppelli.disponibili) {
+      for (final a in disponibili) {
+        groups.putIfAbsent(a.esame ?? 'Esame', () => []).add(a);
       }
-    } catch (e) {
-      if (!mounted) return;
-      _showErrorSnapBar(
-          '${AppLocalizations.of(context).translate('error_loading_exam_sessions')}: $e');
     }
+
+    final bool vuota = _filtro == FiltroAppelli.disponibili
+        ? disponibili.isEmpty
+        : _filtro == FiltroAppelli.prenotati
+            ? prenotati.isEmpty
+            : scaduti.isEmpty;
+
+    return StudentFrame(
+      bottomNavigationBar: const BottomNavBarComponent(),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const StudentHero(
+              eyebrow: 'Area studente',
+              title: 'Bacheca appelli',
+              bottomSpace: 30,
+            ),
+            StudentDock(
+              padding: const EdgeInsets.all(8),
+              child: Row(
+                children: [
+                  _counter('${disponibili.length}', 'Disponibili',
+                      FiltroAppelli.disponibili),
+                  _counter('${prenotati.length}', 'Prenotati',
+                      FiltroAppelli.prenotati),
+                  _counter('${scaduti.length}', 'Scaduti',
+                      FiltroAppelli.scaduti),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 130),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 13),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.lineColor),
+                            boxShadow: studentShadowSm,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.search_rounded,
+                                  size: 17, color: AppColors.inkFaint),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: TextField(
+                                  onChanged: (v) =>
+                                      setState(() => _query = v),
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.inkColor),
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    border: InputBorder.none,
+                                    hintText: 'Cerca un esame…',
+                                    hintStyle: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.inkFaint),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 15),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.lineColor),
+                          boxShadow: studentShadowSm,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: AppColors.greenColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _etichettaFiltro,
+                              style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.inkColor),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (provider.isLoading &&
+                      _filtro == FiltroAppelli.disponibili)
+                    const SizedBox(height: 280, child: StudentLoading())
+                  else if (vuota)
+                    StudentEmpty(_filtro == FiltroAppelli.prenotati
+                        ? 'Nessun appello prenotato'
+                        : _filtro == FiltroAppelli.scaduti
+                            ? 'Nessun appello scaduto'
+                            : 'Nessun appello disponibile')
+                  else if (_filtro == FiltroAppelli.disponibili)
+                    ...groups.entries.map(
+                      (group) => Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: _group(group.key, group.value),
+                      ),
+                    )
+                  else
+                    ...(_filtro == FiltroAppelli.prenotati
+                            ? prenotati
+                            : scaduti)
+                        .map(
+                      (r) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _prenotazioneCard(
+                          r,
+                          scaduta: _filtro == FiltroAppelli.scaduti,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
-  /// Gestisce la prenotazione a un appello
-  Future<void> _handlePrenotazione(CheckAppello appello) async {
-    final examSessionContext =
-        await CheckExamUtils.resolveStudentExamSessionContext(context);
-    if (!mounted) return;
+  /// Testo del filtro mostrato accanto alla ricerca.
+  String get _etichettaFiltro => _filtro == FiltroAppelli.prenotati
+      ? 'Prenotati'
+      : _filtro == FiltroAppelli.scaduti
+          ? 'Scaduti'
+          : 'Aperti';
 
-    if (examSessionContext == null) {
-      _showErrorDialog(
-        AppLocalizations.of(context).translate('error'),
-        AppLocalizations.of(context).translate('user_data_unavailable'),
-      );
-      return;
-    }
-
-    if (appello.adId == null || appello.appId == null) {
-      _showErrorDialog(
-        AppLocalizations.of(context).translate('error'),
-        AppLocalizations.of(context).translate('invalid_exam_data'),
-      );
-      return;
-    }
-
-    // Mostra dialog di conferma
-    final conferma = await _showConfirmDialog(appello);
-    if (conferma != true) return;
-
-    // Mostra loading
-    if (mounted) {
-      showCompactLoadingDialog(
-        context,
-        message: AppLocalizations.of(context).translate('booking_exam_loading'),
-        slowMessage:
-            AppLocalizations.of(context).translate('booking_exam_loading_slow'),
-      );
-    }
-
-    try {
-      // Esegui la prenotazione
-      final result = await checkExamProvider.bookExamAppello(
-        userId: examSessionContext.user.userId!,
-        password: examSessionContext.password,
-        cdsId: examSessionContext.cdsId,
-        adId: appello.adId!,
-        appId: appello.appId!,
-        dettaglioTratto: examSessionContext.dettaglioTratto,
-        courseList: examSessionContext.courseList,
-      );
-
-      if (!mounted) return;
-
-      if (result.isSuccess) {
-        // Ricarica le prenotazioni
-        await StudentUtils.allReservationStudent(
-            context, examSessionContext.user);
-        if (!mounted) return;
-
-        // Chiudi il loading solo dopo il refresh, per non mostrare la lista
-        // mentre si aggiorna sotto al dialog.
-        Navigator.of(context).pop();
-
-        _showSuccessDialog(
-          AppLocalizations.of(context).translate('success'),
-          AppLocalizations.of(context).translate('booking_exam_success'),
-        );
-      } else {
-        Navigator.of(context).pop();
-        _showErrorDialog(
-          AppLocalizations.of(context).translate('error'),
-          result.errorMessage ??
-              AppLocalizations.of(context).translate('booking_exam_error'),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      // Chiudi dialog loading
-      Navigator.of(context).pop();
-      _showErrorDialog(
-        AppLocalizations.of(context).translate('error'),
-        '${AppLocalizations.of(context).translate('unexpected_error')}: $e',
-      );
-    }
+  /// Vero se lo studente ha gia' prenotato l'appello.
+  /// Nota: `statoDes` vale spesso "Prenotabile", quindi non puo' essere usato
+  /// per capire se la prenotazione e' gia' stata fatta.
+  // ignore: unused_element
+  bool _prenotato(CheckAppello a) {
+    final stato = '${a.stato ?? ''} ${a.statoDes ?? ''}'.toLowerCase();
+    return (stato.contains('prenotato') || stato.contains('iscritto')) &&
+        !stato.contains('prenotabile');
   }
 
-  /// Mostra dialog di conferma prenotazione
-  Future<bool?> _showConfirmDialog(CheckAppello appello) {
-    return showDialog<bool>(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: RColors.card,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: RColors.shadow,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+  /// Tipo di prova (scritto / orale) ricavato dai campi testuali delle API.
+  String _tipoProva(String? descrizione, String? note, String? altro) {
+    final testo = '${descrizione ?? ''} ${note ?? ''} ${altro ?? ''}'
+        .toLowerCase();
+    final scritto = testo.contains('scritt');
+    final orale = testo.contains('oral');
+    if (scritto && orale) return 'Scritto e orale';
+    if (scritto) return 'Scritto';
+    if (orale) return 'Orale';
+    return 'Prova d\'esame';
+  }
+
+  /// Converte i numeri romani (I..V) delle API in cifre arabe.
+  String _arabo(String testo) {
+    const mappa = {'I': '1', 'II': '2', 'III': '3', 'IV': '4', 'V': '5'};
+    return testo.replaceAllMapped(
+      RegExp(r'\b(III|II|IV|V|I)\b'),
+      (m) => mappa[m.group(0)] ?? m.group(0)!,
+    );
+  }
+
+  /// Estrae un orario `HH:mm` da un testo libero.
+  String _orarioDaTesto(String testo) {
+    final match =
+        RegExp(r'\b([01]?\d|2[0-3])[:.]([0-5]\d)\b').firstMatch(testo);
+    if (match == null) return '';
+    return '${match.group(1)!.padLeft(2, '0')}:${match.group(2)}';
+  }
+
+  /// Vero se l'appello e' passato o chiuso.
+  bool _scaduto(CheckAppello a) {
+    // Le date Esse3 arrivano come dd/MM/yyyy: serve il parser dedicato.
+    final data = parseStudentDate(a.dataFine ?? a.dataEsame);
+    if (data == null) {
+      return (a.statoDes ?? '').toLowerCase().contains('chius');
+    }
+    final oggi = DateTime.now();
+    return data.isBefore(DateTime(oggi.year, oggi.month, oggi.day));
+  }
+
+  /// Vero se la prenotazione riguarda un appello gia' passato.
+  bool _scadutaPren(ReservationInfo r) {
+    final data = parseStudentDate(r.dataEsa);
+    if (data == null) return false;
+    final oggi = DateTime.now();
+    return data.isBefore(DateTime(oggi.year, oggi.month, oggi.day));
+  }
+
+  /// Card di una prenotazione: negli scaduti compare il bottone "Elimina".
+  Widget _prenotazioneCard(ReservationInfo r, {required bool scaduta}) {
+    final raw = (r.dataEsa ?? '').toString();
+    final parsed = DateTime.tryParse(raw);
+    var giorno = '--';
+    var mese = '';
+    if (parsed != null) {
+      giorno = parsed.day.toString();
+      const mesi = [
+        'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
+        'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
+      ];
+      mese = mesi[parsed.month - 1];
+    }
+
+    final aula = (r.aulaDes ?? '').trim();
+    final edificio = r.edificioDes == EdificioDes.centroDirezionale
+        ? 'Centro Direzionale'
+        : r.edificioDes == EdificioDes.tramiteMicrosoftTeams
+            ? 'Microsoft Teams'
+            : '';
+    final luogo = [aula, edificio].where((e) => e.isNotEmpty).join(' \u00b7 ');
+    final docente =
+        '${r.nomePres ?? ''} ${r.cognomePres ?? ''}'.trim();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.lineColor),
+        boxShadow: studentShadowSm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.all(16),
+                width: 52,
+                padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  gradient: RColors.heroGradient,
-                  borderRadius: BorderRadius.circular(18),
+                  color: scaduta ? kCoralPale : AppColors.greenPale,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: scaduta ? kCoral : kGreenMid),
                 ),
-                child: Row(
+                child: Column(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: const Icon(
-                        Icons.event_available_rounded,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        AppLocalizations.of(context)
-                            .translate('booking_exam_confirm_title'),
-                        style: RText.fraunces(
-                            size: 16, weight: FontWeight.w600, color: Colors.white),
+                    Text(giorno,
+                        style: displayStyle(
+                          size: 18,
+                          weight: FontWeight.w700,
+                          color: scaduta
+                              ? AppColors.errorColor
+                              : AppColors.greenColor,
+                          height: 1,
+                        )),
+                    const SizedBox(height: 2),
+                    Text(
+                      mese,
+                      style: TextStyle(
+                        fontSize: 8,
+                        letterSpacing: .6,
+                        fontWeight: FontWeight.w800,
+                        color: scaduta
+                            ? AppColors.errorColor
+                            : AppColors.greenColor,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-              if (appello.esame != null)
-                _ExamDetailChip(
-                    icon: Icons.menu_book_rounded, text: appello.esame!),
-              if (appello.dataEsame != null) ...[
-                const SizedBox(height: 8),
-                _ExamDetailChip(
-                    icon: Icons.calendar_today_outlined,
-                    text: appello.dataEsame!),
-              ],
-              if (appello.docenteCompleto != null) ...[
-                const SizedBox(height: 8),
-                _ExamDetailChip(
-                    icon: Icons.person_outline_rounded,
-                    text: appello.docenteCompleto!),
-              ],
-              const SizedBox(height: 16),
-              Text(
-                AppLocalizations.of(context)
-                    .translate('booking_exam_confirm_message'),
-                style: RText.sans(
-                    size: 13, weight: FontWeight.w600, color: RColors.ink, height: 1.35),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: RColors.inkSoft,
-                        side: const BorderSide(color: RColors.line),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                      ),
-                      child: Text(
-                        AppLocalizations.of(context).translate('cancel'),
-                        style: RText.sans(size: 13, weight: FontWeight.w700),
-                      ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      r.nomeAppello ?? 'Appello',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: displayStyle(
+                          size: 14.5, weight: FontWeight.w700, height: 1.25),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      icon: const Icon(Icons.check_circle_outline_rounded,
-                          size: 18),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: RColors.azzurroDeep,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        elevation: 0,
-                      ),
-                      label: Text(
-                        AppLocalizations.of(context).translate('confirm'),
-                        style: RText.sans(size: 13, weight: FontWeight.w700),
-                      ),
+                    const SizedBox(height: 3),
+                    Text(
+                      [
+                        if (docente.isNotEmpty) docente,
+                        if (luogo.isNotEmpty) luogo,
+                        if (r.desApp != null && r.desApp!.trim().isNotEmpty)
+                          r.desApp!.trim(),
+                      ].join(' \u00b7 '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.inkSoft),
                     ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Mostra dialog di successo
-  void _showSuccessDialog(String title, String message) {
-    _showFeedbackDialog(
-      title: title,
-      message: message,
-      accentColor: RColors.sage,
-      icon: Icons.check_circle_rounded,
-    );
-  }
-
-  /// Mostra dialog di errore
-  void _showErrorDialog(String title, String message) {
-    _showFeedbackDialog(
-      title: title,
-      message: message,
-      accentColor: RColors.coral,
-      icon: Icons.error_outline_rounded,
-      scrollable: true,
-    );
-  }
-
-  void _showFeedbackDialog({
-    required String title,
-    required String message,
-    required Color accentColor,
-    required IconData icon,
-    bool scrollable = false,
-  }) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: RColors.card,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: RColors.shadow,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(icon, color: accentColor, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: RText.fraunces(size: 16, weight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              scrollable
-                  ? _ScrollableDialogMessage(message)
-                  : Text(
-                      message,
-                      style: RText.sans(
-                          size: 13, color: RColors.inkSoft, height: 1.4),
-                    ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: accentColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    elevation: 0,
-                  ),
-                  child: Text(AppLocalizations.of(context).translate('ok'),
-                      style: RText.sans(size: 13.5, weight: FontWeight.w700)),
+                  ],
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  /// Mostra SnackBar di errore
-  void _showErrorSnapBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: RColors.coral,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final checkExamProvider = Provider.of<CheckDateExamProvider>(context);
-    final groupedAppelli = checkExamProvider.groupedAppelliByExam;
-    final isLoading = checkExamProvider.isLoading;
-    final errorMessage = checkExamProvider.errorMessage;
-
-    final reservations =
-        Provider.of<ExamDataProvider>(context).allReservationInfo ??
-            const <ReservationInfo>[];
-    final now = DateTime.now();
-
-    final upcomingReservations = reservations.where((r) {
-      final date = r.getDateTimeFromString();
-      return date == null || !date.isBefore(DateTime(now.year, now.month, now.day));
-    }).toList()
-      ..sort((a, b) {
-        final da = a.getDateTimeFromString();
-        final db = b.getDateTimeFromString();
-        if (da == null || db == null) return 0;
-        return da.compareTo(db);
-      });
-    final expiredReservations = reservations.where((r) {
-      final date = r.getDateTimeFromString();
-      return date != null && date.isBefore(DateTime(now.year, now.month, now.day));
-    }).toList();
-
-    final query = _searchQuery.trim().toLowerCase();
-    final filteredGrouped = query.isEmpty
-        ? groupedAppelli
-        : Map<String, List<CheckAppello>>.fromEntries(
-            groupedAppelli.entries.where(
-              (e) => e.key.toLowerCase().contains(query),
-            ),
-          );
-
-    return Scaffold(
-      backgroundColor: RColors.parchment,
-      extendBody: true,
-      body: RefreshIndicator(
-        onRefresh: () => _loadAppelliForced(),
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RHeroHeader(
-                eyebrow: 'Area studente',
-                title: 'Bacheca Esami',
-                bottomSpace: 30,
-              ),
-              Transform.translate(
-                offset: const Offset(0, -20),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 20),
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: RColors.card,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: RColors.shadow,
-                  ),
-                  child: Row(
-                    children: [
-                      _Segment(
-                        label: 'Prenotati',
-                        count: upcomingReservations.length,
-                        active: _selectedSegment == 0,
-                        onTap: () => setState(() => _selectedSegment = 0),
-                      ),
-                      _Segment(
-                        label: 'Disponibili',
-                        count: checkExamProvider.allAppelliStudent.length,
-                        active: _selectedSegment == 1,
-                        onTap: () => setState(() => _selectedSegment = 1),
-                      ),
-                      _Segment(
-                        label: 'Scaduti',
-                        count: expiredReservations.length,
-                        active: _selectedSegment == 2,
-                        onTap: () => setState(() => _selectedSegment = 2),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
-                child: Builder(builder: (context) {
-                  if (_selectedSegment == 1) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: RColors.card,
-                                  border: Border.all(color: RColors.line),
-                                  borderRadius: BorderRadius.circular(13),
-                                  boxShadow: RColors.shadow,
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.search_rounded,
-                                        size: 17, color: RColors.inkSoft),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _searchController,
-                                        onChanged: (v) =>
-                                            setState(() => _searchQuery = v),
-                                        style: RText.sans(
-                                            size: 12.5, color: RColors.ink),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          border: InputBorder.none,
-                                          hintText: 'Cerca un esame…',
-                                          hintStyle: RText.sans(
-                                              size: 12.5,
-                                              color: RColors.inkSoft),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-                        if (isLoading && groupedAppelli.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 40),
-                            child: Center(
-                              child: CustomLoadingIndicator(
-                                text: 'Caricamento appelli…',
-                                myColor: RColors.azzurroDeep,
-                              ),
-                            ),
-                          )
-                        else if (errorMessage != null && groupedAppelli.isEmpty)
-                          _EmptyState(
-                            icon: Icons.error_outline_rounded,
-                            title: 'Non è stato possibile caricare gli appelli',
-                            message: errorMessage,
-                          )
-                        else if (filteredGrouped.isEmpty)
-                          const _EmptyState(
-                            icon: Icons.event_busy_rounded,
-                            title: 'Nessun appello disponibile',
-                            message:
-                                'Al momento non ci sono appelli aperti per i tuoi corsi.',
-                          )
-                        else
-                          for (final entry in filteredGrouped.entries)
-                            _CourseGroupCard(
-                              examName: entry.key,
-                              appelli: entry.value,
-                              onBook: _handlePrenotazione,
-                            ),
-                      ],
-                    );
-                  }
-
-                  if (_selectedSegment == 0) {
-                    if (upcomingReservations.isEmpty) {
-                      return const _EmptyState(
-                        icon: Icons.event_note_outlined,
-                        title: 'Nessuna prenotazione attiva',
-                        message:
-                            'Le prenotazioni effettuate compariranno qui, ordinate per data.',
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final r in upcomingReservations)
-                          SingleAppointmentCard(
-                            iconData: Icons.event_available_rounded,
-                            reservation: r,
-                            canCancel: true,
-                          ),
-                      ],
-                    );
-                  }
-
-                  if (expiredReservations.isEmpty) {
-                    return const _EmptyState(
-                      icon: Icons.history_rounded,
-                      title: 'Nessun appello scaduto',
-                      message:
-                          'Qui compaiono gli appelli prenotati la cui data è già passata.',
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final r in expiredReservations)
-                        SingleAppointmentCard(
-                          iconData: Icons.history_rounded,
-                          reservation: r,
-                        ),
-                    ],
-                  );
-                }),
-              ),
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: RNavBar(
-        current: RNavTab.appelli,
-        onTap: (tab) => handleRNavTap(context, RNavTab.appelli, tab),
-      ),
-    );
-  }
-
-  Future<void> _loadAppelliForced() async {
-    _isInitialized = false;
-    await _loadAppelli(forceRefresh: true);
-  }
-}
-
-class _Segment extends StatelessWidget {
-  final String label;
-  final int count;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _Segment({
-    required this.label,
-    required this.count,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          decoration: BoxDecoration(
-            color: active ? RColors.azzurroDeep : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            children: [
-              Text('$count',
-                  style: RText.fraunces(
-                    size: 15,
-                    weight: FontWeight.w700,
-                    color: active ? RColors.goldSoft : RColors.ink,
-                  )),
-              const SizedBox(height: 2),
-              Text(label,
-                  style: RText.sans(
-                    size: 11,
-                    weight: FontWeight.w700,
-                    color: active ? Colors.white : RColors.inkSoft,
-                  )),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String message;
-
-  const _EmptyState(
-      {required this.icon, required this.title, required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: RColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: RColors.line),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 34, color: RColors.inkSoft),
           const SizedBox(height: 12),
-          Text(title,
-              textAlign: TextAlign.center,
-              style: RText.fraunces(size: 15, weight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          Text(message,
-              textAlign: TextAlign.center,
-              style:
-                  RText.sans(size: 12, color: RColors.inkSoft, height: 1.4)),
+          Row(
+            children: [
+              StudentPill(
+                scaduta ? 'Appello scaduto' : 'Prenotazione attiva',
+                green: !scaduta,
+                coral: scaduta,
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () => _cancella(r),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 15, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: scaduta ? AppColors.errorColor : Colors.white,
+                    borderRadius: BorderRadius.circular(13),
+                    border: scaduta
+                        ? null
+                        : Border.all(color: AppColors.errorColor),
+                  ),
+                  child: Text(
+                    'Elimina',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: scaduta ? Colors.white : AppColors.errorColor,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
-}
 
-class _CourseGroupCard extends StatefulWidget {
-  final String examName;
-  final List<CheckAppello> appelli;
-  final ValueChanged<CheckAppello> onBook;
+  /// Cella del dock con conteggio ed etichetta.
+  Widget _counter(String value, String label, FiltroAppelli filtro) {
+    final bool attiva = _filtro == filtro;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _filtro = filtro),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            color: attiva ? AppColors.primaryDarkColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            children: [
+              Text(value,
+                  style: displayStyle(
+                    size: 20,
+                    weight: FontWeight.w700,
+                    color: attiva ? Colors.white : AppColors.inkColor,
+                  )),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: attiva ? FontWeight.w800 : FontWeight.w600,
+                  color: attiva ? Colors.white : AppColors.inkSoft,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-  const _CourseGroupCard({
-    required this.examName,
-    required this.appelli,
-    required this.onBook,
-  });
-
-  @override
-  State<_CourseGroupCard> createState() => _CourseGroupCardState();
-}
-
-class _CourseGroupCardState extends State<_CourseGroupCard> {
-  static const int _collapsedCount = 2;
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final appelli = widget.appelli;
-    final hasMore = appelli.length > _collapsedCount;
-    final visibleCount =
-        _expanded || !hasMore ? appelli.length : _collapsedCount;
+  /// `.group` — intestazione insegnamento + righe appello.
+  Widget _group(String name, List<CheckAppello> appelli) {
+    final first = appelli.first;
+    final teacher = first.docenteCompleto ?? first.docente ?? 'Docente';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: RColors.card,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: RColors.line),
-        boxShadow: RColors.shadow,
+        border: Border.all(color: AppColors.lineColor),
+        boxShadow: studentShadowSm,
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(18)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [RColors.azzurroPale, RColors.card],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [AppColors.primaryPaleColor, Color(0x00E3F1FA)],
               ),
             ),
             child: Row(
@@ -784,254 +622,174 @@ class _CourseGroupCardState extends State<_CourseGroupCard> {
                 Container(
                   width: 36,
                   height: 36,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: RColors.azzurroDeep,
+                    color: AppColors.primaryDarkColor,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: const Icon(Icons.menu_book_rounded,
-                      size: 16, color: RColors.goldSoft),
+                  child: const Icon(Icons.chat_bubble_outline_rounded,
+                      size: 17, color: Colors.white),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 11),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.examName,
-                          style:
-                              RText.fraunces(size: 14, weight: FontWeight.w600)),
-                      if (appelli.first.docenteCompleto != null)
-                        Text(appelli.first.docenteCompleto!,
-                            style: RText.sans(
-                                size: 10.5, color: RColors.inkSoft)),
+                      Text(name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: displayStyle(
+                              size: 14.5,
+                              weight: FontWeight.w700,
+                              height: 1.25)),
+                      const SizedBox(height: 2),
+                      Text(teacher,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.inkSoft)),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-          for (int i = 0; i < visibleCount; i++)
-            _AppelloRow(
-              appello: appelli[i],
-              isFirst: i == 0,
-              label: i == 0 ? 'Prima data disponibile' : 'Data disponibile',
-              onBook: () => widget.onBook(appelli[i]),
-            ),
-          if (hasMore)
-            InkWell(
-              onTap: () => setState(() => _expanded = !_expanded),
-              borderRadius:
-                  const BorderRadius.vertical(bottom: Radius.circular(18)),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: RColors.line)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      _expanded
-                          ? 'Mostra meno'
-                          : 'Mostra altre ${appelli.length - _collapsedCount} date',
-                      style: RText.sans(
-                          size: 11.5,
-                          weight: FontWeight.w700,
-                          color: RColors.azzurroDeep),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      _expanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: RColors.azzurroDeep,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          for (var i = 0; i < appelli.length; i++) ...[
+            if (i > 0)
+              const Divider(height: 1, thickness: 1, color: AppColors.lineColor),
+            _appelloRow(appelli[i], i == 0),
+          ],
         ],
       ),
     );
   }
-}
 
-class _AppelloRow extends StatelessWidget {
-  final CheckAppello appello;
-  final bool isFirst;
-  final String label;
-  final VoidCallback onBook;
+  Widget _appelloRow(CheckAppello a, bool next) {
+    final raw = (a.dataEsame ?? '').toString();
+    var day = '--';
+    var month = '';
+    final parsed = DateTime.tryParse(raw);
+    if (parsed != null) {
+      day = parsed.day.toString();
+      const months = [
+        'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
+        'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
+      ];
+      month = months[parsed.month - 1];
+    } else if (raw.contains('/')) {
+      final parts = raw.split('/');
+      day = parts.first;
+      month = parts.length > 1 ? parts[1] : '';
+    }
 
-  const _AppelloRow({
-    required this.appello,
-    required this.isFirst,
-    required this.label,
-    required this.onBook,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final parsedDate = _safeParseDate(appello.dataFine ?? appello.dataEsame);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: RColors.line)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 48,
+            padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
-              color: isFirst ? RColors.gold : RColors.goldPale,
-              borderRadius: BorderRadius.circular(12),
+              color: next ? AppColors.greenPale : AppColors.primaryPaleColor,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                  color: next ? kGreenMid : AppColors.primaryMidColor),
             ),
-            alignment: Alignment.center,
-            child: parsedDate != null
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('${parsedDate.day}',
-                          style: RText.fraunces(
-                            size: 16,
-                            weight: FontWeight.w700,
-                            color: isFirst ? Colors.white : RColors.gold,
-                          )),
-                      Text(_monthShort(parsedDate.month),
-                          style: RText.sans(
-                            size: 8,
-                            weight: FontWeight.w700,
-                            color: isFirst ? Colors.white : RColors.gold,
-                          )),
-                    ],
-                  )
-                : Icon(Icons.event,
-                    size: 18, color: isFirst ? Colors.white : RColors.gold),
+            child: Column(
+              children: [
+                Text(day,
+                    style: displayStyle(
+                      size: 17,
+                      weight: FontWeight.w700,
+                      color: next
+                          ? AppColors.greenColor
+                          : AppColors.primaryDarkColor,
+                      height: 1,
+                    )),
+                const SizedBox(height: 2),
+                Text(
+                  month,
+                  style: TextStyle(
+                    fontSize: 8,
+                    letterSpacing: .6,
+                    fontWeight: FontWeight.w800,
+                    color:
+                        next ? AppColors.greenColor : AppColors.primaryDarkColor,
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: RText.sans(
-                        size: 11, weight: FontWeight.w700, color: RColors.ink)),
-                if (isFirst)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: RColors.sageSoft,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text('Aperto',
-                          style: RText.sans(
-                              size: 9,
-                              weight: FontWeight.w700,
-                              color: RColors.sage)),
+                Text(
+                  _arabo(a.descrizione ?? a.esame ?? 'Appello'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.inkColor),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    StudentPill(
+                      _tipoProva(a.descrizione, a.note, a.statoDes),
+                      green: _tipoProva(a.descrizione, a.note, a.statoDes) ==
+                          'Orale',
                     ),
-                  ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        [
+                          if (_orarioDaTesto(
+                                  '${a.note ?? ''} ${a.dataEsame ?? ''} $raw')
+                              .isNotEmpty)
+                            'ore ${_orarioDaTesto('${a.note ?? ''} ${a.dataEsame ?? ''} $raw')}',
+                          if ((a.docenteCompleto ?? a.docente ?? '')
+                              .trim()
+                              .isNotEmpty)
+                            (a.docenteCompleto ?? a.docente!).trim(),
+                        ].join(' \u00b7 '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.inkSoft),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          InkWell(
-            onTap: onBook,
-            borderRadius: BorderRadius.circular(10),
+          const SizedBox(width: 10),
+          GestureDetector(
+            onTap: next ? () => _book(a) : null,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
               decoration: BoxDecoration(
-                color: RColors.azzurroDeep,
-                borderRadius: BorderRadius.circular(10),
+                color: next ? AppColors.primaryDarkColor : Colors.white,
+                borderRadius: BorderRadius.circular(13),
+                border:
+                    next ? null : Border.all(color: AppColors.primaryMidColor),
+                boxShadow: next ? studentShadowSm : null,
               ),
-              child: Text('+ Prenota',
-                  style: RText.sans(
-                      size: 11, weight: FontWeight.w700, color: Colors.white)),
+              child: Text(next ? 'Prenota' : 'Avvisami',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: next ? Colors.white : AppColors.primaryDarkColor)),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  String _monthShort(int m) => const [
-        'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
-        'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
-      ][m - 1];
-}
-
-DateTime? _safeParseDate(String? raw) {
-  if (raw == null || raw.trim().isEmpty) return null;
-  final trimmed = raw.trim();
-  try {
-    return DateTime.tryParse(trimmed) ??
-        _tryFormats(trimmed, ['yyyy/MM/dd HH:mm', 'dd/MM/yyyy', 'yyyy/MM/dd']);
-  } catch (_) {
-    return null;
-  }
-}
-
-DateTime? _tryFormats(String value, List<String> patterns) {
-  for (final p in patterns) {
-    try {
-      return DateFormat(p).parseStrict(value);
-    } catch (_) {
-      continue;
-    }
-  }
-  return null;
-}
-
-
-class _ExamDetailChip extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _ExamDetailChip({
-    required this.icon,
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: RColors.azzurroPale,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: RColors.azzurroDeep, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: RText.sans(
-                  size: 12.5, weight: FontWeight.w600, color: RColors.azzurroDeep),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ScrollableDialogMessage extends StatelessWidget {
-  final String message;
-
-  const _ScrollableDialogMessage(this.message);
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 220),
-      child: SingleChildScrollView(
-        child: Text(message),
       ),
     );
   }

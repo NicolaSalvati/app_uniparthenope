@@ -1,414 +1,489 @@
+import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/model/studentService/taxes_data.dart';
+import 'package:appuniparthenope/provider/auth_provider.dart';
+import 'package:appuniparthenope/provider/taxes_provider.dart';
+import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
+import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
+import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app_localizations.dart';
-import '../../model/studentService/taxes_data.dart';
-import '../../provider/auth_provider.dart';
-import '../../provider/taxes_provider.dart';
-import '../../theme/redesign_colors.dart';
-import '../../theme/redesign_text.dart';
-import '../../utilityFunctions/student_utils_function.dart';
-import '../../widget/custom_loading_indicator.dart';
-import '../../widget/redesign/hero_header.dart';
-import '../../widget/redesign/r_nav_router.dart';
-import '../../widget/redesign/r_navbar.dart';
-
+/// Schermata "Tasse e contributi" fedele al mockup: dock con anello verde e
+/// totale versato, segmented Da pagare / Pagate, card grandi con bordo sinistro
+/// colorato, importo serif, chip informativi, codice IUR e agevolazioni.
 class FeesUniStudentPage extends StatefulWidget {
   const FeesUniStudentPage({super.key});
 
   @override
-  State<FeesUniStudentPage> createState() => _FeesUniStudentState();
+  State<FeesUniStudentPage> createState() => _FeesUniStudentPageState();
 }
 
-class _FeesUniStudentState extends State<FeesUniStudentPage> {
-  int _tab = 1; // 0 = Da pagare, 1 = Pagate
-  bool _requested = false;
+class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
+  int _tab = 1; // 0 = da pagare, 1 = pagate
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_requested) return;
-    final allTaxesInfo = Provider.of<TaxesDataProvider>(context).allTaxesInfo;
-    if (allTaxesInfo != null) return;
-
-    final authenticatedUser =
-        Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
-    if (authenticatedUser == null) return;
-
-    _requested = true;
+  void initState() {
+    super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        StudentUtils.taxesStudent(context, authenticatedUser.user);
-      }
+      if (!mounted) return;
+      final user = context.read<AuthProvider>().authenticatedUser?.user;
+      if (user != null) StudentUtils.taxesStudent(context, user);
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final allTaxesInfo = Provider.of<TaxesDataProvider>(context).allTaxesInfo;
-    final localizations = AppLocalizations.of(context);
+  double _importo(String raw) =>
+      double.tryParse(raw.replaceAll('.', '').replaceAll(',', '.')) ?? 0;
 
-    return Scaffold(
-      backgroundColor: RColors.parchment,
-      extendBody: true,
-      body: allTaxesInfo == null
-          ? Center(
-              child: CustomLoadingIndicator(
-                text: localizations.translate('loading_fees'),
-                slowText: localizations.translate('loading_fees_slow'),
-                myColor: RColors.azzurroDeep,
-              ),
-            )
-          : _FeesBody(allTaxesInfo: allTaxesInfo, tab: _tab, onTabChanged: (t) {
-              setState(() => _tab = t);
-            }),
-      bottomNavigationBar: RNavBar(
-        current: null,
-        onTap: (tab) => handleRNavTap(context, null, tab),
+  String _euro(double valore) {
+    final fixed = valore.toStringAsFixed(2);
+    final parti = fixed.split('.');
+    final cifre = parti.first.split('').reversed.toList();
+    final gruppi = <String>[];
+    for (var i = 0; i < cifre.length; i++) {
+      if (i > 0 && i % 3 == 0) gruppi.add('.');
+      gruppi.add(cifre[i]);
+    }
+    return '${gruppi.reversed.join()},${parti[1]}';
+  }
+
+  /// Estrae il numero di rata dalla descrizione, quando presente.
+  String? _rata(String desc) {
+    final match = RegExp(r'(\d+)[\^\u00b0a]?\s*rata', caseSensitive: false)
+        .firstMatch(desc);
+    if (match != null) return '${match.group(1)}\u00aa rata';
+    if (desc.toLowerCase().contains('unica')) return 'Rata unica';
+    return null;
+  }
+
+  void _messaggio(String testo) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.primaryDarkColor,
+        content: Text(testo),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
-}
-
-class _FeesBody extends StatelessWidget {
-  final TaxesInfo allTaxesInfo;
-  final int tab;
-  final ValueChanged<int> onTabChanged;
-
-  const _FeesBody(
-      {required this.allTaxesInfo, required this.tab, required this.onTabChanged});
-
-  ({String label, Color color, IconData icon}) _status(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
-    switch (allTaxesInfo.semaforo) {
-      case 'VERDE':
-        return (
-          label: localizations.translate('regular'),
-          color: RColors.sage,
-          icon: Icons.check_circle_rounded,
-        );
-      case 'GIALLO':
-        return (
-          label: localizations.translate('not_paid'),
-          color: RColors.gold,
-          icon: Icons.hourglass_bottom_rounded,
-        );
-      case 'ROSSO':
-        return (
-          label: localizations.translate('not_regular'),
-          color: RColors.coral,
-          icon: Icons.error_rounded,
-        );
-      default:
-        return (
-          label: localizations.translate('fees_status_unknown'),
-          color: RColors.inkSoft,
-          icon: Icons.help_outline_rounded,
-        );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final status = _status(context);
-    final items = tab == 0 ? allTaxesInfo.toPay : allTaxesInfo.payed;
+    final taxes = context.watch<TaxesDataProvider>().allTaxesInfo;
+    final pagate = taxes?.payed ?? <Payed>[];
+    final daPagare = taxes?.toPay ?? <ToPay>[];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        RHeroHeader(
-          eyebrow: 'Pagamenti',
-          title: 'Tasse',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        Transform.translate(
-          offset: const Offset(0, -20),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 20),
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: RColors.card,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: RColors.shadow,
+    var totalePagato = 0.0;
+    for (final p in pagate) {
+      totalePagato += _importo(p.importo);
+    }
+    var totaleDaPagare = 0.0;
+    for (final d in daPagare) {
+      totaleDaPagare += _importo(d.importo);
+    }
+    final totale = totalePagato + totaleDaPagare;
+    final pct = totale > 0
+        ? (totalePagato / totale).clamp(0.0, 1.0).toDouble()
+        : (daPagare.isEmpty ? 1.0 : 0.0);
+
+    final now = DateTime.now();
+    final inizio = now.month >= 9 ? now.year : now.year - 1;
+    final aa = '$inizio/${((inizio + 1) % 100).toString().padLeft(2, '0')}';
+
+    return StudentFrame(
+      bottomNavigationBar: const BottomNavBarComponent(),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            StudentHero(
+              eyebrow: 'Pagamenti',
+              title: 'Tasse e contributi',
+              bottomSpace: 40,
+              // La freccia riporta al pannello "Menu".
+              onBack: () => studentBackToMenu(context),
             ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Riepilogo tasse',
-                        style: RText.fraunces(size: 15, weight: FontWeight.w600)),
-                    Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+
+            // -------------------- dock riepilogo --------------------
+            StudentDock(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      StudentRing(
+                        percent: pct,
+                        value: '${(pct * 100).round()}%',
+                        label: 'pagato',
+                        color: AppColors.greenColor,
+                        size: 92,
+                      ),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'TOTALE VERSATO $aa',
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                letterSpacing: 1.2,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.inkFaint,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${_euro(totalePagato)} \u20ac',
+                              style: displayStyle(
+                                size: 27,
+                                weight: FontWeight.w700,
+                                color: AppColors.primaryDarkColor,
+                                height: 1.05,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${pagate.length} pagament${pagate.length == 1 ? 'o' : 'i'} \u00b7 ${daPagare.length} in scadenza',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.inkSoft,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(
-                        color: status.color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
+                        color: daPagare.isEmpty
+                            ? AppColors.greenPale
+                            : kCoralPale,
+                        borderRadius: BorderRadius.circular(22),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(status.icon, size: 13, color: status.color),
-                          const SizedBox(width: 4),
-                          Text(status.label,
-                              style: RText.sans(
-                                  size: 10.5,
-                                  weight: FontWeight.w700,
-                                  color: status.color)),
+                          Icon(
+                            daPagare.isEmpty
+                                ? Icons.check_circle_rounded
+                                : Icons.schedule_rounded,
+                            size: 14,
+                            color: daPagare.isEmpty
+                                ? kLodeGreen
+                                : AppColors.errorColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            daPagare.isEmpty
+                                ? 'Posizione regolare'
+                                : 'Hai ${daPagare.length} pagamenti da saldare',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: daPagare.isEmpty
+                                  ? kLodeGreen
+                                  : AppColors.errorColor,
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _StatBox(
-                          n: '${allTaxesInfo.toPay.length}', l: 'Da pagare'),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _StatBox(
-                          n: '${allTaxesInfo.payed.length}', l: 'Pagate'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: RColors.card,
-              borderRadius: BorderRadius.circular(13),
-              boxShadow: RColors.shadow,
-            ),
-            child: Row(
-              children: [
-                _SegTab(
-                  label: 'Da pagare',
-                  active: tab == 0,
-                  onTap: () => onTabChanged(0),
-                ),
-                _SegTab(
-                  label: 'Pagate',
-                  active: tab == 1,
-                  onTap: () => onTabChanged(1),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        // Solo questa lista scorre: header e tab restano fissi.
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-                20, 0, 20, MediaQuery.paddingOf(context).bottom + 110),
-            children: [
-              if (items.isEmpty)
-                _EmptyFees(
-                  text: tab == 0
-                      ? 'Nessuna tassa da pagare al momento.'
-                      : 'Nessuna tassa pagata.',
-                )
-              else if (tab == 0)
-                for (final t in allTaxesInfo.toPay)
-                  _FeeCard(
-                    title: t.desc,
-                    dateLabel: 'Scadenza: ${t.scadFattura}',
-                    codeLabel: 'Codice avviso: ${t.iuv}',
-                    amount: t.importo,
-                    paid: false,
-                  )
-              else
-                for (final p in allTaxesInfo.payed)
-                  _FeeCard(
-                    title: p.desc,
-                    dateLabel: 'Pagamento: ${p.dataPagamento}',
-                    codeLabel: p.iur != null ? 'Codice IUR: ${p.iur}' : null,
-                    amount: p.importo,
-                    paid: true,
                   ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatBox extends StatelessWidget {
-  final String n;
-  final String l;
-  const _StatBox({required this.n, required this.l});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        color: RColors.parchment,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Text(n, style: RText.fraunces(size: 20, weight: FontWeight.w700)),
-          Text(l,
-              style: RText.sans(
-                  size: 9.5, weight: FontWeight.w600, color: RColors.inkSoft)),
-        ],
-      ),
-    );
-  }
-}
-
-class _SegTab extends StatelessWidget {
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _SegTab(
-      {required this.label, required this.active, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: active ? RColors.azzurroDeep : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Text(label,
-              textAlign: TextAlign.center,
-              style: RText.sans(
-                  size: 12,
-                  weight: FontWeight.w700,
-                  color: active ? Colors.white : RColors.inkSoft)),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyFees extends StatelessWidget {
-  final String text;
-  const _EmptyFees({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: RColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: RColors.line),
-      ),
-      child: Column(
-        children: [
-          const Icon(Icons.check_circle_outline_rounded,
-              size: 34, color: RColors.sage),
-          const SizedBox(height: 12),
-          Text(text,
-              textAlign: TextAlign.center,
-              style: RText.sans(size: 12.5, color: RColors.inkSoft)),
-        ],
-      ),
-    );
-  }
-}
-
-class _FeeCard extends StatelessWidget {
-  final String title;
-  final String dateLabel;
-  final String? codeLabel;
-  final String amount;
-  final bool paid;
-
-  const _FeeCard({
-    required this.title,
-    required this.dateLabel,
-    required this.codeLabel,
-    required this.amount,
-    required this.paid,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: RColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RColors.line),
-        boxShadow: RColors.shadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  color: paid ? RColors.sageSoft : RColors.goldPale,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  paid ? Icons.check_rounded : Icons.hourglass_bottom_rounded,
-                  size: 14,
-                  color: paid ? RColors.sage : RColors.gold,
-                ),
+                ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(title,
-                    style: RText.fraunces(size: 14, weight: FontWeight.w600)),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 140),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StudentSegmented(
+                    items: [
+                      'Da pagare \u00b7 ${daPagare.length}',
+                      'Pagate \u00b7 ${pagate.length}',
+                    ],
+                    selected: _tab,
+                    onChanged: (i) => setState(() => _tab = i),
+                  ),
+                  const SizedBox(height: 18),
+
+                  if (taxes == null)
+                    const SizedBox(height: 260, child: StudentLoading())
+                  else if (_tab == 0)
+                    daPagare.isEmpty
+                        ? const StudentEmpty(
+                            'Nessun pagamento in scadenza:\nla tua posizione \u00e8 regolare')
+                        : Column(
+                            children: daPagare.map(_cardDaPagare).toList())
+                  else
+                    pagate.isEmpty
+                        ? const StudentEmpty('Nessun pagamento registrato')
+                        : Column(children: pagate.map(_cardPagata).toList()),
+
+                  const SizedBox(height: 6),
+                  const StudentNote(
+                    'in un unico PDF per la dichiarazione dei redditi.',
+                    bold: 'Scarica tutte le ricevute',
+                    icon: Icons.download_rounded,
+                  ),
+
+                  // -------------------- agevolazioni --------------------
+                  const SizedBox(height: 26),
+                  const StudentSectionTitle('Agevolazioni'),
+                  StudentListCard(
+                    children: [
+                      StudentRow(
+                        onTap: () => _messaggio(
+                            'ISEE universitario: verifica su Esse3'),
+                        leading: _icona(Icons.description_outlined),
+                        title: 'ISEE universitario',
+                        subtitle: 'Acquisito dalla banca dati INPS',
+                        trailing: const StudentPill('Valido',
+                            green: true, icon: Icons.check_rounded),
+                      ),
+                      StudentRow(
+                        onTap: () =>
+                            _messaggio('Borsa di studio: bando ADISURC'),
+                        leading: _icona(Icons.school_outlined),
+                        title: 'Borsa di studio ADISURC',
+                        subtitle: 'Stato domanda e graduatoria',
+                        trailing: const Icon(Icons.chevron_right_rounded,
+                            size: 20, color: AppColors.inkFaint),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(dateLabel, style: RText.sans(size: 10.5, color: RColors.inkSoft)),
-          if (codeLabel != null) ...[
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: paid ? RColors.sageSoft : RColors.goldPale,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(codeLabel!,
-                  style: RText.sans(
-                      size: 10,
-                      weight: FontWeight.w600,
-                      color: paid ? RColors.sage : RColors.gold)),
             ),
           ],
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            // L'importo restituito dall'API include già il simbolo '€'
-            // (es. "16,00 €"): non va ripetuto.
-            child: Text(amount,
-                style: RText.fraunces(
-                    size: 19,
-                    weight: FontWeight.w700,
-                    color: paid ? RColors.sage : RColors.gold)),
-          ),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _icona(IconData icona) => Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.primaryPaleColor,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icona, size: 19, color: AppColors.primaryDarkColor),
+      );
+
+  /// Card di una tassa gia' pagata: bordo sinistro verde e check.
+  Widget _cardPagata(Payed p) {
+    final chips = <String>[
+      if (p.dataPagamento.trim().isNotEmpty)
+        'Pagata il ${p.dataPagamento.split(' ').first}',
+      if (_rata(p.desc) != null) _rata(p.desc)!,
+      if (p.nBollettino != null && p.nBollettino!.trim().isNotEmpty)
+        'Avviso ${p.nBollettino}',
+    ];
+
+    return _guscio(
+      colore: AppColors.greenColor,
+      icona: Icons.check_rounded,
+      sfondoIcona: AppColors.greenPale,
+      coloreIcona: kLodeGreen,
+      titolo: p.desc,
+      importo: '${_euro(_importo(p.importo))} \u20ac',
+      coloreImporto: AppColors.greenColor,
+      chips: chips,
+      codice: (p.iur != null && p.iur!.trim().isNotEmpty)
+          ? 'IUR ${p.iur}'
+          : null,
+      sfondoCodice: AppColors.greenPale,
+      coloreCodice: kLodeGreen,
+    );
+  }
+
+  /// Card di una tassa da pagare: bordo sinistro corallo e importo evidenziato.
+  Widget _cardDaPagare(ToPay t) {
+    final chips = <String>[
+      if (t.scadFattura.trim().isNotEmpty)
+        'Scade il ${t.scadFattura.split(' ').first}',
+      if (_rata(t.desc) != null) _rata(t.desc)!,
+    ];
+
+    return _guscio(
+      colore: AppColors.errorColor,
+      icona: Icons.priority_high_rounded,
+      sfondoIcona: kCoralPale,
+      coloreIcona: AppColors.errorColor,
+      titolo: t.desc,
+      importo: '${_euro(_importo(t.importo))} \u20ac',
+      coloreImporto: AppColors.errorColor,
+      chips: chips,
+      codice: t.iuv.trim().isEmpty ? null : 'IUV ${t.iuv}',
+      sfondoCodice: kCoralPale,
+      coloreCodice: AppColors.errorColor,
+      azione: 'Paga con pagoPA',
+      onAzione: () => _messaggio('Pagamento disponibile su Esse3 / pagoPA'),
+    );
+  }
+
+  /// Guscio comune delle fee card.
+  Widget _guscio({
+    required Color colore,
+    required IconData icona,
+    required Color sfondoIcona,
+    required Color coloreIcona,
+    required String titolo,
+    required String importo,
+    required Color coloreImporto,
+    required List<String> chips,
+    String? codice,
+    Color sfondoCodice = AppColors.primaryPaleColor,
+    Color coloreCodice = AppColors.primaryDarkColor,
+    String? azione,
+    VoidCallback? onAzione,
+  }) =>
+      Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.lineColor),
+          boxShadow: studentShadowSm,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 5, color: colore),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: sfondoIcona,
+                              shape: BoxShape.circle,
+                            ),
+                            child:
+                                Icon(icona, size: 16, color: coloreIcona),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              titolo,
+                              style: displayStyle(
+                                size: 15,
+                                weight: FontWeight.w700,
+                                color: AppColors.primaryDarkColor,
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            importo,
+                            style: displayStyle(
+                              size: 18,
+                              weight: FontWeight.w700,
+                              color: coloreImporto,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (chips.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: chips
+                              .map((c) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 11, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryPaleColor,
+                                      borderRadius:
+                                          BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      c,
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primaryDarkColor,
+                                      ),
+                                    ),
+                                  ))
+                              .toList(),
+                        ),
+                      ],
+                      if (codice != null) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: sfondoCodice,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            codice,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              letterSpacing: .4,
+                              fontWeight: FontWeight.w700,
+                              color: coloreCodice,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (azione != null) ...[
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: onAzione,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryDarkColor,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
+                            ),
+                            child: Text(
+                              azione,
+                              style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }

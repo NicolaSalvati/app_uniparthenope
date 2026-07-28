@@ -10,6 +10,7 @@ import '../../provider/bottom_nav_bar_provider.dart';
 import '../../widget/ServicesWidget/AppointmentsWidget/reservation_list_view.dart';
 import '../../widget/ServicesWidget/AppointmentsWidget/search_bar_reservation.dart';
 import '../../widget/bottom_nav_bar.dart';
+import '../../widget/student_design.dart';
 
 class ReservationPage extends StatefulWidget {
   const ReservationPage({
@@ -40,7 +41,7 @@ class _ReservationPageState extends State<ReservationPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         Provider.of<BottomNavBarProvider>(context, listen: false)
-            .updateIndex(3); // Indice 3 = nessun selettore
+            .updateIndex(4); // Indice 4 = voce "Menu" della navbar
       }
     });
   }
@@ -50,6 +51,50 @@ class _ReservationPageState extends State<ReservationPage>
     _tabController.dispose();
     super.dispose();
   }
+
+  /// Conta le prenotazioni future o gia' passate.
+  int _conteggio(List<dynamic>? reservations, {required bool futuri}) {
+    if (reservations == null) return 0;
+    final oggi = DateTime.now();
+    final limite = DateTime(oggi.year, oggi.month, oggi.day);
+    return reservations.where((r) {
+      final data = DateTime.tryParse((r.dataEsa ?? '').toString());
+      if (data == null) return futuri;
+      return futuri ? !data.isBefore(limite) : data.isBefore(limite);
+    }).length;
+  }
+
+  /// Riquadro del riepilogo nella testata.
+  Widget _riepilogo(String valore, String etichetta) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .16),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: .22)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                valore,
+                style: displayStyle(
+                    size: 20, weight: FontWeight.w700, color: Colors.white),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                etichetta.toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 9,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +109,10 @@ class _ReservationPageState extends State<ReservationPage>
 
     return Scaffold(
       extendBody: true,
-      appBar: const NavbarComponent(),
+      // La freccia in alto a sinistra riporta al pannello "Menu".
+      appBar: NavbarComponent(
+        onBack: () => studentBackToMenu(context),
+      ),
       body: reservations == null
           ? Center(
               child: SizedBox(
@@ -85,28 +133,49 @@ class _ReservationPageState extends State<ReservationPage>
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   if (_useModernReservationUi)
+                    // Testata con riepilogo: prenotazioni in arrivo e passate.
                     Container(
-                      margin: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                      padding: const EdgeInsets.all(16),
+                      margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
                       decoration: BoxDecoration(
                         gradient: AppColors.blueGradient,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: studentShadow,
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.event_note_rounded,
-                              color: Colors.white),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              AppLocalizations.of(context)
-                                  .translate('reservation'),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
+                          Row(
+                            children: [
+                              const Icon(Icons.event_note_rounded,
+                                  color: Colors.white, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  AppLocalizations.of(context)
+                                      .translate('reservation'),
+                                  style: displayStyle(
+                                    size: 20,
+                                    weight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              _riepilogo(
+                                '${_conteggio(reservations, futuri: true)}',
+                                'In arrivo',
+                              ),
+                              const SizedBox(width: 10),
+                              _riepilogo(
+                                '${_conteggio(reservations, futuri: false)}',
+                                'Sostenuti',
+                              ),
+                            ],
                           ),
                         ],
                       ),

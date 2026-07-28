@@ -1,5 +1,4 @@
 import 'package:appuniparthenope/app_localizations.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/core/service_locator.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
@@ -12,9 +11,7 @@ import 'package:appuniparthenope/provider/update_provider.dart';
 import 'package:appuniparthenope/screens/loginpage.dart';
 import 'package:appuniparthenope/service/notification_service.dart';
 import 'dart:async';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:appuniparthenope/app_routes.dart';
 import 'package:provider/provider.dart';
 
@@ -32,24 +29,6 @@ void main() async {
   // Inizializza i binding di Flutter PRIMA di tutto
   WidgetsFlutterBinding.ensureInitialized();
   AppLogger.info('APP START bootstrap begin');
-
-  // Barra di navigazione di sistema Android nascosta: l'app usa la propria
-  // navbar. Se l'utente la richiama con un gesto dal bordo, la barra di
-  // sistema torna a nascondersi da sola dopo circa 5 secondi.
-  // (Portato dal branch di redesign di un contributore, repo locale
-  // app_uniparthenope non su git, lib/main.dart.)
-  await SystemChrome.setEnabledSystemUIMode(
-    SystemUiMode.manual,
-    overlays: [SystemUiOverlay.top],
-  );
-  SystemChrome.setSystemUIChangeCallback((overlaysVisible) async {
-    if (!overlaysVisible) return;
-    await Future.delayed(const Duration(seconds: 5));
-    await SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.manual,
-      overlays: [SystemUiOverlay.top],
-    );
-  });
 
   // Inizializza Dependency Injection
   setupServiceLocator();
@@ -111,30 +90,14 @@ class MyApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         home: const LoginForm(),
-        // La dimensione dei caratteri di sistema non altera il layout: le
-        // schermate del redesign hanno misure fisse pensate per il mockup
-        // approvato. Portato dal branch di redesign di un contributore
-        // (repo locale app_uniparthenope non su git, lib/main.dart) — è un
-        // compromesso di accessibilità consapevole: chi ha impostato un
-        // testo di sistema più grande non lo vedrà riflesso in app.
-        builder: (context, child) => MediaQuery(
-          data:
-              MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
-          child: child!,
-        ),
-        // Scorrimento con rimbalzo morbido, identico su iOS e Android.
-        scrollBehavior: const _UniformScrollBehavior(),
         theme: ThemeData(
-          // Public Sans di default per qualsiasi testo che non passi
-          // esplicitamente per RText (bottoni, campi, dialoghi di sistema):
-          // altrimenti ricade sul font di sistema, diverso dal mockup.
-          textTheme: GoogleFonts.publicSansTextTheme(),
-          // Transizioni tra pagine in stile iOS su entrambe le piattaforme.
-          pageTransitionsTheme: const PageTransitionsTheme(
-            builders: {
-              TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-              TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-            },
+          useMaterial3: true,
+          scaffoldBackgroundColor: AppColors.canvasColor,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: AppColors.primaryColor,
+            primary: AppColors.primaryColor,
+            surface: Colors.white,
+            error: AppColors.errorColor,
           ),
           textButtonTheme: TextButtonThemeData(
             style: TextButton.styleFrom(
@@ -156,36 +119,39 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// Scorrimento uniforme su tutte le piattaforme: fisica con rimbalzo morbido
-/// in stile iOS e nessun bagliore di overscroll su Android.
-/// Portato dal branch di redesign di un contributore (repo locale
-/// app_uniparthenope non su git, lib/main.dart).
-class _UniformScrollBehavior extends ScrollBehavior {
-  const _UniformScrollBehavior();
-
-  @override
-  ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
-
-  @override
-  Widget buildOverscrollIndicator(
-          BuildContext context, Widget child, ScrollableDetails details) =>
-      child;
-}
-
 class AppColors {
   //static const Color primaryColor = Color.fromRGBO(54, 126, 168, 1);
-  static const Color primaryLightColor = Color.fromARGB(255, 98, 160, 193);
-  static const Color primaryColor = Color.fromRGBO(69, 139, 177, 1);
-  static const Color primaryDarkColor = Color.fromARGB(255, 20, 94, 129);
-  static const Color accentColor = Color.fromARGB(255, 206, 134, 11);
-  static const Color detailsColor = Color.fromRGBO(231, 171, 27, 1);
-  static const Color detailsDarkColor = Color.fromARGB(255, 153, 117, 35);
-  static const Color errorColor = Color.fromRGBO(178, 31, 31, 1);
-  static const Color successColor = Color.fromRGBO(48, 186, 23, 1);
-  static const Color textColor = Colors.black;
-  static const Color lightGray = Colors.grey;
+  // Palette identica al prototipo version2 design (frame 390×844).
+  static const Color primaryLightColor = Color(0xFF4A80A8);
+  static const Color primaryColor = Color(0xFF4A80A8);
+  static const Color primaryDarkColor = Color(0xFF1B4D72);
+  static const Color primaryMidColor = Color(0xFFC9DCEA);
+  static const Color primaryPaleColor = Color(0xFFE4EEF6);
+  static const Color accentColor = Color(0xFF1B4D72);
+  static const Color detailsColor = Color(0xFF1B4D72);
+  static const Color detailsDarkColor = Color(0xFF12354F);
+  static const Color errorColor = Color(0xFFC2564B);
+  static const Color successColor = Color(0xFF3F7A5C);
+  static const Color greenColor = Color(0xFF3F7A5C);
+  static const Color greenPale = Color(0xFFDFEAE3);
+  static const Color inkColor = Color(0xFF1C2B45);
+  static const Color inkSoft = Color(0xFF64738C);
+  static const Color inkFaint = Color(0xFF9AA7B8);
+  static const Color canvasColor = Color(0xFFFFFFFF);
+  static const Color lineColor = Color(0xFFEDF1F5);
+  static const Color textColor = inkColor;
+  static const Color lightGray = inkSoft;
   static const Color backgroundColor = Colors.white;
+
+  // Token aggiuntivi del mockup "pergamena e oro" (all-screen.html)
+  static const Color goldColor = Color(0xFF1B4D72);
+  static const Color goldSoftColor = Color(0xFFC9DCEA);
+  static const Color goldPaleColor = Color(0xFFE4EEF6);
+  static const Color sageColor = Color(0xFF3F7A5C);
+  static const Color sageSoftColor = Color(0xFFDFEAE3);
+  static const Color coralColor = Color(0xFFC2564B);
+  static const Color coralSoftColor = Color(0xFFF5E1DC);
+  static const Color parchmentColor = Color(0xFFFFFFFF);
 
   static const LinearGradient blueGradient = LinearGradient(
     colors: [

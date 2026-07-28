@@ -225,9 +225,9 @@ class CheckDateExamProvider extends ChangeNotifier {
 
   void setAllAppelliStudent(List<CheckAppello> appelli) {
     _allAppelliStudent = appelli;
+    // Nessun filtro: si mostrano tutti gli appelli restituiti dall'API,
+    // esattamente come su Esse3.
     _sortAppelliByDate();
-    _filterFutureBookableAppelli();
-    _filterOnlyPrenotabiliByState();
     _updateSummaryWithStateFiltering();
     notifyListeners();
   }

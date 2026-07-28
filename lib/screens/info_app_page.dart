@@ -6,12 +6,11 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'dart:io' show Platform;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:yaml/yaml.dart';
+import '../main.dart';
 import '../provider/auth_provider.dart';
-import '../theme/redesign_colors.dart';
-import '../theme/redesign_text.dart';
-import '../widget/redesign/hero_header.dart';
-import '../widget/redesign/r_nav_router.dart';
-import '../widget/redesign/r_navbar.dart';
+import '../provider/bottom_nav_bar_provider.dart';
+import '../widget/bottom_nav_bar.dart';
+import '../widget/navbar.dart';
 
 class InfoAppPage extends StatefulWidget {
   const InfoAppPage({super.key});
@@ -23,12 +22,26 @@ class InfoAppPage extends StatefulWidget {
 class _InfoAppPageState extends State<InfoAppPage> {
   static const String _supportEmail = 'developer@uniparthenope.it';
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Nessun selettore attivo - pagina esterna alle 3 principali
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Provider.of<BottomNavBarProvider>(context, listen: false)
+            .updateIndex(4); // Indice 4 = voce "Menu" della navbar
+      }
+    });
+  }
+
   Future<String> _getAppVersion() async {
     try {
       final yamlString = await rootBundle.loadString('pubspec.yaml');
       final yaml = loadYaml(yamlString);
       final version = yaml['version']?.toString() ?? 'Unknown version';
-      return version.split('+')[0];
+      // Troncamento del build number
+      final versionWithoutBuildNumber = version.split('+')[0];
+      return versionWithoutBuildNumber;
     } catch (e) {
       return 'Unknown version';
     }
@@ -43,153 +56,322 @@ class _InfoAppPageState extends State<InfoAppPage> {
     return FutureBuilder<String>(
       future: _getAppVersion(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            backgroundColor: RColors.parchment,
-            body: Center(
-              child: CircularProgressIndicator(color: RColors.azzurroDeep),
+        if (snapshot.connectionState == ConnectionState.done) {
+          final versionApp = snapshot.data ?? 'Unknown version';
+
+          return Scaffold(
+            // La freccia in alto a sinistra riporta al pannello "Menu".
+            appBar: NavbarComponent(
+              onBack: () => studentBackToMenu(context),
             ),
-          );
-        }
-
-        final versionApp = snapshot.data ?? '—';
-
-        return Scaffold(
-          backgroundColor: RColors.parchment,
-          extendBody: true,
-          body: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                RHeroHeader(
-                  eyebrow: 'Area studente',
-                  title: 'Informazioni App',
-                  onBack: () => Navigator.of(context).maybePop(),
-                ),
-                Transform.translate(
-                  offset: const Offset(0, -20),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 20),
-                    padding: const EdgeInsets.all(22),
-                    decoration: BoxDecoration(
-                      color: RColors.card,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: RColors.shadow,
-                    ),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 60,
-                          height: 60,
-                          padding: const EdgeInsets.all(11),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: RColors.gold, width: 1.5),
+            body: SingleChildScrollView(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 26, 16, 16),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.blueGradient,
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primaryDarkColor
+                                .withValues(alpha: 0.16),
+                            blurRadius: 26,
+                            offset: const Offset(0, 14),
                           ),
-                          child: Image.asset('assets/logo.png'),
-                        ),
-                        const SizedBox(height: 12),
-                        Text('app@Uniparthenope',
-                            style:
-                                RText.fraunces(size: 18, weight: FontWeight.w700)),
-                        const SizedBox(height: 4),
-                        Text('Versione $versionApp',
-                            style: RText.sans(
-                                size: 11.5,
-                                weight: FontWeight.w600,
-                                color: RColors.inkSoft)),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('TEAM',
-                          style: RText.sans(
-                              size: 10.5,
-                              weight: FontWeight.w700,
-                              color: RColors.gold,
-                              letterSpacing: 1.1)),
-                      const SizedBox(height: 12),
-                      const DeveloperInfo(
-                        name: 'Raffaele Montella',
-                        asset: 'assets/team/team_leader.jpg',
-                        role: 'Team leader',
+                        ],
                       ),
-                      const SizedBox(height: 10),
-                      const DeveloperInfo(
-                        name: 'Carmine Coppola',
-                        asset: 'assets/team/cc.jpeg',
-                        role: 'Developer',
-                      ),
-                      const SizedBox(height: 26),
-                      InkWell(
-                        onTap: () =>
-                            _openIssueReportSheet(authenticatedUser, versionApp),
-                        borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: RColors.card,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: RColors.line),
-                            boxShadow: RColors.shadow,
-                          ),
-                          child: Row(
+                      // Testata compatta: logo a sinistra, nome e versione a
+                      // destra, poi le informazioni rapide dell'ateneo.
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
                               Container(
-                                width: 44,
-                                height: 44,
+                                width: 64,
+                                height: 64,
+                                padding: const EdgeInsets.all(11),
                                 decoration: BoxDecoration(
-                                  color: RColors.azzurroPale,
-                                  borderRadius: BorderRadius.circular(13),
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.20),
+                                  ),
                                 ),
-                                child: const Icon(Icons.email_outlined,
-                                    color: RColors.azzurroDeep, size: 20),
+                                child: Image.asset('assets/logoWhite.png'),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                        AppLocalizations.of(context)
-                                            .translate('contact'),
-                                        style: RText.fraunces(
-                                            size: 14,
-                                            weight: FontWeight.w600)),
-                                    const SizedBox(height: 2),
-                                    Text(_supportEmail,
-                                        style: RText.sans(
-                                            size: 11,
-                                            color: RColors.inkSoft)),
+                                    const Text(
+                                      'UNIVERSIT\u00c0 DEGLI STUDI DI NAPOLI',
+                                      style: TextStyle(
+                                        fontSize: 8.5,
+                                        letterSpacing: 1.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'app@Uniparthenope',
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.16),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        'versione $versionApp',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
-                              const Icon(Icons.chevron_right_rounded,
-                                  size: 18, color: RColors.inkSoft),
                             ],
                           ),
-                        ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              _infoChip(Icons.school_outlined, 'Ateneo',
+                                  'Parthenope'),
+                              const SizedBox(width: 10),
+                              _infoChip(Icons.verified_outlined, 'Stato',
+                                  'Ufficiale'),
+                            ],
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                SizedBox(height: MediaQuery.paddingOf(context).bottom + 90),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: AppColors.primaryColor.withValues(alpha: 0.10),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 18,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(
+                                Icons.groups_rounded,
+                                color: AppColors.primaryColor,
+                                size: 24,
+                              ),
+                              SizedBox(width: 10),
+                              Text(
+                                'Team',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primaryDarkColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          ..._buildDeveloperInfoList(),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 22, horizontal: 22),
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FBFF),
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(
+                        color: AppColors.primaryColor.withValues(alpha: 0.10),
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black12,
+                          blurRadius: 16,
+                          offset: Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            gradient: AppColors.blueGradient,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: IconButton(
+                            icon: const Icon(Icons.email_outlined,
+                                color: Colors.white, size: 28),
+                            onPressed: () {
+                              _openIssueReportSheet(
+                                authenticatedUser,
+                                versionApp,
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          AppLocalizations.of(context).translate('contact'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            color: AppColors.primaryDarkColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _supportEmail,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textColor.withValues(alpha: 0.9),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+                ],
+              ),
             ),
-          ),
-          bottomNavigationBar: RNavBar(
-            current: null,
-            onTap: (tab) => handleRNavTap(context, null, tab),
-          ),
-        );
+            bottomNavigationBar: const BottomNavBarComponent(),
+          );
+        } else if (snapshot.hasError) {
+          return const Scaffold(
+            body: Center(child: Text('Error loading app version')),
+          );
+        } else {
+          return const Center(child: CircularProgressIndicator());
+        }
       },
     );
+  }
+
+  /// Piccolo riquadro informativo usato nella testata blu.
+  Widget _infoChip(IconData icona, String etichetta, String valore) =>
+      Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          ),
+          child: Row(
+            children: [
+              Icon(icona, size: 17, color: Colors.white70),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      etichetta.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 8,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white60,
+                      ),
+                    ),
+                    Text(
+                      valore,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  List<Widget> _buildDeveloperInfoList() {
+    final developers = [
+      {
+        'name': 'Raffaele Montella',
+        'asset': 'assets/team/team_leader.jpg',
+        'role': 'Team leader'
+      },
+      {
+        'name': 'Carmine Coppola',
+        'asset': 'assets/team/cc.jpeg',
+        'role': 'Developer'
+      },
+    ];
+
+    List<Widget> developerInfoList = [];
+    for (var i = 0; i < developers.length; i++) {
+      developerInfoList.add(DeveloperInfo(
+        name: developers[i]['name']!,
+        asset: developers[i]['asset']!,
+        role: developers[i]['role']!,
+      ));
+      if (i < developers.length - 1) {
+        developerInfoList.add(const SizedBox(height: 12));
+        developerInfoList.add(
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 8.0),
+            child: Divider(
+              color: AppColors.primaryColor.withValues(alpha: 0.12),
+              thickness: 1,
+            ),
+          ),
+        );
+        developerInfoList.add(const SizedBox(height: 12));
+      }
+    }
+    return developerInfoList;
   }
 
   Future<void> _openIssueReportSheet(
@@ -220,9 +402,15 @@ class _InfoAppPageState extends State<InfoAppPage> {
                 constraints: const BoxConstraints(maxWidth: 640),
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: RColors.parchment,
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: RColors.shadow,
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primaryDarkColor.withValues(alpha: 0.18),
+                      blurRadius: 28,
+                      offset: const Offset(0, 14),
+                    ),
+                  ],
                 ),
                 child: SingleChildScrollView(
                   child: Column(
@@ -233,30 +421,33 @@ class _InfoAppPageState extends State<InfoAppPage> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          gradient: RColors.heroGradient,
-                          borderRadius: BorderRadius.circular(18),
+                          gradient: AppColors.blueGradient,
+                          borderRadius: BorderRadius.circular(20),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               localizations.translate('report_problem_title'),
-                              style: RText.fraunces(
-                                  size: 17,
-                                  weight: FontWeight.w600,
-                                  color: Colors.white),
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             Text(
                               localizations.translate('report_problem_subtitle'),
-                              style: RText.sans(
-                                  size: 12,
-                                  color: Colors.white.withValues(alpha: 0.85)),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.white.withValues(alpha: 0.9),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       _buildReportField(
                         controller: titleController,
                         label: localizations.translate('problem_title_label'),
@@ -302,22 +493,27 @@ class _InfoAppPageState extends State<InfoAppPage> {
                         items: [
                           DropdownMenuItem(
                             value: 'low',
-                            child: Text(localizations.translate('severity_low')),
+                            child: Text(
+                              localizations.translate('severity_low'),
+                            ),
                           ),
                           DropdownMenuItem(
                             value: 'medium',
-                            child:
-                                Text(localizations.translate('severity_medium')),
+                            child: Text(
+                              localizations.translate('severity_medium'),
+                            ),
                           ),
                           DropdownMenuItem(
                             value: 'high',
-                            child:
-                                Text(localizations.translate('severity_high')),
+                            child: Text(
+                              localizations.translate('severity_high'),
+                            ),
                           ),
                           DropdownMenuItem(
                             value: 'blocking',
                             child: Text(
-                                localizations.translate('severity_blocking')),
+                              localizations.translate('severity_blocking'),
+                            ),
                           ),
                         ],
                         onChanged: (value) {
@@ -333,10 +529,9 @@ class _InfoAppPageState extends State<InfoAppPage> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        activeThumbColor: RColors.azzurroDeep,
+                        activeThumbColor: AppColors.primaryColor,
                         title: Text(
                           localizations.translate('include_technical_details'),
-                          style: RText.sans(size: 13, color: RColors.ink),
                         ),
                         value: includeTechnicalDetails,
                         onChanged: (value) {
@@ -345,7 +540,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
                           );
                         },
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -353,16 +548,12 @@ class _InfoAppPageState extends State<InfoAppPage> {
                             onPressed: () => Navigator.of(sheetContext).pop(),
                             child: Text(
                               localizations.translate('cancel'),
-                              style: RText.sans(
-                                  size: 13,
-                                  weight: FontWeight.w700,
-                                  color: RColors.inkSoft),
                             ),
                           ),
                           const SizedBox(width: 8),
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: RColors.azzurroDeep,
+                              backgroundColor: AppColors.primaryColor,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 18,
@@ -371,7 +562,6 @@ class _InfoAppPageState extends State<InfoAppPage> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              elevation: 0,
                             ),
                             onPressed: () async {
                               if (titleController.text.trim().isEmpty ||
@@ -379,8 +569,9 @@ class _InfoAppPageState extends State<InfoAppPage> {
                                 ScaffoldMessenger.of(this.context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      localizations
-                                          .translate('fill_required_fields'),
+                                      localizations.translate(
+                                        'fill_required_fields',
+                                      ),
                                     ),
                                   ),
                                 );
@@ -405,8 +596,9 @@ class _InfoAppPageState extends State<InfoAppPage> {
                                 Navigator.of(sheetContext).pop();
                               }
                             },
-                            child:
-                                Text(localizations.translate('send_report')),
+                            child: Text(
+                              localizations.translate('send_report'),
+                            ),
                           ),
                         ],
                       ),
@@ -433,21 +625,21 @@ class _InfoAppPageState extends State<InfoAppPage> {
   }) {
     return InputDecoration(
       labelText: label,
-      labelStyle: RText.sans(size: 12.5, color: RColors.azzurroDeep),
-      prefixIcon: icon == null ? null : Icon(icon, color: RColors.azzurroDeep),
+      labelStyle: const TextStyle(color: AppColors.primaryColor),
+      prefixIcon: icon == null ? null : Icon(icon, color: AppColors.primaryColor),
       filled: true,
-      fillColor: RColors.card,
+      fillColor: const Color(0xFFF6FAFF),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: RColors.line),
+        borderSide: BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: RColors.line),
+        borderSide: BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
       ),
       focusedBorder: const OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),
-        borderSide: BorderSide(color: RColors.azzurroDeep, width: 1.4),
+        borderSide: BorderSide(color: AppColors.primaryColor, width: 1.4),
       ),
     );
   }
@@ -463,7 +655,6 @@ class _InfoAppPageState extends State<InfoAppPage> {
       controller: controller,
       minLines: minLines,
       maxLines: maxLines,
-      style: RText.sans(size: 13, color: RColors.ink),
       decoration: _reportDecoration(context, label, icon: icon),
     );
   }
@@ -649,22 +840,23 @@ class DeveloperInfo extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: RColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RColors.line),
-        boxShadow: RColors.shadow,
+        color: const Color(0xFFF8FBFF),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: AppColors.primaryColor.withValues(alpha: 0.08),
+        ),
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(2.5),
+            padding: const EdgeInsets.all(3),
             decoration: const BoxDecoration(
+              gradient: AppColors.blueGradient,
               shape: BoxShape.circle,
-              border: Border.fromBorderSide(
-                  BorderSide(color: RColors.gold, width: 1.5)),
             ),
             child: CircleAvatar(
-              radius: 30,
+              radius: 34,
               backgroundImage: AssetImage(asset),
             ),
           ),
@@ -673,21 +865,32 @@ class DeveloperInfo extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name,
-                    style: RText.fraunces(size: 14.5, weight: FontWeight.w600)),
-                const SizedBox(height: 6),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryDarkColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
-                    color: RColors.azzurroPale,
+                    color: AppColors.primaryColor.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text(role,
-                      style: RText.sans(
-                          size: 10.5,
-                          weight: FontWeight.w700,
-                          color: RColors.azzurroDeep)),
+                  child: Text(
+                    role,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.primaryColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),

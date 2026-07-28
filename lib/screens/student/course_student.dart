@@ -1,493 +1,476 @@
-import 'package:appuniparthenope/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/model/studentService/exam_data.dart';
 import 'package:appuniparthenope/model/studentService/student_course_data.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
-import '../../theme/redesign_colors.dart';
-import '../../theme/redesign_text.dart';
-import '../../utilityFunctions/student_utils_function.dart';
-import '../../widget/custom_loading_indicator.dart';
-import '../../widget/redesign/hero_header.dart';
-import '../../widget/redesign/r_nav_router.dart';
-import '../../widget/redesign/r_navbar.dart';
+import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
+import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
+import 'package:appuniparthenope/widget/student_design.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+/// Riga del piano di studi: unisce il corso con il suo stato (voto/superamento)
+/// e con il semestre ricavato dalla lista esami.
+class VoceCorso {
+  final String nome;
+  final String codice;
+  final double cfu;
+  final int anno;
+  final int semestre; // 1, 2 oppure 0 = annuale / non definito
+  final bool superata;
+  final double? voto;
+  final bool lode;
+
+  const VoceCorso({
+    required this.nome,
+    required this.codice,
+    required this.cfu,
+    required this.anno,
+    required this.semestre,
+    required this.superata,
+    required this.voto,
+    required this.lode,
+  });
+}
+
+/// Schermata "Piano dei corsi": anello CFU, metriche, tab dinamiche per anno
+/// (1..N, quindi anche 4 e 5 anno) e card corso divise per semestre.
 class CourseStudentPage extends StatefulWidget {
   const CourseStudentPage({super.key});
 
   @override
-  State<CourseStudentPage> createState() => _CourseStudentState();
+  State<CourseStudentPage> createState() => _CourseStudentPageState();
 }
 
-class _CourseStudentState extends State<CourseStudentPage> {
-  int _selectedIndex = 0;
-  bool _isLoadingStatus = false;
-  bool _statusLoadCompleted = false;
-  bool _coursesRequested = false;
+class _CourseStudentPageState extends State<CourseStudentPage> {
+  int _annoScelto = 1;
+  bool _annoInizializzato = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await _ensureCoursesLoaded();
-      _loadCourseStatus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _carica();
     });
   }
 
-  /// Il piano di studi non viene più precaricato altrove (era la vecchia
-  /// griglia servizi della Home, rimossa nel redesign): se manca, lo
-  /// richiede questa stessa pagina.
-  Future<void> _ensureCoursesLoaded() async {
-    if (_coursesRequested) return;
-    final examProvider = Provider.of<ExamDataProvider>(context, listen: false);
-    if (examProvider.allCourseStudent != null) return;
+  /// Scarica piano di studi, esami (per i semestri) e stato dei corsi.
+  Future<void> _carica() async {
+    final user = context.read<AuthProvider>().authenticatedUser?.user;
+    if (user == null) return;
 
-    _coursesRequested = true;
-    final authenticatedUser =
-        Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
-    if (authenticatedUser == null) return;
-    await StudentUtils.allCourseStudent(context, authenticatedUser.user);
-  }
+    await StudentUtils.allCourseStudent(context, user);
+    if (!mounted) return;
 
-  Future<void> _loadCourseStatus() async {
-    if (_isLoadingStatus) return;
-
-    setState(() {
-      _isLoadingStatus = true;
-      _statusLoadCompleted = false;
-    });
-
-    try {
-      final authenticatedUser =
-          Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
-      final allCourseInfo =
-          Provider.of<ExamDataProvider>(context, listen: false)
-              .allCourseStudent;
-
-      if (authenticatedUser != null &&
-          allCourseInfo != null &&
-          allCourseInfo.isNotEmpty) {
-        await StudentUtils.allStatusCourse(
-          context,
-          authenticatedUser.user,
-          allCourseInfo,
-        );
-      }
-    } catch (_) {
-      return;
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoadingStatus = false;
-          _statusLoadCompleted = true;
-        });
-      }
+    if (context.read<ExamDataProvider>().allExamStudent == null) {
+      await StudentUtils.fetchDataAndUpdateStats(context, user);
+      if (!mounted) return;
     }
+
+    final corsi = context.read<ExamDataProvider>().allCourseStudent ?? [];
+    if (corsi.isEmpty) return;
+    await StudentUtils.allStatusCourse(context, user, corsi);
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final examProvider = Provider.of<ExamDataProvider>(context);
-    final allCourseInfo = examProvider.allCourseStudent;
-    final allStatusCoursesMap = examProvider.statusCoursesMap;
+  String _chiave(String? codice, String? nome) {
+    final c = (codice ?? '').trim();
+    return c.isNotEmpty ? c.toUpperCase() : (nome ?? '').trim().toLowerCase();
+  }
 
-    if (!_isLoadingStatus &&
-        allCourseInfo != null &&
-        allCourseInfo.isNotEmpty &&
-        allStatusCoursesMap == null &&
-        !_statusLoadCompleted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _loadCourseStatus();
-        }
-      });
+  /// Ricava il semestre da una descrizione testuale ("Primo Semestre", "II").
+  int _semestreDa(String? valore) {
+    final v = (valore ?? '').toLowerCase().trim();
+    if (v.isEmpty) return 0;
+    if (v.contains('annual')) return 0;
+    if (v.contains('2') || v.contains('second') || v.startsWith('ii')) return 2;
+    if (v.contains('1') || v.contains('prim') || v.startsWith('i')) return 1;
+    return 0;
+  }
+
+  List<VoceCorso> _voci(
+    List<CourseInfo> corsi,
+    Map<String, StatusCourse> stati,
+    List<ExamData> esami,
+  ) {
+    // I semestri arrivano dalla lista esami: e' l'unica sorgente che li espone.
+    final semestri = <String, int>{};
+    for (final e in esami) {
+      var sem = _semestreDa(e.semestre);
+      if (sem == 0) sem = _semestreDa(e.semestreDes);
+      if (sem != 0) semestri[_chiave(e.codice, e.nome)] = sem;
     }
-  }
 
-  double _calculateYearCfu(List<CourseInfo> courses) {
-    return courses.fold<double>(0, (total, course) => total + course.cfu);
+    return corsi.map((c) {
+      final codice = c.codice.trim();
+      final stato = stati[codice.isEmpty ? 'ad:${c.adId}' : codice];
+      final superata = stato != null &&
+          (stato.voto != null ||
+              stato.stato.toLowerCase().contains('super') ||
+              stato.tipo.toLowerCase().contains('ido'));
+      var semestre = semestri[_chiave(c.codice, c.nome)] ?? 0;
+      if (semestre == 0) {
+        semestre = _semestreDa(c.semestreDes);
+        if (semestre == 0) semestre = _semestreDa(c.semestre);
+      }
+      return VoceCorso(
+        nome: c.nome,
+        codice: codice,
+        cfu: c.cfu,
+        anno: c.annoId <= 0 ? 1 : c.annoId,
+        semestre: semestre,
+        superata: superata,
+        voto: stato?.voto,
+        lode: (stato?.lode ?? 0) >= 1,
+      );
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final allCourseInfo =
-        Provider.of<ExamDataProvider>(context).allCourseStudent;
-    final courseLoadError =
-        Provider.of<ExamDataProvider>(context).courseLoadError;
-    final allStatusCoursesMap =
-        Provider.of<ExamDataProvider>(context).statusCoursesMap;
-    final pianoId = Provider.of<ExamDataProvider>(context).pianoId;
+    final provider = context.watch<ExamDataProvider>();
+    final auth = context.watch<AuthProvider>();
+    final career = auth.selectedCareer ?? const <String, dynamic>{};
+    final corsi = provider.allCourseStudent;
 
-    final selectedCareer =
-        Provider.of<AuthProvider>(context, listen: false).selectedCareer;
+    final tutte = _voci(
+      corsi ?? <CourseInfo>[],
+      provider.statusCoursesMap ?? <String, StatusCourse>{},
+      provider.allExamStudent ?? <ExamData>[],
+    );
 
-    if (selectedCareer == null) {
-      return Scaffold(
-        backgroundColor: RColors.parchment,
-        body: Center(
-          child: Text(
-              AppLocalizations.of(context).translate('not_selected_career')),
-        ),
-        bottomNavigationBar: RNavBar(
-          current: null,
-          onTap: (tab) => handleRNavTap(context, null, tab),
-        ),
-      );
+    // Anni disponibili: dal piano di studi e dalla durata legale del corso,
+    // cosi vengono mostrati anche 4 e 5 anno quando la facolta' li prevede.
+    final dettaglio = career['dettaglioTratto'];
+    final durata = dettaglio is Map
+        ? int.tryParse((dettaglio['durataAnni'] ?? '').toString()) ?? 0
+        : 0;
+    final anniDati = tutte.map((v) => v.anno).where((a) => a > 0).toSet();
+    final annoDaiCorsi =
+        anniDati.isEmpty ? 0 : anniDati.reduce((a, b) => a > b ? a : b);
+    // La durata legale del corso comanda: su una triennale non compaiono mai
+    // il 4° o il 5° anno, anche se il piano contiene insegnamenti fuori anno.
+    var annoMassimo = durata > 0
+        ? (annoDaiCorsi > 0 && annoDaiCorsi < durata ? annoDaiCorsi : durata)
+        : annoDaiCorsi;
+    if (annoMassimo <= 0) annoMassimo = 1;
+    if (annoMassimo > 6) annoMassimo = 6;
+    final anni = [for (var a = 1; a <= annoMassimo; a++) a];
+
+    // Al primo caricamento il tab si posiziona sull'anno di corso corrente.
+    if (!_annoInizializzato && tutte.isNotEmpty) {
+      final annoCorso = dettaglio is Map
+          ? int.tryParse((dettaglio['annoCorso'] ?? '').toString()) ?? 0
+          : 0;
+      if (annoCorso > 0 && annoCorso <= annoMassimo) _annoScelto = annoCorso;
+      _annoInizializzato = true;
     }
+    if (_annoScelto > annoMassimo) _annoScelto = annoMassimo;
 
-    final durataAnni =
-        selectedCareer['dettaglioTratto']['durataAnni'] as int? ?? 3;
+    // Gli insegnamenti con anno oltre la durata legale confluiscono
+    // nell'ultimo anno previsto, invece di generare tab inesistenti.
+    final dellAnno = tutte
+        .where((v) => _annoScelto == annoMassimo
+            ? v.anno >= _annoScelto
+            : v.anno == _annoScelto)
+        .toList();
+    final cfuAnno = dellAnno.fold<double>(0, (s, v) => s + v.cfu);
+    final cfuFatti =
+        dellAnno.where((v) => v.superata).fold<double>(0, (s, v) => s + v.cfu);
+    final superati = dellAnno.where((v) => v.superata).length;
+    final inCorso = dellAnno.length - superati;
+    final pct = cfuAnno > 0 ? (cfuFatti / cfuAnno).clamp(0.0, 1.0) : 0.0;
 
-    if (pianoId == null) {
-      return Scaffold(
-        backgroundColor: RColors.parchment,
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+    final now = DateTime.now();
+    final inizio = now.month >= 9 ? now.year : now.year - 1;
+    final aa = dettaglio is Map && dettaglio['aaIscrId'] != null
+        ? '${dettaglio['aaIscrId']}/${((int.tryParse(dettaglio['aaIscrId'].toString()) ?? inizio) + 1) % 100}'
+        : '$inizio/${((inizio + 1) % 100).toString().padLeft(2, '0')}';
+
+    return StudentFrame(
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            StudentHero(
+              eyebrow: 'Percorso di studi',
+              title: 'Piano dei corsi',
+              bottomSpace: 40,
+              // La freccia riporta al pannello "Menu".
+              onBack: () => studentBackToMenu(context),
+            ),
+
+            // ------------- dock: anello CFU + metriche -------------
+            StudentDock(
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const Icon(Icons.menu_book_outlined,
-                      size: 44, color: RColors.gold),
-                  const SizedBox(height: 14),
-                  Text(
-                    AppLocalizations.of(context)
-                        .translate('error_loading_courses'),
-                    textAlign: TextAlign.center,
-                    style: RText.fraunces(size: 15, weight: FontWeight.w600),
+                  StudentRing(
+                    percent: pct.toDouble(),
+                    value: cfuAnno.toInt().toString(),
+                    label: 'CFU',
+                    color: AppColors.primaryColor,
+                    size: 92,
+                  ),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$_annoScelto\u00b0 anno accademico',
+                          style: displayStyle(
+                            size: 17,
+                            weight: FontWeight.w700,
+                            color: AppColors.primaryDarkColor,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${(career['cdsDes'] ?? 'Corso di laurea')} \u00b7 $aa',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            height: 1.3,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.inkSoft,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            _metrica('${dellAnno.length}', 'Corsi'),
+                            const SizedBox(width: 16),
+                            _metrica('$superati', 'Superati'),
+                            const SizedBox(width: 16),
+                            _metrica('$inCorso', 'In corso'),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-        ),
-        bottomNavigationBar: RNavBar(
-          current: null,
-          onTap: (tab) => handleRNavTap(context, null, tab),
-        ),
-      );
-    }
 
-    final coursesByYear = <int, List<CourseInfo>>{
-      for (var y = 1; y <= durataAnni; y++) y: <CourseInfo>[],
-    };
-    if (allCourseInfo != null) {
-      for (var course in allCourseInfo) {
-        final year = course.annoId > durataAnni ? durataAnni : course.annoId;
-        coursesByYear.putIfAbsent(year, () => []).add(course);
-      }
-    }
-
-    final years = coursesByYear.keys.toList()..sort();
-    if (!years.contains(_selectedIndex + 1) && years.isNotEmpty) {
-      _selectedIndex = years.first - 1;
-    }
-    final selectedYear = _selectedIndex + 1;
-    final selectedCourses = coursesByYear[selectedYear] ?? const [];
-    final totalSelectedYearCfu = _calculateYearCfu(selectedCourses);
-
-    Widget courseContent;
-    if (allCourseInfo != null && !_isLoadingStatus && _statusLoadCompleted) {
-      courseContent = selectedCourses.isEmpty
-          ? _EmptyYear(year: selectedYear)
-          : Column(
-              children: [
-                for (final course in selectedCourses)
-                  _CourseRow(
-                    course: course,
-                    status: allStatusCoursesMap?[_courseStatusKey(course)]
-                        ?.stato,
-                  ),
-              ],
-            );
-    } else if ((courseLoadError ?? '')
-        .toLowerCase()
-        .contains('payload corsi inconsistente')) {
-      courseContent = Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: RColors.card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: RColors.line),
-        ),
-        child: Text(
-          'Lista corsi non valida ricevuta dal server. Riprova più tardi.',
-          textAlign: TextAlign.center,
-          style: RText.sans(
-              size: 12.5, weight: FontWeight.w700, color: RColors.coral),
-        ),
-      );
-    } else {
-      courseContent = const Padding(
-        padding: EdgeInsets.only(top: 40),
-        child: Center(
-          child: CustomLoadingIndicator(
-            text: 'Caricamento corsi…',
-            myColor: RColors.azzurroDeep,
-          ),
-        ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: RColors.parchment,
-      extendBody: true,
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            RHeroHeader(
-              eyebrow: 'Percorso di studi',
-              title: 'Piano di studi',
-              onBack: () => Navigator.of(context).maybePop(),
-            ),
-            Transform.translate(
-              offset: const Offset(0, -20),
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 20),
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: RColors.card,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: RColors.shadow,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: RColors.azzurroPale,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.menu_book_rounded,
-                          color: RColors.azzurroDeep, size: 19),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('$selectedYear° anno accademico',
-                              style: RText.fraunces(
-                                  size: 15, weight: FontWeight.w600)),
-                          Text(
-                            (selectedCareer['cdsDes'] ?? '').toString(),
-                            style: RText.sans(
-                                size: 10.5,
-                                weight: FontWeight.w600,
-                                color: RColors.inkSoft),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _CorsiStat(n: '${selectedCourses.length}', l: 'Corsi'),
-                    const SizedBox(width: 14),
-                    _CorsiStat(
-                        n: totalSelectedYearCfu % 1 == 0
-                            ? totalSelectedYearCfu.toInt().toString()
-                            : totalSelectedYearCfu.toStringAsFixed(1),
-                        l: 'CFU'),
-                  ],
-                ),
-              ),
-            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      for (final y in years)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: _YearChip(
-                            label: '$y°',
-                            active: y == selectedYear,
-                            onTap: () =>
-                                setState(() => _selectedIndex = y - 1),
-                          ),
-                        ),
-                    ],
+                  // ------------- tab anno dinamiche 1..N -------------
+                  StudentTabs(
+                    items: [for (final a in anni) '$a\u00b0 anno'],
+                    selected: (_annoScelto - 1).clamp(0, anni.length - 1),
+                    onChanged: (i) => setState(() => _annoScelto = anni[i]),
                   ),
-                  const SizedBox(height: 16),
-                  courseContent,
-                  SizedBox(height: MediaQuery.paddingOf(context).bottom + 90),
+                  const SizedBox(height: 20),
+
+                  if (corsi == null)
+                    const SizedBox(height: 300, child: StudentLoading())
+                  else if (dellAnno.isEmpty)
+                    const StudentEmpty(
+                        'Nessun insegnamento previsto per questo anno')
+                  else
+                    ..._sezioni(dellAnno),
                 ],
               ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: RNavBar(
-        current: null,
-        onTap: (tab) => handleRNavTap(context, null, tab),
-      ),
     );
   }
-}
 
-String _courseStatusKey(CourseInfo course) {
-  final codice = course.codice.trim();
-  if (codice.isNotEmpty) return codice;
-  return 'ad:${course.adId}';
-}
-
-class _CorsiStat extends StatelessWidget {
-  final String n;
-  final String l;
-  const _CorsiStat({required this.n, required this.l});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(n,
-            style: RText.fraunces(
-                size: 16, weight: FontWeight.w700, color: RColors.azzurroDeep)),
-        Text(l.toUpperCase(),
-            style: RText.sans(
-                size: 8,
-                weight: FontWeight.w700,
-                color: RColors.inkSoft,
-                letterSpacing: 0.5)),
-      ],
-    );
-  }
-}
-
-class _YearChip extends StatelessWidget {
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _YearChip(
-      {required this.label, required this.active, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(11),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
-        decoration: BoxDecoration(
-          color: active ? RColors.azzurroDeep : RColors.card,
-          borderRadius: BorderRadius.circular(11),
-          border: Border.all(
-              color: active ? RColors.azzurroDeep : RColors.line),
-        ),
-        child: Text(label,
-            style: RText.sans(
-                size: 12.5,
-                weight: FontWeight.w700,
-                color: active ? Colors.white : RColors.inkSoft)),
-      ),
-    );
-  }
-}
-
-class _EmptyYear extends StatelessWidget {
-  final int year;
-  const _EmptyYear({required this.year});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: RColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: RColors.line),
-      ),
-      child: Column(
+  /// Metrica del dock: numero serif + etichetta maiuscola.
+  Widget _metrica(String numero, String etichetta) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.school_outlined, size: 34, color: RColors.inkSoft),
-          const SizedBox(height: 12),
-          Text('Nessun corso per il $year° anno.',
-              textAlign: TextAlign.center,
-              style: RText.sans(size: 12.5, color: RColors.inkSoft)),
+          Text(
+            numero,
+            style: displayStyle(
+              size: 18,
+              weight: FontWeight.w700,
+              color: AppColors.primaryDarkColor,
+              height: 1,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            etichetta.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 8.5,
+              letterSpacing: .8,
+              fontWeight: FontWeight.w800,
+              color: AppColors.inkFaint,
+            ),
+          ),
         ],
-      ),
-    );
+      );
+
+  /// Sezioni per semestre (1, 2 e insegnamenti annuali).
+  List<Widget> _sezioni(List<VoceCorso> voci) {
+    final blocchi = <Widget>[];
+
+    void aggiungi(String titolo, List<VoceCorso> items) {
+      if (items.isEmpty) return;
+      blocchi.add(_intestazione(titolo));
+      for (final v in items) {
+        blocchi.add(Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _cardCorso(v),
+        ));
+      }
+      blocchi.add(const SizedBox(height: 10));
+    }
+
+    aggiungi('1\u00b0 semestre', voci.where((v) => v.semestre == 1).toList());
+    aggiungi('2\u00b0 semestre', voci.where((v) => v.semestre == 2).toList());
+
+    final altri = voci.where((v) => v.semestre != 1 && v.semestre != 2).toList();
+    // Se nessun corso ha il semestre, si evita l'intestazione inutile.
+    if (altri.length == voci.length) {
+      for (final v in altri) {
+        blocchi.add(Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _cardCorso(v),
+        ));
+      }
+    } else {
+      aggiungi('Annuali', altri);
+    }
+
+    return blocchi;
   }
-}
 
-class _CourseRow extends StatelessWidget {
-  final CourseInfo course;
-  final String? status;
+  /// Intestazione di sezione: testo maiuscolo grigio + linea orizzontale.
+  Widget _intestazione(String titolo) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(
+          children: [
+            Text(
+              titolo.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 10.5,
+                letterSpacing: 1.4,
+                fontWeight: FontWeight.w800,
+                color: AppColors.inkFaint,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Divider(
+                  height: 1, thickness: 1, color: AppColors.lineColor),
+            ),
+          ],
+        ),
+      );
 
-  const _CourseRow({required this.course, required this.status});
-
-  bool get _isPassed =>
-      (status ?? '').toLowerCase().contains('super');
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = _isPassed ? RColors.sage : RColors.gold;
-    final bg = _isPassed ? RColors.sageSoft : RColors.goldPale;
+  /// Card corso: quadrato CFU colorato, titolo serif, codice e chip di stato.
+  Widget _cardCorso(VoceCorso v) {
+    final superata = v.superata;
+    final chip = superata
+        ? (v.voto != null
+            ? 'Superata \u00b7 ${v.lode ? '30L' : v.voto!.toInt()}'
+            : 'Superata')
+        : 'Frequentata';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: RColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RColors.line),
-        gradient: LinearGradient(
-          colors: [bg, RColors.card],
-          stops: const [0, 0.65],
-        ),
+        color: superata ? const Color(0xFFF4F9F6) : Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.lineColor),
+        boxShadow: studentShadowSm,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: accent,
-              borderRadius: BorderRadius.circular(12),
-            ),
+            width: 58,
+            height: 58,
             alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: superata ? kLodeGreen : AppColors.primaryColor,
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('${course.cfu.toInt()}',
-                    style: RText.fraunces(
-                        size: 15, weight: FontWeight.w700, color: Colors.white)),
-                Text('CFU',
-                    style: RText.sans(
-                        size: 7,
-                        weight: FontWeight.w700,
-                        color: Colors.white,
-                        letterSpacing: 0.4)),
+                Text(
+                  v.cfu.toInt().toString(),
+                  style: displayStyle(
+                    size: 20,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'CFU',
+                  style: TextStyle(
+                    fontSize: 8,
+                    letterSpacing: .8,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(course.nome,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: RText.fraunces(size: 13.5, weight: FontWeight.w600)),
-                const SizedBox(height: 5),
+                Text(
+                  v.nome,
+                  style: displayStyle(
+                    size: 15,
+                    weight: FontWeight.w700,
+                    color: AppColors.primaryDarkColor,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
-                    Text('# ${course.codice}',
-                        style: RText.sans(size: 10, color: RColors.inkSoft)),
-                    const SizedBox(width: 10),
-                    Text(
-                      status ??
-                          AppLocalizations.of(context)
-                              .translate('state_not_available'),
-                      style: RText.sans(
-                          size: 10, weight: FontWeight.w700, color: accent),
+                    if (v.codice.isNotEmpty) ...[
+                      Flexible(
+                        child: Text(
+                          v.codice,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.inkFaint,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: superata
+                            ? AppColors.greenPale
+                            : AppColors.primaryPaleColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        chip,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: superata
+                              ? kLodeGreen
+                              : AppColors.primaryDarkColor,
+                        ),
+                      ),
                     ),
                   ],
                 ),

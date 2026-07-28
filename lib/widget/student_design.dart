@@ -1,0 +1,1375 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:appuniparthenope/main.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+
+/// Design system fedele al prototipo HTML "version2 design" (frame 390x844).
+///
+/// Token 1:1 con il CSS del prototipo:
+///   --ink #16283D  --ink-soft #5F7288  --ink-faint #93A2B4
+///   --blue #4A8FBE --blue-deep #1B4D72 --blue-pale #E3F1FA --blue-mid #BEE2F6
+///   --green #35785A --green-pale #E3F2EA --green-mid #A8D6C1
+///   --coral #D2564B --coral-pale #FBE7E5
+///   --canvas #F5FAFD --card #FFFFFF --line #E4ECF3
+const double studentFrameWidth = 390;
+const double studentFrameHeight = 844;
+
+const Color kGreenMid = Color(0xFFA8D6C1);
+const Color kCoralPale = Color(0xFFF5E1DC);
+
+// Token del mockup "pergamena e oro" (all-screen.html)
+const Color kGold = Color(0xFF1B4D72);
+const Color kGoldSoft = Color(0xFFC9DCEA);
+const Color kGoldPale = Color(0xFFE4EEF6);
+const Color kSage = Color(0xFF3F7A5C);
+const Color kSageSoft = Color(0xFFDFEAE3);
+const Color kCoral = Color(0xFFC2564B);
+const Color kCoralSoft = Color(0xFFF5E1DC);
+const Color kParchment = Color(0xFFFFFFFF);
+const Color kLodeGreen = Color(0xFF2E5F45);
+
+/// `--shadow: 0 1px 2px rgba(22,40,61,.05), 0 14px 30px -16px rgba(22,40,61,.30)`
+const List<BoxShadow> studentShadow = [
+  BoxShadow(color: Color(0x0D173F60), blurRadius: 2, offset: Offset(0, 1)),
+  BoxShadow(
+    color: Color(0x4D173F60),
+    blurRadius: 30,
+    spreadRadius: -16,
+    offset: Offset(0, 14),
+  ),
+];
+
+/// `--shadow-sm: 0 1px 2px rgba(22,40,61,.04), 0 6px 14px -10px rgba(22,40,61,.22)`
+const List<BoxShadow> studentShadowSm = [
+  BoxShadow(color: Color(0x0A173F60), blurRadius: 2, offset: Offset(0, 1)),
+  BoxShadow(
+    color: Color(0x38173F60),
+    blurRadius: 14,
+    spreadRadius: -10,
+    offset: Offset(0, 6),
+  ),
+];
+
+/// `linear-gradient(168deg, #12405F 0%, var(--blue-deep) 45%, var(--blue) 100%)`
+const LinearGradient studentHeroGradient = LinearGradient(
+  begin: Alignment(-0.14, -1),
+  end: Alignment(0.14, 1),
+  colors: [AppColors.primaryDarkColor, AppColors.primaryColor],
+);
+
+/// Font "Fraunces" del prototipo: serif per i numeri e i titoli.
+const String kDisplayFont = 'serif';
+
+TextStyle displayStyle({
+  double size = 16.5,
+  FontWeight weight = FontWeight.w700,
+  Color color = AppColors.inkColor,
+  double? height,
+  double? letterSpacing,
+}) =>
+    TextStyle(
+      fontFamily: kDisplayFont,
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+      height: height,
+      letterSpacing: letterSpacing,
+    );
+
+// ---------------------------------------------------------------------------
+// Frame
+// ---------------------------------------------------------------------------
+
+/// Dissolvenza del contenuto sotto la navbar: 0 = nessuna dissolvenza,
+/// 1 = il contenuto sparisce sfumando dietro la barra, che resta fissa.
+final ValueNotifier<double> studentContentFade = ValueNotifier<double>(0);
+
+/// Converte le date dell'API/Esse3 (ISO, dd/MM/yyyy, dd-MM-yyyy, yyyy/MM/dd)
+/// in DateTime; restituisce null se il valore non e' interpretabile.
+DateTime? parseStudentDate(Object? valore) {
+  if (valore == null) return null;
+  if (valore is DateTime) return valore;
+  final testo = valore.toString().trim();
+  if (testo.isEmpty) return null;
+
+  final diretta = DateTime.tryParse(testo);
+  if (diretta != null) return diretta;
+
+  final match = RegExp(
+    r'^(\d{1,4})[/\-.](\d{1,2})[/\-.](\d{1,4})(?:[ T](\d{1,2}):(\d{2}))?',
+  ).firstMatch(testo);
+  if (match == null) return null;
+
+  final a = int.tryParse(match.group(1) ?? '');
+  final b = int.tryParse(match.group(2) ?? '');
+  final c = int.tryParse(match.group(3) ?? '');
+  if (a == null || b == null || c == null) return null;
+
+  final ora = int.tryParse(match.group(4) ?? '') ?? 0;
+  final minuti = int.tryParse(match.group(5) ?? '') ?? 0;
+
+  // yyyy/MM/dd oppure dd/MM/yyyy.
+  if (a > 31) return DateTime(a, b, c, ora, minuti);
+  final anno = c < 100 ? 2000 + c : c;
+  return DateTime(anno, b, a, ora, minuti);
+}
+
+class StudentFrame extends StatefulWidget {
+  final Widget child;
+  final Widget? bottomNavigationBar;
+  final Color backgroundColor;
+
+  const StudentFrame({
+    super.key,
+    required this.child,
+    this.bottomNavigationBar,
+    this.backgroundColor = AppColors.canvasColor,
+  });
+
+  @override
+  State<StudentFrame> createState() => _StudentFrameState();
+}
+
+class _StudentFrameState extends State<StudentFrame> {
+  /// Fascia inferiore in cui il contenuto sfuma prima di finire sotto la
+  /// navbar, che resta invece fissa e piena.
+  static const double _bandHeight = 120;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => studentContentFade.value = 0,
+    );
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollUpdateNotification ||
+        notification is ScrollEndNotification) {
+      final metrics = notification.metrics;
+      if (metrics.axis != Axis.vertical) return false;
+      final quota = (metrics.pixels / 60).clamp(0.0, 1.0);
+      if ((quota - studentContentFade.value).abs() > 0.01) {
+        studentContentFade.value = quota.toDouble();
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final contenuto = NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: SizedBox.expand(child: widget.child),
+    );
+
+    return Scaffold(
+      backgroundColor: widget.backgroundColor,
+      extendBody: true,
+      body: widget.bottomNavigationBar == null
+          ? contenuto
+          : LayoutBuilder(
+              builder: (context, vincoli) {
+                final altezza = vincoli.maxHeight;
+                final inizio =
+                    ((altezza - _bandHeight) / altezza).clamp(0.0, 1.0);
+                return ValueListenableBuilder<double>(
+                  valueListenable: studentContentFade,
+                  builder: (context, quota, child) => ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (rect) => LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white,
+                        Colors.white,
+                        Colors.white.withValues(alpha: 1 - (quota * .85)),
+                        Colors.white.withValues(alpha: 1 - quota),
+                      ],
+                      stops: [
+                        0,
+                        inizio,
+                        (inizio + (1 - inizio) * .55).clamp(0.0, 1.0),
+                        1,
+                      ],
+                    ).createShader(rect),
+                    child: child,
+                  ),
+                  child: contenuto,
+                );
+              },
+            ),
+      bottomNavigationBar: widget.bottomNavigationBar,
+    );
+  }
+}
+
+/// Padding inferiore per i contenuti scrollabili: nel CSS `.content` ha
+/// `padding: 22px 20px 104px` per non finire sotto la navbar flottante.
+const EdgeInsets studentContentPadding = EdgeInsets.fromLTRB(20, 22, 20, 118);
+
+// ---------------------------------------------------------------------------
+// Hero (`.hero`, `.hero-glow`, `.hero-skyline`, `.eyebrow`, `.hero h1`)
+// ---------------------------------------------------------------------------
+
+class StudentHero extends StatelessWidget {
+  final String eyebrow;
+  final String title;
+  final double height;
+  final bool back;
+  final Widget? trailing;
+  final Widget? child;
+
+  /// Spazio sotto il titolo: nel prototipo `.hero-space` vale 32px e serve a
+  /// far scendere il `.dock` sopra il bordo del gradiente.
+  final double bottomSpace;
+
+  /// Spazio tra la riga superiore (back / foto) e il blocco saluto + titolo.
+  final double titleGap;
+
+  /// Spazio sopra la riga superiore (sotto la status bar).
+  final double topSpace;
+
+  /// Azione personalizzata del bottone indietro.
+  final VoidCallback? onBack;
+
+  const StudentHero({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    this.height = 176,
+    this.back = true,
+    this.trailing,
+    this.child,
+    this.bottomSpace = 32,
+    this.titleGap = 12,
+    this.topSpace = 6,
+    this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(minHeight: height),
+      decoration: const BoxDecoration(gradient: studentHeroGradient),
+      child: Stack(
+        children: [
+          const Positioned(right: -60, top: -100, child: _HeroGlow()),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 106,
+            child: Opacity(
+              opacity: .11,
+              child: CustomPaint(painter: StudentSkylinePainter()),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(22, topSpace, 22, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (back || trailing != null)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (back) StudentBackButton(onTap: onBack),
+                        const Spacer(),
+                        if (trailing != null) trailing!,
+                      ],
+                    ),
+                  SizedBox(height: titleGap),
+                  Text(
+                    eyebrow.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      letterSpacing: 1.7,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryMidColor,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    title,
+                    style: displayStyle(
+                      size: 25,
+                      weight: FontWeight.w600,
+                      color: Colors.white,
+                      height: 1.15,
+                    ),
+                  ),
+                  if (child != null) ...[const SizedBox(height: 12), child!],
+                  SizedBox(height: bottomSpace),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroGlow extends StatelessWidget {
+  const _HeroGlow();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 230,
+        height: 230,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [Color(0x59BEE2F6), Color(0x00BEE2F6)],
+            stops: [0.0, 0.7],
+          ),
+        ),
+      );
+}
+
+/// `.back` — cerchio 34px translucido con freccia.
+class StudentBackButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  const StudentBackButton({super.key, this.onTap});
+
+  /// Ritorno garantito: se non c'e' nulla da chiudere si torna alla home.
+  static void indietro(BuildContext context) {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushNamedAndRemoveUntil('/homePage', (r) => false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap ?? () => StudentBackButton.indietro(context),
+        child: Container(
+          width: 34,
+          height: 34,
+          margin: const EdgeInsets.only(top: 8),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: .16),
+            border: Border.all(color: Colors.white.withValues(alpha: .22)),
+          ),
+          child: const Icon(Icons.arrow_back_ios_new_rounded,
+              size: 15, color: Colors.white),
+        ),
+      );
+}
+
+/// Skyline di Napoli del prototipo: stessa polilinea dell'SVG `.hero-skyline`,
+/// disegnata in stroke bianco su viewBox 390x106.
+class StudentSkylinePainter extends CustomPainter {
+  const StudentSkylinePainter();
+
+  static const List<List<double>> _points = [
+    [0, 106], [0, 62], [20, 62], [20, 46], [40, 46], [40, 62], [60, 62],
+    [60, 26], [62, 26], [62, 62], [90, 62], [90, 79], [120, 79], [120, 36],
+    [150, 36], [150, 79], [180, 79], [180, 53], [182, 53], [182, 79],
+    [210, 79], [210, 16], [212, 16], [212, 79], [250, 79], [250, 62],
+    [280, 62], [280, 40], [310, 40], [310, 62], [340, 62], [340, 75],
+    [370, 75], [370, 48], [390, 48], [390, 106],
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final sx = size.width / 390.0;
+    final sy = size.height / 106.0;
+    final path = Path();
+    for (var i = 0; i < _points.length; i++) {
+      final p = _points[i];
+      final dx = p[0] * sx;
+      final dy = p[1] * sy;
+      if (i == 0) {
+        path.moveTo(dx, dy);
+      } else {
+        path.lineTo(dx, dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = Colors.white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Onda della Student Card (`.t-wave`): curve identiche all'SVG del prototipo.
+class StudentWavePainter extends CustomPainter {
+  final Color fill;
+  final Color stroke;
+  const StudentWavePainter({
+    this.fill = AppColors.canvasColor,
+    this.stroke = AppColors.primaryMidColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 390.0;
+    final sy = size.height / 62.0;
+    Offset p(double x, double y) => Offset(x * sx, y * sy);
+
+    final wave = Path()
+      ..moveTo(p(0, 30).dx, p(0, 30).dy)
+      ..cubicTo(p(60, 2).dx, p(60, 2).dy, p(100, 2).dx, p(100, 2).dy,
+          p(140, 30).dx, p(140, 30).dy)
+      ..cubicTo(p(175, 52).dx, p(175, 52).dy, p(215, 52).dx, p(215, 52).dy,
+          p(250, 26).dx, p(250, 26).dy)
+      ..cubicTo(p(290, -2).dx, p(290, -2).dy, p(335, 0).dx, p(335, 0).dy,
+          p(390, 22).dx, p(390, 22).dy);
+
+    final filled = Path.from(wave)
+      ..lineTo(p(390, 62).dx, p(390, 62).dy)
+      ..lineTo(p(0, 62).dx, p(0, 62).dy)
+      ..close();
+
+    canvas.drawPath(filled, Paint()..color = fill);
+    canvas.drawPath(
+      wave,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..color = stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant StudentWavePainter oldDelegate) =>
+      oldDelegate.fill != fill || oldDelegate.stroke != stroke;
+}
+
+/// `.seal` / `.t-seal` / `.sv-seal`: cerchio con la "P" in Fraunces.
+class StudentSeal extends StatelessWidget {
+  final double size;
+  final Color color;
+  const StudentSeal({super.key, this.size = 70, this.color = Colors.white});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: color == Colors.white
+                ? AppColors.primaryMidColor.withValues(alpha: .75)
+                : color,
+            width: 1.5,
+          ),
+        ),
+        child: Text(
+          'P',
+          style: displayStyle(
+            size: size * .41,
+            weight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+      );
+}
+
+// ---------------------------------------------------------------------------
+// Card, dock, list
+// ---------------------------------------------------------------------------
+
+/// `.dock`: card bianca che risale di 24px sopra l'hero.
+class StudentDock extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  const StudentDock({super.key, required this.child, this.padding = EdgeInsets.zero});
+
+  @override
+  Widget build(BuildContext context) => Transform.translate(
+        offset: const Offset(0, -24),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            width: double.infinity,
+            padding: padding,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: studentShadow,
+            ),
+            child: child,
+          ),
+        ),
+      );
+}
+
+/// `.card` — bianco, bordo `--line`, radius 18, shadow-sm.
+class StudentCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  final Color color;
+  final double radius;
+  final Color? borderColor;
+  final List<BoxShadow> shadow;
+
+  const StudentCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.color = Colors.white,
+    this.radius = 18,
+    this.borderColor,
+    this.shadow = studentShadowSm,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: padding,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: borderColor ?? AppColors.lineColor),
+          boxShadow: shadow,
+        ),
+        child: child,
+      );
+}
+
+/// `.list` — contenitore bianco con righe divise da 1px `--line`.
+class StudentListCard extends StatelessWidget {
+  final List<Widget> children;
+  const StudentListCard({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) {
+        rows.add(const Divider(height: 1, thickness: 1, color: AppColors.lineColor));
+      }
+      rows.add(children[i]);
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.lineColor),
+        boxShadow: studentShadowSm,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: rows),
+    );
+  }
+}
+
+/// `.row` — badge + testo + trailing.
+class StudentRow extends StatelessWidget {
+  final Widget leading;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  const StudentRow({
+    super.key,
+    required this.leading,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            children: [
+              leading,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkColor,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty)
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            ],
+          ),
+        ),
+      );
+}
+
+/// `.badge` — quadrato 38px con voto/idoneità.
+class StudentBadge extends StatelessWidget {
+  final String text;
+  final Color background;
+  final Color foreground;
+  final bool dashed;
+  final double fontSize;
+
+  const StudentBadge(
+    this.text, {
+    super.key,
+    this.background = AppColors.greenColor,
+    this.foreground = Colors.white,
+    this.dashed = false,
+    this.fontSize = 13,
+  });
+
+  factory StudentBadge.grade(double? voto, {bool lode = false}) {
+    if (lode) {
+      return const StudentBadge('30L',
+          background: Color(0xFF22543D), fontSize: 11);
+    }
+    if (voto == null) {
+      return const StudentBadge('—',
+          background: Colors.white,
+          foreground: AppColors.primaryDarkColor,
+          dashed: true,
+          fontSize: 9);
+    }
+    return StudentBadge(voto.toInt().toString());
+  }
+
+  /// Badge per gli esami con sola idoneita'.
+  factory StudentBadge.idoneita() => const StudentBadge('\u2013',
+      background: AppColors.lineColor,
+      foreground: AppColors.inkFaint,
+      fontSize: 15);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(12),
+          border: dashed
+              ? Border.all(color: AppColors.primaryMidColor, width: 1.5)
+              : null,
+        ),
+        child: Text(
+          text,
+          style: displayStyle(
+              size: fontSize, weight: FontWeight.w700, color: foreground),
+        ),
+      );
+}
+
+/// `.pill`
+class StudentPill extends StatelessWidget {
+  final String text;
+  final bool green;
+  final bool coral;
+  final IconData? icon;
+
+  const StudentPill(this.text,
+      {super.key, this.green = false, this.coral = false, this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = coral
+        ? kCoralPale
+        : green
+            ? AppColors.greenPale
+            : AppColors.primaryPaleColor;
+    final fg = coral
+        ? AppColors.errorColor
+        : green
+            ? AppColors.greenColor
+            : AppColors.primaryDarkColor;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 10, color: fg),
+            const SizedBox(width: 5),
+          ],
+          Text(text,
+              style: TextStyle(
+                  fontSize: 10, fontWeight: FontWeight.w700, color: fg)),
+        ],
+      ),
+    );
+  }
+}
+
+/// `.sect` — titolo Fraunces + link maiuscolo.
+class StudentSectionTitle extends StatelessWidget {
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+  const StudentSectionTitle(this.title, {super.key, this.action, this.onAction});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Text(title,
+                  style: displayStyle(size: 16.5, weight: FontWeight.w600)),
+            ),
+            if (action != null)
+              GestureDetector(
+                onTap: onAction,
+                child: Text(
+                  action!.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    letterSpacing: .55,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDarkColor,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+}
+
+/// `.ring` — anello conic-gradient con valore al centro.
+class StudentRing extends StatelessWidget {
+  final double percent; // 0..1
+  final String value;
+  final String label;
+  final Color color;
+  final double size;
+
+  const StudentRing({
+    super.key,
+    required this.percent,
+    required this.value,
+    required this.label,
+    this.color = AppColors.greenColor,
+    this.size = 78,
+  });
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _RingPainter(percent.clamp(0.0, 1.0), color),
+          child: Center(
+            child: Container(
+              width: size * .77,
+              height: size * .77,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                  color: Colors.white, shape: BoxShape.circle),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(value,
+                      style: displayStyle(size: 19, weight: FontWeight.w700)),
+                  const SizedBox(height: 3),
+                  Text(
+                    label.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 8,
+                      letterSpacing: .7,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.inkSoft,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _RingPainter extends CustomPainter {
+  final double percent;
+  final Color color;
+  const _RingPainter(this.percent, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawArc(rect, 0, 6.28318, true,
+        Paint()..color = AppColors.primaryPaleColor);
+    canvas.drawArc(rect, -1.5708, 6.28318 * percent, true, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter oldDelegate) =>
+      oldDelegate.percent != percent || oldDelegate.color != color;
+}
+
+/// `.kv` — chiave a sinistra, valore Fraunces a destra.
+class StudentKv extends StatelessWidget {
+  final String label;
+  final String value;
+  final String? suffix;
+  final bool divider;
+
+  const StudentKv(this.label, this.value,
+      {super.key, this.suffix, this.divider = true});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(
+          border: divider
+              ? const Border(bottom: BorderSide(color: AppColors.lineColor))
+              : null,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.inkSoft)),
+            ),
+            Text(value,
+                style: displayStyle(size: 14.5, weight: FontWeight.w700)),
+            if (suffix != null)
+              Text(suffix!,
+                  style: displayStyle(
+                      size: 9.5,
+                      weight: FontWeight.w600,
+                      color: AppColors.inkFaint)),
+          ],
+        ),
+      );
+}
+
+/// `.seg` — segmented control a due o più voci.
+class StudentSegmented extends StatelessWidget {
+  final List<String> items;
+  final int selected;
+  final ValueChanged<int>? onChanged;
+  const StudentSegmented(
+      {super.key, required this.items, required this.selected, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.lineColor),
+          boxShadow: studentShadowSm,
+        ),
+        child: Row(
+          children: List.generate(items.length, (i) {
+            final active = i == selected;
+            return Expanded(
+              child: GestureDetector(
+                onTap: onChanged == null ? null : () => onChanged!(i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.primaryDarkColor : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    items[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: active ? Colors.white : AppColors.inkSoft,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      );
+}
+
+/// `.tabs` — chip rettangolari con bordo.
+class StudentTabs extends StatelessWidget {
+  final List<String> items;
+  final int selected;
+  final ValueChanged<int>? onChanged;
+  const StudentTabs(
+      {super.key, required this.items, required this.selected, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: List.generate(items.length, (i) {
+            final active = i == selected;
+            return Padding(
+              padding: EdgeInsets.only(right: i == items.length - 1 ? 0 : 7),
+              child: GestureDetector(
+                onTap: onChanged == null ? null : () => onChanged!(i),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: active ? AppColors.primaryDarkColor : Colors.white,
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                        color: active
+                            ? AppColors.primaryDarkColor
+                            : AppColors.lineColor),
+                  ),
+                  child: Text(
+                    items[i],
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: active ? Colors.white : AppColors.inkSoft,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      );
+}
+
+/// `.note` — callout azzurro con icona.
+class StudentNote extends StatelessWidget {
+  final String text;
+  final String? bold;
+  final IconData icon;
+  const StudentNote(this.text,
+      {super.key, this.bold, this.icon = Icons.info_outline_rounded});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.primaryPaleColor,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 16, color: AppColors.primaryDarkColor),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (bold != null)
+                      TextSpan(
+                        text: '$bold ',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.inkColor),
+                      ),
+                    TextSpan(text: text),
+                  ],
+                ),
+                style: const TextStyle(
+                    fontSize: 11, height: 1.5, color: AppColors.inkSoft),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// `.qa-item` — scorciatoia quadrata della home.
+class StudentQuickAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool green;
+
+  const StudentQuickAction(
+      {super.key,
+      required this.icon,
+      required this.label,
+      this.onTap,
+      this.green = false});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: AppColors.lineColor),
+            boxShadow: studentShadowSm,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color:
+                      green ? AppColors.greenPale : AppColors.primaryPaleColor,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon,
+                    size: 18,
+                    color: green
+                        ? AppColors.greenColor
+                        : AppColors.primaryDarkColor),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: const TextStyle(
+                    fontSize: 9.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkColor),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// `.id-strip` — tre celle separate da linee verticali (dock della home).
+class StudentIdStrip extends StatelessWidget {
+  final List<List<String>> cells; // [label, value]
+  const StudentIdStrip({super.key, required this.cells});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+        child: Row(
+          children: [
+            for (var i = 0; i < cells.length; i++) ...[
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      cells[i][0].toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        letterSpacing: .8,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      cells[i][1],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: displayStyle(size: 17, weight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+              if (i != cells.length - 1)
+                Container(width: 1, height: 34, color: AppColors.lineColor),
+            ],
+          ],
+        ),
+      );
+}
+
+/// `.next-card` — card gradiente del prossimo appello.
+class StudentNextCard extends StatelessWidget {
+  final String eyebrow;
+  final String title;
+  final String day;
+  final String month;
+  final String line1;
+  final String line2;
+  final String? action;
+  final VoidCallback? onAction;
+
+  const StudentNextCard({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    required this.day,
+    required this.month,
+    required this.line1,
+    required this.line2,
+    this.action,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment(-0.5, -1),
+            end: Alignment(0.5, 1),
+            colors: [Color(0xFF14496C), Color(0xFF3D82B2)],
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: studentShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              eyebrow.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 9.5,
+                letterSpacing: 1.3,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primaryMidColor,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: displayStyle(
+                    size: 17, weight: FontWeight.w600, color: Colors.white)),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 54,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .14),
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: .22)),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(day,
+                          style: displayStyle(
+                              size: 19,
+                              weight: FontWeight.w700,
+                              color: Colors.white,
+                              height: 1)),
+                      Text(
+                        month.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          letterSpacing: .7,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(line1,
+                          style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white)),
+                      const SizedBox(height: 2),
+                      Text(line2,
+                          maxLines: 2,
+                          style: TextStyle(
+                              fontSize: 11,
+                              height: 1.5,
+                              color: Colors.white.withValues(alpha: .8))),
+                    ],
+                  ),
+                ),
+                if (action != null) ...[
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: onAction,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(11)),
+                      child: Text(action!,
+                          style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryDarkColor)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      );
+}
+
+/// `.switch` — toggle verde del selettore carriera.
+class StudentSwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  const StudentSwitch({super.key, required this.value, this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 38,
+          height: 22,
+          padding: const EdgeInsets.all(2),
+          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+          decoration: BoxDecoration(
+            color: value ? AppColors.greenColor : AppColors.lineColor,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: .25),
+                    blurRadius: 3,
+                    offset: const Offset(0, 1)),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+// ---------------------------------------------------------------------------
+// Avatar / stati
+// ---------------------------------------------------------------------------
+
+ImageProvider<Object> studentProfileProvider(String? value) {
+  if (value == null || value.trim().isEmpty) {
+    return const AssetImage('assets/user_profile_default.jpg');
+  }
+  if (kIsWeb) return NetworkImage(value);
+  return FileImage(File(value));
+}
+
+class StudentProfileAvatar extends StatelessWidget {
+  final String? image;
+  final double radius;
+  final bool yellowRing;
+  const StudentProfileAvatar(
+      {super.key, this.image, this.radius = 26, this.yellowRing = false});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.all(yellowRing ? 3 : 2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: yellowRing ? .85 : .7),
+            width: 2,
+          ),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: .2),
+                blurRadius: 16,
+                offset: const Offset(0, 6)),
+          ],
+        ),
+        child: CircleAvatar(
+          radius: radius,
+          backgroundColor: const Color(0xFFCFE6F5),
+          backgroundImage: studentProfileProvider(image),
+        ),
+      );
+}
+
+class StudentEmpty extends StatelessWidget {
+  final String text;
+  const StudentEmpty(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => StudentCard(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 22),
+          child: Center(
+            child: Text(text,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 12, height: 1.4, color: AppColors.inkSoft)),
+          ),
+        ),
+      );
+}
+
+class StudentLoading extends StatelessWidget {
+  const StudentLoading({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: CircularProgressIndicator(
+            color: AppColors.primaryColor, strokeWidth: 3),
+      );
+}
+
+/// Sfondo "vetro" usato dalla navbar: blur + saturazione come nel CSS
+/// `backdrop-filter: blur(22px) saturate(180%)`.
+class StudentGlass extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  const StudentGlass({super.key, required this.child, this.radius = 30});
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: child,
+        ),
+      );
+}

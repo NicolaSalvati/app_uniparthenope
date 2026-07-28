@@ -120,7 +120,8 @@ class ApiCheckExamService {
   final String baseUrl = "https://api.uniparthenope.it";
   static const int _max500Attempts = 3;
   static const Duration _retryDelay = Duration(milliseconds: 350);
-  static const int _maxConcurrentCourseRequests = 6;
+  /// Gli appelli vengono richiesti in parallelo a blocchi di 3 insegnamenti.
+  static const int _maxConcurrentCourseRequests = 3;
 
   /// Ottiene tutti gli appelli disponibili per gli esami dello studente
   ///

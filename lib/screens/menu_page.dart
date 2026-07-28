@@ -57,7 +57,7 @@ class MenuPage extends StatelessWidget {
                     label: 'Sedi e Servizi',
                     subtitle: 'Campus, contatti, informazioni sull\'Ateneo',
                     onTap: () => Navigator.pushNamed(
-                        context, AppRoutes.universityServices),
+                        context, AppRoutes.campusServices),
                   ),
                   _MenuItem(
                     icon: Icons.info_outline_rounded,

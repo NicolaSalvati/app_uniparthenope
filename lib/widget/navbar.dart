@@ -12,11 +12,15 @@ class NavbarComponent extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     this.role,
     this.showBackButton = true,
+    this.onBack,
   });
 
   final String title = 'Università degli studi di Napoli Parthenope';
   final String? role;
   final bool showBackButton;
+
+  /// Azione personalizzata della freccia indietro (usata dai sottomenu).
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +49,8 @@ class NavbarComponent extends StatelessWidget implements PreferredSizeWidget {
           ? IconButton(
               color: Colors.white,
               icon: const Icon(Icons.arrow_back),
-              onPressed: () {
+              onPressed: onBack ??
+                  () {
                 // Controlla il valore di role e naviga di conseguenza
                 if (role == 'PTA') {
                   Navigator.pushReplacement(
