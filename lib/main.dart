@@ -1,7 +1,9 @@
 import 'package:appuniparthenope/app_localizations.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/core/service_locator.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
+import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
 import 'package:appuniparthenope/provider/professor_provider.dart';
 import 'package:appuniparthenope/provider/taxes_provider.dart';
@@ -34,12 +36,14 @@ void main() async {
   // Barra di navigazione di sistema Android nascosta: l'app usa la propria
   // navbar. Se l'utente la richiama con un gesto dal bordo, la barra di
   // sistema torna a nascondersi da sola dopo circa 5 secondi.
+  // (Portato dal branch di redesign di un contributore, repo locale
+  // app_uniparthenope non su git, lib/main.dart.)
   await SystemChrome.setEnabledSystemUIMode(
     SystemUiMode.manual,
     overlays: [SystemUiOverlay.top],
   );
-  SystemChrome.setSystemUIChangeCallback((sovrapposizioniVisibili) async {
-    if (!sovrapposizioniVisibili) return;
+  SystemChrome.setSystemUIChangeCallback((overlaysVisible) async {
+    if (!overlaysVisible) return;
     await Future.delayed(const Duration(seconds: 5));
     await SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.manual,
@@ -68,6 +72,7 @@ void main() async {
         ChangeNotifierProvider(create: (context) => WeatherDataProvider()),
         ChangeNotifierProvider(create: (context) => TaxesDataProvider()),
         ChangeNotifierProvider(create: (context) => RoomsProvider()),
+        ChangeNotifierProvider(create: (context) => BottomNavBarProvider()),
         ChangeNotifierProvider(create: (context) => UpdateProvider()),
       ],
       child: const MyApp(),
@@ -105,21 +110,26 @@ class MyApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        // All'apertura si va dritti al login: la schermata blu con il logo
-        // bianco è quella di lancio nativa (unica, nessun doppione).
         home: const LoginForm(),
-        // La dimensione dei caratteri di sistema non altera il layout:
-        // l'app mantiene le proprie proporzioni su ogni dispositivo.
+        // La dimensione dei caratteri di sistema non altera il layout: le
+        // schermate del redesign hanno misure fisse pensate per il mockup
+        // approvato. Portato dal branch di redesign di un contributore
+        // (repo locale app_uniparthenope non su git, lib/main.dart) — è un
+        // compromesso di accessibilità consapevole: chi ha impostato un
+        // testo di sistema più grande non lo vedrà riflesso in app.
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.noScaling),
+          data:
+              MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
           child: child!,
         ),
-        // Scorrimento con rimbalzo morbido, identico su iOS e Android
-        scrollBehavior: const _ScorrimentoUniforme(),
+        // Scorrimento con rimbalzo morbido, identico su iOS e Android.
+        scrollBehavior: const _UniformScrollBehavior(),
         theme: ThemeData(
-          fontFamily: 'Inter',
-          // Transizioni tra pagine in stile iOS su entrambe le piattaforme
+          // Public Sans di default per qualsiasi testo che non passi
+          // esplicitamente per RText (bottoni, campi, dialoghi di sistema):
+          // altrimenti ricade sul font di sistema, diverso dal mockup.
+          textTheme: GoogleFonts.publicSansTextTheme(),
+          // Transizioni tra pagine in stile iOS su entrambe le piattaforme.
           pageTransitionsTheme: const PageTransitionsTheme(
             builders: {
               TargetPlatform.android: CupertinoPageTransitionsBuilder(),
@@ -146,10 +156,12 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// Scorrimento uniforme su tutte le piattaforme: fisica con rimbalzo
-/// morbido in stile iOS e nessun bagliore di overscroll su Android.
-class _ScorrimentoUniforme extends ScrollBehavior {
-  const _ScorrimentoUniforme();
+/// Scorrimento uniforme su tutte le piattaforme: fisica con rimbalzo morbido
+/// in stile iOS e nessun bagliore di overscroll su Android.
+/// Portato dal branch di redesign di un contributore (repo locale
+/// app_uniparthenope non su git, lib/main.dart).
+class _UniformScrollBehavior extends ScrollBehavior {
+  const _UniformScrollBehavior();
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>

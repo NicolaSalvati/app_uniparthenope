@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../theme/redesign_colors.dart';
+import '../theme/redesign_text.dart';
+
 class UpdateDialog extends StatelessWidget {
   final String currentVersion;
   final String newVersion;
@@ -34,83 +37,116 @@ class UpdateDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Row(
-        children: [
-          Icon(Icons.system_update, color: Colors.blue),
-          SizedBox(width: 8),
-          Text('Aggiornamento disponibile'),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Hai un aggiornamento da fare. Aggiorna l\'app.',
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.grey[100],
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: RColors.card,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: RColors.shadow,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Text(
-                  'Versione attuale: $currentVersion',
-                  style: Theme.of(context).textTheme.bodySmall,
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: RColors.azzurroPale,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.system_update_rounded,
+                      color: RColors.azzurroDeep, size: 21),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Nuova versione: $newVersion',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(fontWeight: FontWeight.bold),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('Aggiornamento disponibile',
+                      style:
+                          RText.fraunces(size: 16, weight: FontWeight.w600)),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-          if (releaseNotes.isNotEmpty) ...[
+            const SizedBox(height: 16),
             Text(
-              'Note di rilascio:',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              "È disponibile una nuova versione dell'app.",
+              style: RText.sans(size: 13, color: RColors.ink),
             ),
-            const SizedBox(height: 6),
-            SizedBox(
-              height: 80,
-              child: SingleChildScrollView(
-                child: Text(
-                  releaseNotes,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: RColors.parchment,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Versione attuale: $currentVersion',
+                      style: RText.sans(size: 11.5, color: RColors.inkSoft)),
+                  const SizedBox(height: 4),
+                  Text('Nuova versione: $newVersion',
+                      style: RText.sans(
+                          size: 11.5,
+                          weight: FontWeight.w700,
+                          color: RColors.azzurroDeep)),
+                ],
               ),
             ),
+            if (releaseNotes.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text('Note di rilascio',
+                  style:
+                      RText.sans(size: 11, weight: FontWeight.w700, color: RColors.gold)),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 80,
+                child: SingleChildScrollView(
+                  child: Text(releaseNotes,
+                      style: RText.sans(size: 12, color: RColors.inkSoft)),
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      onDismiss?.call();
+                    },
+                    child: Text('Più tardi',
+                        style: RText.sans(
+                            size: 13, weight: FontWeight.w700, color: RColors.inkSoft)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _launchUpdate,
+                    icon: const Icon(Icons.download_rounded, size: 17),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: RColors.azzurroDeep,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    label: Text('Aggiorna ora',
+                        style: RText.sans(size: 13, weight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
           ],
-        ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-            onDismiss?.call();
-          },
-          child: const Text('Più tardi'),
-        ),
-        ElevatedButton.icon(
-          onPressed: _launchUpdate,
-          icon: const Icon(Icons.download),
-          label: const Text('Aggiorna ora'),
-        ),
-      ],
     );
   }
 }

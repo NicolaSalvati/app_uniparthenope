@@ -22,12 +22,14 @@ import 'screens/student/fees_student.dart';
 import 'screens/teacher/classroom_teachers.dart';
 import 'screens/teacher/course_teachers.dart';
 import 'screens/teacher/events_teachers.dart';
+import 'screens/university_services_page.dart';
 
 class AppRoutes {
   static const String loginPage = '/loginPage';
   static const String infoAppPage = '/infoAppPage';
   static const String qrCodePage = '/qrCodePage';
   static const String watherPage = '/watherPage';
+  static const String universityServices = '/universityServices';
 
   //Role
   static const String home = '/homePage';
@@ -60,6 +62,7 @@ class AppRoutes {
     loginPage: (context) => const LoginForm(),
     infoAppPage: (context) => const InfoAppPage(),
     qrCodePage: (context) => const PersonalCardPage(),
+    universityServices: (context) => const UniversityServicesPage(),
 
     //Role
     homePTA: (context) => const PTAHomePage(),
@@ -92,10 +95,32 @@ class AppRoutes {
 
   static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
     if (settings.name == home) {
-      // Transizione classica di sistema, senza animazioni personalizzate.
-      return MaterialPageRoute(
+      return PageRouteBuilder(
         settings: settings,
-        builder: (context) => const HomePage(),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const HomePage(),
+        transitionDuration: const Duration(milliseconds: 320),
+        reverseTransitionDuration: const Duration(milliseconds: 240),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+
+          final slide = Tween<Offset>(
+            begin: const Offset(0, 0.05),
+            end: Offset.zero,
+          ).animate(curved);
+
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: slide,
+              child: child,
+            ),
+          );
+        },
       );
     }
 

@@ -1,87 +1,180 @@
+import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
 import 'package:appuniparthenope/widget/logout_dialog_confirm.dart';
-import 'package:appuniparthenope/widget/navbar_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dart:ui';
 
-/// Barra di navigazione inferiore per il personale tecnico-amministrativo.
-///
-/// Tre voci: Home, Biblioteca e Menu. L'uscita dall'account sta nel
-/// pannello Menu, cosi' non puo' essere toccata per errore.
 class BottomNavBarPTAComponent extends StatelessWidget {
   const BottomNavBarPTAComponent({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return NavbarShell(
-      voci: [
-        NavbarVoce(
-          etichetta: 'Home',
-          iconaInattiva: Icons.home_outlined,
-          iconaAttiva: Icons.home_rounded,
-          rotte: const ['/homePTA'],
-          onTap: () => _sostituisciRotta(context, '/homePTA'),
+    final navigationProvider = Provider.of<BottomNavBarProvider>(context);
+    final examDataProvider =
+        Provider.of<ExamDataProvider>(context, listen: false);
+    final currentIndex = navigationProvider.currentIndex;
+
+    final items = [
+      {
+        'icon': Icons.home_rounded,
+        'label': 'Home',
+        'color': AppColors.primaryColor
+      },
+      {
+        'icon': Icons.logout_rounded,
+        'label': 'Logout',
+        'color': AppColors.errorColor
+      },
+    ];
+
+    return Container(
+      margin: const EdgeInsets.all(16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(35),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            height: 70,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: 0.15),
+                  Colors.white.withValues(alpha: 0.05),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(35),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.2),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 30,
+                  spreadRadius: 0,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: List.generate(items.length, (index) {
+                final item = items[index];
+                final isSelected = index == currentIndex;
+                final itemColor = item['color'] as Color;
+
+                return Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      navigationProvider.updateIndex(index);
+                      _handleNavigation(context, index, examDataProvider);
+                    },
+                    child: Container(
+                      color: Colors.transparent,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 400),
+                          curve: Curves.easeInOutCubicEmphasized,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 8),
+                          decoration: BoxDecoration(
+                            gradient: isSelected
+                                ? LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      itemColor.withValues(alpha: 0.3),
+                                      itemColor.withValues(alpha: 0.2),
+                                    ],
+                                  )
+                                : null,
+                            borderRadius: BorderRadius.circular(25),
+                            border: isSelected
+                                ? Border.all(
+                                    color: Colors.white.withValues(alpha: 0.4),
+                                    width: 1.5,
+                                  )
+                                : null,
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: itemColor.withValues(alpha: 0.15),
+                                      blurRadius: 20,
+                                      spreadRadius: 0,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: AnimatedScale(
+                            scale: isSelected ? 1.0 : 0.85,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOutCubic,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  item['icon'] as IconData,
+                                  color:
+                                      isSelected ? itemColor : Colors.grey[400],
+                                  size: 28,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  item['label'] as String,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                    color: isSelected
+                                        ? itemColor
+                                        : Colors.grey[400],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
         ),
-        NavbarVoce(
-          etichetta: 'Biblioteca',
-          iconaInattiva: Icons.local_library_outlined,
-          iconaAttiva: Icons.local_library_rounded,
-          rotte: const [
-            '/libraryPage',
-            '/registrationLibrary',
-            '/viewAllAccessLibrary',
-          ],
-          onTap: () => _apriRotta(context, '/libraryPage'),
-        ),
-        NavbarVoce(
-          etichetta: 'Menu',
-          iconaInattiva: Icons.menu_rounded,
-          iconaAttiva: Icons.menu_rounded,
-          eMenu: true,
-          onTap: () => _apriMenu(context),
-        ),
-      ],
+      ),
     );
   }
 
-  /// Pannello con le funzioni secondarie del personale
-  void _apriMenu(BuildContext context) {
-    final contestoPagina = context;
-    mostraMenuNavbar(
-      context: contestoPagina,
-      voci: [
-        MenuVoce(
-          icona: Icons.info_outline_rounded,
-          etichetta: 'Informazioni sull\'app',
-          onTap: () => _apriRotta(contestoPagina, '/infoAppPage'),
-        ),
-        MenuVoce(
-          icona: Icons.logout_rounded,
-          etichetta: 'Esci',
-          eUscita: true,
-          onTap: () {
-            // Svuota le prenotazioni in memoria prima dell'uscita
-            Provider.of<ExamDataProvider>(contestoPagina, listen: false)
-                .clearReservations();
-            showDialog(
-              context: contestoPagina,
-              builder: (_) => const LogoutConfirmationDialog(),
-            );
+  void _handleNavigation(
+      BuildContext context, int index, ExamDataProvider examDataProvider) {
+    switch (index) {
+      case 0:
+        _replaceIfNeeded(context, '/homePTA');
+        break;
+      case 1:
+        examDataProvider.clearReservations();
+        showDialog(
+          context: context,
+          builder: (BuildContext context) {
+            return const LogoutConfirmationDialog();
           },
-        ),
-      ],
-    );
+        );
+        break;
+    }
   }
 
-  /// Apre la rotta solo se non e' gia' quella corrente
-  void _apriRotta(BuildContext context, String rotta) {
-    if (ModalRoute.of(context)?.settings.name == rotta) return;
-    Navigator.pushNamed(context, rotta);
-  }
+  void _replaceIfNeeded(BuildContext context, String routeName) {
+    if (ModalRoute.of(context)?.settings.name == routeName) {
+      return;
+    }
 
-  /// Sostituisce la rotta corrente (usato per la Home)
-  void _sostituisciRotta(BuildContext context, String rotta) {
-    if (ModalRoute.of(context)?.settings.name == rotta) return;
-    Navigator.pushReplacementNamed(context, rotta);
+    Navigator.pushReplacementNamed(context, routeName);
   }
 }

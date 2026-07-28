@@ -103,7 +103,6 @@ class _ClassroomTeacherPageState extends State<ClassroomTeacherPage> {
           ),
         ),
       ),
-      extendBody: true,
       bottomNavigationBar: authenticatedUser.user.grpDes == 'Docenti'
           ? const BottomNavBarProfComponent()
           : const BottomNavBarPTAComponent(),

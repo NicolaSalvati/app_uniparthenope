@@ -104,7 +104,6 @@ class _CheckAppelloPageState extends State<CheckAppelloPage> {
                   ),
                 )
               : _buildEsameList(groupedAppelli),
-      extendBody: true,
       bottomNavigationBar: const BottomNavBarComponent(),
     );
   }

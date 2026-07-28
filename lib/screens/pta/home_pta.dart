@@ -148,7 +148,6 @@ class _PTAHomePageState extends State<PTAHomePage> {
           ],
         ),
       ),
-      extendBody: true,
       bottomNavigationBar: const BottomNavBarPTAComponent(),
     );
   }

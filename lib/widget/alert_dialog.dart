@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../theme/redesign_colors.dart';
+import '../theme/redesign_text.dart';
+
+/// Dialog di avviso generico del redesign: usato per errori, avvisi e
+/// conferme semplici in tutta l'app. Il colore passato da chi chiama
+/// resta il segnale semantico (rosso errore, arancio avviso, ...).
 class CustomAlertDialog extends StatelessWidget {
   final String title;
   final String content;
@@ -13,66 +19,72 @@ class CustomAlertDialog extends StatelessWidget {
     required this.content,
     required this.buttonText,
     required this.color,
-    this.icon = Icons.error, // Default icon for error
+    this.icon = Icons.error_outline_rounded,
   });
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
-      titlePadding: const EdgeInsets.all(0),
-      title: Container(
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: color,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
-          ),
+          color: RColors.card,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: RColors.shadow,
         ),
-        padding: const EdgeInsets.all(10),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: Colors.white),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: color, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: RText.fraunces(size: 16, weight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              content,
+              style: RText.sans(size: 13, color: RColors.inkSoft, height: 1.4),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: color,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(
+                  buttonText,
+                  style: RText.sans(size: 13.5, weight: FontWeight.w700),
                 ),
               ),
             ),
           ],
         ),
       ),
-      content: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Text(
-          content,
-          style: const TextStyle(
-            color: Colors.black,
-            fontSize: 16,
-          ),
-        ),
-      ),
-      actions: <Widget>[
-        TextButton(
-          child: Text(
-            buttonText,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-        ),
-      ],
     );
   }
 }
