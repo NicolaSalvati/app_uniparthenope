@@ -8,7 +8,7 @@ class RoomsProvider extends ChangeNotifier {
 
   // Metodo per impostare gli eventi
   void setAllTodayRooms(List<AllTodayRooms> allRooms) {
-    _rooms = rooms;
+    _rooms = allRooms;
     notifyListeners();
   }
 

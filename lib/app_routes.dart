@@ -23,6 +23,10 @@ import 'screens/student/fees_student.dart';
 import 'screens/teacher/classroom_teachers.dart';
 import 'screens/teacher/course_teachers.dart';
 import 'screens/teacher/events_teachers.dart';
+import 'screens/teacher/home_professor.dart';
+import 'screens/teacher/aule_professor_page.dart';
+import 'screens/teacher/corsi_professor_page.dart';
+import 'screens/teacher/eventi_professor_page.dart';
 
 class AppRoutes {
   static const String loginPage = '/loginPage';
@@ -53,6 +57,10 @@ class AppRoutes {
   static const String eventsTeachers = '/eventsTeachers';
   static const String courseTeachers = '/courseTeachers';
   static const String sessionsAvailableProfessorCourses = '/sessAvProfCourses';
+  static const String homeProfessor = '/homeProfessor';
+  static const String auleProfessor = '/auleProfessor';
+  static const String corsiProfessor = '/corsiProfessor';
+  static const String eventiProfessor = '/eventiProfessor';
 
   //Library roots
   static const String libraryPage = '/libraryPage';
@@ -88,6 +96,10 @@ class AppRoutes {
     courseTeachers: (context) => const CoursesTeachersPage(),
     sessionsAvailableProfessorCourses: (context) =>
         const SessionsAvailableProfessorCourses(),
+    homeProfessor: (context) => const HomeProfessorPage(),
+    auleProfessor: (context) => const AuleProfessorPage(),
+    corsiProfessor: (context) => const CorsiProfessorPage(),
+    eventiProfessor: (context) => const EventiProfessorPage(),
 
     //Library roots
     libraryPage: (context) => const LibraryPage(),

@@ -37,6 +37,8 @@ class AuthUtilsFunction {
       // Naviga alla homepage dopo l'autenticazione.
       if (authenticatedUser.user.grpDes == 'PTA') {
         Navigator.pushReplacementNamed(context, '/homePTA');
+      } else if (authenticatedUser.user.grpDes == 'Docenti') {
+        Navigator.pushReplacementNamed(context, '/homeProfessor');
       } else if (authenticatedUser.user.grpDes == 'Ipot. Immatricolati' ||
           authenticatedUser.user.grpDes == 'Preiscritti' ||
           authenticatedUser.user.grpDes == 'Iscritti') {
