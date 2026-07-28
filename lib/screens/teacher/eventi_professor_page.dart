@@ -123,9 +123,6 @@ class _EventiProfessorPageState extends State<EventiProfessorPage> {
   }
 
   Widget _eventoCard(EventsInfo e) {
-    final occupati = (e.room.capacity - e.room.availability)
-        .clamp(0, e.room.capacity)
-        .toInt();
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -188,7 +185,7 @@ class _EventiProfessorPageState extends State<EventiProfessorPage> {
           const SizedBox(width: 8),
           Column(
             children: [
-              Text('$occupati/${e.room.capacity.toInt()}',
+              Text('${e.room.capacity.toInt()}',
                   style: displayStyle(
                       size: 12.5,
                       weight: FontWeight.w700,

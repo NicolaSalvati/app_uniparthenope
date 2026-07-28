@@ -65,18 +65,10 @@ class AulaDetailPage extends StatelessWidget {
   Widget _roomRow(Service s) {
     final room = s.room;
     final capacity = room?.capacity;
-    // `availability` e' letta come posti liberi residui: capienza - liberi
-    // da' l'occupazione mostrata nel badge (es. "78/78" = aula piena).
-    final occupati = (capacity != null && room?.availability != null)
-        ? capacity - room!.availability!
-        : null;
-    final pieno = capacity != null &&
-        occupati != null &&
-        capacity > 0 &&
-        occupati >= capacity;
-    final pct = (capacity != null && capacity > 0 && occupati != null)
-        ? (occupati / capacity).clamp(0.0, 1.0)
-        : null;
+    // L'API restituisce `availability` sempre uguale alla capienza (nessun
+    // conteggio presenze in tempo reale): calcolare un'occupazione da quel
+    // campo mostrava "0/N" su ogni aula, un dato falso. Si mostra solo la
+    // capienza nominale, non un'occupazione che l'API non fornisce davvero.
     final orario = (s.start != null && s.end != null)
         ? '🕐 ${_ora(s.start!)} – ${_ora(s.end!)}'
         : '';
@@ -93,23 +85,19 @@ class AulaDetailPage extends StatelessWidget {
                 child: Text(room?.name ?? 'Aula',
                     style: displayStyle(size: 13, weight: FontWeight.w700)),
               ),
-              if (capacity != null && occupati != null)
+              if (capacity != null)
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                   decoration: BoxDecoration(
-                    color: pieno
-                        ? AppColors.primaryPaleColor
-                        : AppColors.greenPale,
+                    color: AppColors.primaryPaleColor,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text('$occupati/$capacity',
-                      style: TextStyle(
+                  child: Text('$capacity posti',
+                      style: const TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
-                        color: pieno
-                            ? AppColors.primaryDarkColor
-                            : AppColors.greenColor,
+                        color: AppColors.primaryDarkColor,
                       )),
                 ),
             ],
@@ -127,27 +115,6 @@ class AulaDetailPage extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: AppColors.primaryDarkColor)),
-          ],
-          if (pct != null) ...[
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                height: 4,
-                child: Stack(
-                  children: [
-                    Container(color: AppColors.lineColor),
-                    FractionallySizedBox(
-                      widthFactor: pct,
-                      child: Container(
-                          color: pieno
-                              ? AppColors.primaryDarkColor
-                              : AppColors.greenColor),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ],
         ],
       ),
