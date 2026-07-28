@@ -5,6 +5,7 @@ import 'package:appuniparthenope/core/result.dart';
 import 'package:appuniparthenope/model/studentService/student_course_data.dart';
 import 'package:appuniparthenope/core/api_client.dart';
 import 'package:appuniparthenope/core/app_config.dart';
+import 'package:appuniparthenope/core/v3_session_client.dart';
 import 'package:http/http.dart' as http;
 
 import '../model/studentService/check_appello_data.dart';
@@ -134,6 +135,233 @@ class ApiCheckExamService {
   /// - [cdsId]: ID corso di studi
   /// - [courseList]: Lista dei corsi dello studente
   Future<Result<AppelliFetchResponse>> getAppelliStudent({
+    required String userId,
+    required String password,
+    required int cdsId,
+    required List<CourseInfo> courseList,
+  }) async {
+    // Col gateway v3 attivo si usa l'endpoint batch nativo (un'unica
+    // chiamata, paginazione completa, parallelismo lato server — niente
+    // più N round-trip col vecchio checkAppello legacy). Con
+    // USE_V3_GATEWAY=false resta il percorso legacy sotto, per poter
+    // ancora confrontare i due comportamenti.
+    if (AppConfig.useV3Gateway) {
+      return _getAppelliStudentV3(
+        userId: userId,
+        password: password,
+        courseList: courseList,
+      );
+    }
+    return _getAppelliStudentLegacy(
+      userId: userId,
+      password: password,
+      cdsId: cdsId,
+      courseList: courseList,
+    );
+  }
+
+  /// Endpoint batch nativo del gateway v3: `/v3/exam-sessions?adIds=...`.
+  /// Un solo round-trip per tutti gli insegnamenti, il gateway fa la
+  /// paginazione completa su esse3 e il parallelismo lato server (default
+  /// 5 AD insieme) — il client NON deve rifare il proprio parallelismo.
+  Future<Result<AppelliFetchResponse>> _getAppelliStudentV3({
+    required String userId,
+    required String password,
+    required List<CourseInfo> courseList,
+  }) async {
+    if (courseList.isEmpty) {
+      return const Result.success(
+        AppelliFetchResponse(
+          appelli: [],
+          summary: AppelliFetchSummary(
+            totalCourses: 0,
+            successCourses: 0,
+            noAppelliCourses: 0,
+            error500Courses: 0,
+            errorOtherCourses: 0,
+            totalAppelliShown: 0,
+            totalReceivedWithStatoP: 0,
+            totalReceivedWithStatoNonP: 0,
+            discardedForNonPrenotabileState: 0,
+            failed500CourseNames: [],
+            diagnostics: [],
+          ),
+        ),
+      );
+    }
+
+    try {
+      final adIds = courseList.map((c) => c.adId).toSet().toList();
+      final response = await _fetchExamSessionsV3(
+        userId: userId,
+        password: password,
+        adIds: adIds,
+      );
+
+      if (response.statusCode != 200) {
+        AppLogger.error(
+          'V3 exam-sessions batch fallito: status=${response.statusCode} body=${response.body}',
+        );
+        return Result.failure(
+            'Errore durante il caricamento degli appelli (status ${response.statusCode})');
+      }
+
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final items =
+          (body['items'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+      final errors = (body['errors'] as Map<String, dynamic>? ?? {});
+
+      final byAdId = <int, List<CheckAppello>>{};
+      int receivedP = 0;
+      int receivedNonP = 0;
+
+      for (final item in items) {
+        final adId = item['ad_id'] as int?;
+        if (adId == null) continue;
+        final stato = (item['status'] as String?) ?? '';
+        if (stato.toUpperCase() == 'P') {
+          receivedP++;
+        } else {
+          receivedNonP++;
+        }
+        final appello = CheckAppello(
+          esame: item['ad_des'] as String?,
+          appId: item['app_id'] as int?,
+          adId: adId,
+          stato: stato,
+          statoDes: (item['bookable'] as bool? ?? false)
+              ? 'Prenotabile'
+              : (item['reason'] as String? ?? ''),
+          docente: item['teacher'] as String?,
+          docenteCompleto: item['teacher_full'] as String?,
+          numIscritti: item['enrolled_count'] as int?,
+          note: item['note'] as String?,
+          descrizione: item['description'] as String?,
+          dataFine: item['registration_end'] as String?,
+          dataInizio: item['registration_start'] as String?,
+          dataEsame: item['date'] as String?,
+        );
+        byAdId.putIfAbsent(adId, () => []).add(appello);
+      }
+
+      final allAppelli = <CheckAppello>[];
+      final diagnostics = <CourseAppelliFetchDiagnostic>[];
+      final failed500CourseNames = <String>[];
+      int successCourses = 0;
+      int noAppelliCourses = 0;
+      int error500Courses = 0;
+      int errorOtherCourses = 0;
+
+      for (final course in courseList) {
+        final erroreAd = errors[course.adId.toString()] as String?;
+        final appelliCorso = byAdId[course.adId] ?? const <CheckAppello>[];
+
+        CourseAppelliFetchStatus status;
+        int statusCode;
+        if (erroreAd != null) {
+          // Il gateway non riporta ancora il codice numerico per-AD nel
+          // batch, solo il messaggio: euristica sul testo per mantenere
+          // la stessa classificazione che aveva il percorso legacy.
+          if (erroreAd.contains('403')) {
+            status = CourseAppelliFetchStatus.noAppelli;
+            statusCode = 403;
+          } else if (erroreAd.contains('500')) {
+            status = CourseAppelliFetchStatus.error500;
+            statusCode = 500;
+            failed500CourseNames.add(course.nome);
+          } else {
+            status = CourseAppelliFetchStatus.errorOther;
+            statusCode = 0;
+          }
+        } else {
+          status = CourseAppelliFetchStatus.success;
+          statusCode = 200;
+          allAppelli.addAll(appelliCorso);
+        }
+
+        switch (status) {
+          case CourseAppelliFetchStatus.success:
+            successCourses++;
+            break;
+          case CourseAppelliFetchStatus.noAppelli:
+            noAppelliCourses++;
+            break;
+          case CourseAppelliFetchStatus.error500:
+            error500Courses++;
+            break;
+          case CourseAppelliFetchStatus.errorOther:
+            errorOtherCourses++;
+            break;
+        }
+
+        diagnostics.add(CourseAppelliFetchDiagnostic(
+          courseName: course.nome,
+          adId: course.adId,
+          adsceId: course.adsceId,
+          cdsId: course
+              .adId, // non rilevante lato v3: un solo cdsId per l'intera richiesta
+          status: status,
+          statusCode: statusCode,
+          attempts: 1,
+          durationMs: 0,
+          acceptedCount: appelliCorso.length,
+          discardedCount: 0,
+        ));
+      }
+
+      AppLogger.info(
+          '📊 Riepilogo fetch appelli (v3 batch): totCorsi=${courseList.length}, ok=$successCourses, noAppelli403=$noAppelliCourses, error500=$error500Courses, errorOther=$errorOtherCourses, ricevutiStatoP=$receivedP, ricevutiStatoNonP=$receivedNonP, appelliMostrati=${allAppelli.length}');
+
+      return Result.success(
+        AppelliFetchResponse(
+          appelli: allAppelli,
+          summary: AppelliFetchSummary(
+            totalCourses: courseList.length,
+            successCourses: successCourses,
+            noAppelliCourses: noAppelliCourses,
+            error500Courses: error500Courses,
+            errorOtherCourses: errorOtherCourses,
+            totalAppelliShown: allAppelli.length,
+            totalReceivedWithStatoP: receivedP,
+            totalReceivedWithStatoNonP: receivedNonP,
+            discardedForNonPrenotabileState: 0,
+            failed500CourseNames: failed500CourseNames,
+            diagnostics: diagnostics,
+          ),
+        ),
+      );
+    } catch (e, stackTrace) {
+      AppLogger.error('Errore in _getAppelliStudentV3', e, stackTrace);
+      return Result.failure('Errore durante il caricamento degli appelli: $e');
+    }
+  }
+
+  /// GET /v3/exam-sessions?adIds=...&workers=... con retry-once se il
+  /// token Bearer risultasse scaduto/rifiutato (stessa filosofia di
+  /// ApiClient per la X-API-Key: rinnova e riprova, non fallisce e basta).
+  Future<http.Response> _fetchExamSessionsV3({
+    required String userId,
+    required String password,
+    required List<int> adIds,
+  }) async {
+    Future<http.Response> chiama(String token) {
+      final url = Uri.parse(
+          '$baseUrl/v3/exam-sessions?adIds=${adIds.join(",")}&workers=5');
+      return ApiClient.get(url, headers: {'Authorization': 'Bearer $token'});
+    }
+
+    var token = await V3SessionClient.ensureAccessToken(userId, password);
+    var response = await chiama(token);
+
+    if (response.statusCode == 401) {
+      V3SessionClient.invalidate();
+      token = await V3SessionClient.ensureAccessToken(userId, password);
+      response = await chiama(token);
+    }
+    return response;
+  }
+
+  Future<Result<AppelliFetchResponse>> _getAppelliStudentLegacy({
     required String userId,
     required String password,
     required int cdsId,
