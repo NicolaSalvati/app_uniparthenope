@@ -177,6 +177,7 @@ class _EventsTeachersPageState extends State<EventsTeachersPage> {
           ),
         ],
       ),
+      extendBody: true,
       bottomNavigationBar: authenticatedUser.user.grpDes == 'Docenti'
           ? const BottomNavBarProfComponent()
           : const BottomNavBarPTAComponent(),

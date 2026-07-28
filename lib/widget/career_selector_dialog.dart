@@ -1,13 +1,9 @@
+import 'package:appuniparthenope/main.dart';
 import 'package:flutter/material.dart';
 
 import '../app_localizations.dart';
 import '../controller/auth_controller.dart';
-import '../theme/redesign_colors.dart';
-import '../theme/redesign_text.dart';
-import 'redesign/hero_header.dart';
 
-/// Schermata (non più un dialog) mostrata dopo il login quando lo
-/// studente ha più carriere: fedele al mockup "Selettore Carriera".
 class CustomCareerSelectionDialog extends StatelessWidget {
   final List<Map<String, dynamic>> careers;
 
@@ -15,36 +11,134 @@ class CustomCareerSelectionDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: RColors.parchment,
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            RHeroHeader(
-              eyebrow: 'Area studente',
-              title: AppLocalizations.of(context).translate('select_career'),
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.14),
+              blurRadius: 26,
+              offset: const Offset(0, 16),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+              decoration: const BoxDecoration(
+                gradient: AppColors.blueGradient,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(30),
+                  topRight: Radius.circular(30),
+                ),
+              ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final career in careers)
-                    _CareerCard(
-                      career: career,
-                      onTap: () => Navigator.of(context).pop(
-                        AuthController.buildCareerSelectionKey(career),
-                      ),
+                  Container(
+                    width: 72,
+                    height: 72,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
                     ),
-                  const SizedBox(height: 6),
+                    child: Image.asset('assets/logoWhite.png'),
+                  ),
+                  const SizedBox(height: 14),
                   Text(
-                    "La carriera scelta sarà quella attiva per l'intera sessione.",
+                    AppLocalizations.of(context).translate('select_career'),
                     textAlign: TextAlign.center,
-                    style: RText.sans(
-                        size: 10.5, color: RColors.inkSoft, height: 1.5),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
                   ),
                 ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+              child: SizedBox(
+                width: double.maxFinite,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: careers.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final career = careers[index];
+                    final isActive = career['staStuDes'].toString() == 'Attivo';
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      child: Material(
+                        color: const Color(0xFFF8FBFF),
+                        borderRadius: BorderRadius.circular(22),
+                        child: Ink(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color:
+                                  AppColors.primaryColor.withValues(alpha: 0.10),
+                            ),
+                          ),
+                          child: ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            title: Text(
+                              _toCamelCase(career['cdsDes']),
+                              style: const TextStyle(
+                                color: AppColors.primaryDarkColor,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  _CareerMetaChip(
+                                    icon: Icons.badge_outlined,
+                                    text:
+                                        '${AppLocalizations.of(context).translate('studentid')}: ${career['matricola']}',
+                                  ),
+                                  _CareerStatusChip(
+                                    text: career['staStuDes'].toString(),
+                                    isActive: isActive,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            trailing: const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 16,
+                              color: AppColors.primaryColor,
+                            ),
+                            onTap: () {
+                              Navigator.of(context).pop(
+                                AuthController.buildCareerSelectionKey(career),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -52,13 +146,6 @@ class CustomCareerSelectionDialog extends StatelessWidget {
       ),
     );
   }
-}
-
-class _CareerCard extends StatelessWidget {
-  final Map<String, dynamic> career;
-  final VoidCallback onTap;
-
-  const _CareerCard({required this.career, required this.onTap});
 
   String _toCamelCase(String text) {
     return text.split(' ').map((word) {
@@ -69,85 +156,70 @@ class _CareerCard extends StatelessWidget {
       }
     }).join(' ');
   }
+}
+
+class _CareerMetaChip extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _CareerMetaChip({
+    required this.icon,
+    required this.text,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final isActive = career['staStuDes'].toString() == 'Attivo';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.primaryColor.withValues(alpha: 0.08),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: AppColors.primaryColor),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: const TextStyle(
+              color: AppColors.primaryDarkColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CareerStatusChip extends StatelessWidget {
+  final String text;
+  final bool isActive;
+
+  const _CareerStatusChip({
+    required this.text,
+    required this.isActive,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isActive ? AppColors.successColor : AppColors.errorColor;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: RColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: RColors.line),
-        boxShadow: RColors.shadow,
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _toCamelCase((career['cdsDes'] ?? '').toString()),
-                    style: RText.fraunces(size: 16, weight: FontWeight.w600),
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded,
-                    color: RColors.inkSoft, size: 18),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: RColors.azzurroPale,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.badge_outlined,
-                          size: 14, color: RColors.azzurroDeep),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${AppLocalizations.of(context).translate('studentid')}: ${career['matricola']}',
-                        style: RText.sans(
-                            size: 11.5,
-                            weight: FontWeight.w700,
-                            color: RColors.azzurroDeep),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isActive ? RColors.sageSoft : RColors.coralSoft,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    career['staStuDes'].toString(),
-                    style: RText.sans(
-                      size: 11,
-                      weight: FontWeight.w700,
-                      color: isActive ? RColors.sage : RColors.coral,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

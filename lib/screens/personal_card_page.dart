@@ -1,20 +1,24 @@
-import 'package:appuniparthenope/app_localizations.dart';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
-
-import 'dart:io';
 
 import '../provider/auth_provider.dart';
 import '../service/api_student_service.dart';
-import '../service/wallet_service.dart';
-import '../theme/redesign_colors.dart';
-import '../theme/redesign_text.dart';
 import '../utilityFunctions/auth_utils_function.dart';
+import '../widget/ServicesWidget/PersonalCardWidget/tessera_qr_widget.dart';
+import '../widget/ServicesWidget/PersonalCardWidget/tessera_wallet.dart';
 import '../widget/custom_loading_indicator.dart';
-import '../widget/qr_code_widget.dart';
-import '../widget/redesign/r_nav_router.dart';
-import '../widget/redesign/r_navbar.dart';
+
+abstract class _ColoriTessera {
+  static const Color sfondo = Color(0xFF0A4787);
+  static const Color testo = Colors.white;
+  static const Color testoSecondario = Color(0xE6FFFFFF);
+  static const Color etichetta = Color(0x99FFFFFF);
+  static const Color divisore = Color(0x2EFFFFFF);
+  static const Color oro = Color(0xFFE7AB1B);
+}
 
 class PersonalCardPage extends StatefulWidget {
   const PersonalCardPage({super.key});
@@ -24,382 +28,167 @@ class PersonalCardPage extends StatefulWidget {
 }
 
 class _PersonalCardPageState extends State<PersonalCardPage> {
-  bool _qrCodeRequested = false;
-  bool _walletBusy = false;
-  String? _department;
-  bool _departmentResolved = false;
+  bool _datiRichiesti = false;
+
+  /// Dipartimento recuperato dal servizio carriere, usato solo se la
+  /// deduzione dal corso di studio (immediata, senza rete) non basta.
+  String? _dipartimentoDalServizio;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    if (!_qrCodeRequested) {
-      _qrCodeRequested = true;
+    if (!_datiRichiesti) {
+      _datiRichiesti = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           AuthUtilsFunction.qrCodeImg(context);
+          _caricaDipartimento();
         }
       });
     }
   }
 
-  String _academicYear() {
-    final now = DateTime.now();
-    final startYear = now.month >= 9 ? now.year : now.year - 1;
-    return '$startYear/${startYear + 1}';
-  }
-
-  Future<void> _resolveDepartment(String? corso, dynamic user) async {
-    if (_departmentResolved) return;
-    _departmentResolved = true;
-
-    final local = ApiStudentService.dipartimentoDaCorso(corso);
-    if (local != null) {
-      if (mounted) setState(() => _department = local);
+  /// Il dipartimento si deduce dal corso di studio, gia' disponibile in
+  /// locale: e' il caso normale e non serve alcuna chiamata di rete. Se
+  /// il corso non e' riconosciuto e la carriera non riporta gia' un
+  /// dipartimento per esteso, si interroga il servizio carriere come
+  /// ultimo ripiego (restituisce di solito la scuola di afferenza).
+  Future<void> _caricaDipartimento() async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final utente = authProvider.authenticatedUser?.user;
+    final carriera = authProvider.selectedCareer;
+    if (utente == null || carriera == null) {
       return;
     }
 
-    final remote = await ApiStudentService().studentDepartmentInfo(
-      user,
-      context,
-    );
-    if (mounted) setState(() => _department = remote);
-  }
-
-  Future<void> _addToWallet() async {
-    setState(() => _walletBusy = true);
-    final result = await WalletCardService.requestCardLink(context);
-    if (!mounted) return;
-    setState(() => _walletBusy = false);
-
-    if (result.link != null) {
-      await launchUrl(result.link!, mode: LaunchMode.externalApplication);
+    final corso = carriera['cdsDes']?.toString();
+    if (ApiStudentService.dipartimentoDaCorso(corso) != null) {
+      return; // la build lo calcola gia' direttamente dal corso
     }
-    if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(result.outcome.message),
-        backgroundColor:
-            result.outcome.success ? RColors.azzurroDeep : RColors.coral,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    final locale = carriera['strutturaDes']?.toString().trim() ?? '';
+    if (locale.toLowerCase().contains('dipartimento')) {
+      return; // gia' per esteso in carriera, nessuna chiamata necessaria
+    }
+
+    final ripiego =
+        await ApiStudentService().studentDepartmentInfo(utente, context);
+    if (mounted && ripiego != null) {
+      setState(() => _dipartimentoDalServizio = ripiego);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
-    final authenticatedUser = authProvider.authenticatedUser;
-    final user = authenticatedUser?.user;
-    final selectedCareer =
-        Provider.of<AuthProvider>(context, listen: false).selectedCareer;
-    final userAnagrafe = authProvider.anagrafeUser;
-    final profileImage = authProvider.profileImage;
+    final utente = authProvider.authenticatedUser?.user;
+    final anagrafe = authProvider.anagrafeUser;
+    final carriera = authProvider.selectedCareer;
 
-    if (authenticatedUser == null || user == null || userAnagrafe == null) {
-      return Scaffold(
-        backgroundColor: RColors.parchment,
+    if (utente == null || anagrafe == null) {
+      return const Scaffold(
+        backgroundColor: _ColoriTessera.sfondo,
         body: Center(
           child: SizedBox(
             width: 240,
             height: 220,
             child: CustomLoadingIndicator(
-              text: AppLocalizations.of(context)
-                  .translate('loading_personal_card'),
-              slowText: AppLocalizations.of(context)
-                  .translate('loading_personal_card_slow'),
-              myColor: RColors.azzurroDeep,
+              text: 'Caricamento tessera...',
+              slowText: 'Sta impiegando più del previsto, un momento...',
+              myColor: _ColoriTessera.testo,
             ),
           ),
         ),
       );
     }
 
-    final isStudent = user.grpDes == 'Studenti';
-    final cdsDes = selectedCareer?['cdsDes']?.toString();
-    if (isStudent) {
-      _resolveDepartment(cdsDes, user);
-    }
-
     return Scaffold(
-      backgroundColor: RColors.parchment,
-      extendBody: true,
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _TopWave(onBack: () => Navigator.of(context).maybePop()),
-            Transform.translate(
-              offset: const Offset(0, -68),
-              child: Column(
-                children: [
-                  Container(
-                    width: 132,
-                    height: 132,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: RColors.gold, width: 4),
-                      image: (profileImage != null &&
-                              profileImage.trim().isNotEmpty)
-                          ? DecorationImage(
-                              image: FileImage(File(profileImage)),
-                              fit: BoxFit.cover,
-                              onError: (_, __) {},
-                            )
-                          : const DecorationImage(
-                              image:
-                                  AssetImage('assets/user_profile_default.jpg'),
-                              fit: BoxFit.cover,
-                            ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x591B4D72),
-                          blurRadius: 26,
-                          offset: Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text('${userAnagrafe.nome ?? ''} ${userAnagrafe.cognome ?? ''}'
-                          .trim(),
-                      style: RText.fraunces(size: 24, weight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text('Student Card',
-                      style: RText.fraunces(
-                          size: 15,
-                          weight: FontWeight.w600,
-                          color: RColors.gold,
-                          style: FontStyle.italic)),
-                  Container(
-                    width: 40,
-                    height: 2,
-                    margin: const EdgeInsets.only(top: 12),
-                    color: RColors.gold.withValues(alpha: 0.55),
-                  ),
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(24, 16, 24, 20),
-                    padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
-                    decoration: BoxDecoration(
-                      color: RColors.card,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: RColors.shadow,
-                    ),
-                    child: Column(
-                      children: [
-                        if (isStudent)
-                          _Field(
-                            label: 'Matricola',
-                            value: selectedCareer?['matricola']?.toString() ??
-                                '—',
-                          )
-                        else
-                          _Field(
-                            label: 'Matricola',
-                            value: user.docenteId?.toString() ?? 'N/A',
-                          ),
-                        _Field(label: 'Codice Fiscale', value: userAnagrafe.codFis),
-                        _Field(
-                          label: 'Data di Nascita',
-                          value: userAnagrafe.dataNascita?.split(' ').first,
-                        ),
-                        if (isStudent) ...[
-                          _Field(label: 'Corso di Laurea', value: cdsDes),
-                          _Field(label: 'Dipartimento', value: _department),
-                          _Field(
-                              label: 'Anno Accademico',
-                              value: _academicYear()),
-                        ],
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: 132,
-                              height: 132,
-                              child: FittedBox(
-                                fit: BoxFit.contain,
-                                child: QRCodeWidget(),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            IconButton(
-                              icon: const Icon(Icons.refresh_rounded,
-                                  color: RColors.gold, size: 26),
-                              onPressed: () =>
-                                  AuthUtilsFunction.qrCodeImg(context),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          AppLocalizations.of(context)
-                              .translate('click_to_big_image'),
-                          style: RText.sans(size: 11.5, color: RColors.inkSoft),
-                        ),
-                        if (isStudent) ...[
-                          const SizedBox(height: 14),
-                          InkWell(
-                            onTap: _walletBusy ? null : _addToWallet,
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 18, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: RColors.azzurroPale,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _walletBusy
-                                      ? const SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: RColors.azzurroDeep),
-                                        )
-                                      : const Icon(
-                                          Icons.ios_share_rounded,
-                                          size: 15,
-                                          color: RColors.azzurroDeep),
-                                  const SizedBox(width: 7),
-                                  Text('Aggiungi al Wallet',
-                                      style: RText.sans(
-                                          size: 11.5,
-                                          weight: FontWeight.w700,
-                                          color: RColors.azzurroDeep)),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: MediaQuery.paddingOf(context).bottom + 90),
-          ],
-        ),
-      ),
-      bottomNavigationBar: RNavBar(
-        current: RNavTab.tessera,
-        onTap: (tab) => handleRNavTap(context, RNavTab.tessera, tab),
-      ),
-    );
-  }
-}
-
-class _Field extends StatelessWidget {
-  final String label;
-  final String? value;
-  const _Field({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: RColors.line)),
-      ),
-      child: Row(
+      backgroundColor: _ColoriTessera.sfondo,
+      body: Stack(
         children: [
-          Container(
-            width: 5,
-            height: 5,
-            margin: const EdgeInsets.only(right: 8),
-            decoration: const BoxDecoration(
-                color: RColors.azzurro, shape: BoxShape.circle),
-          ),
-          Text(label,
-              style: RText.sans(
-                  size: 13, weight: FontWeight.w700, color: RColors.azzurroDeep)),
-          const Spacer(),
-          Flexible(
-            child: Text(
-              (value == null || value!.trim().isEmpty) ? '—' : value!,
-              textAlign: TextAlign.right,
-              style: RText.sans(
-                  size: 13, weight: FontWeight.w600, color: RColors.gold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TopWave extends StatelessWidget {
-  final VoidCallback onBack;
-
-  const _TopWave({required this.onBack});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 250,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Container(
-              decoration: const BoxDecoration(gradient: RColors.heroGradient),
-            ),
-          ),
-          Positioned(
+          // La foto della sede e' gia' ritagliata a livello di file: i
+          // palazzi arrivano ai bordi laterali dell'immagine. Qui va
+          // appoggiata al bordo inferiore dello schermo (bottom: 0):
+          // qualunque valore negativo taglierebbe la base dei palazzi.
+          const Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: ClipPath(
-              clipper: _WaveClipper(),
-              child: Container(height: 46, color: RColors.parchment),
+            child: _SedeAteneo(),
+          ),
+
+          SafeArea(
+            child: Column(
+              children: [
+                // Piccolo margine che stacca il logo e la scritta
+                // dell'ateneo dal bordo superiore, abbassandoli un po'.
+                const SizedBox(height: 18),
+                const _IntestazioneAteneo(),
+                // Spazio che abbassa il blocco foto -> QR code rispetto
+                // all'intestazione: proporzionale all'altezza dello
+                // schermo e limitato, per non far finire il QR code sopra
+                // la foto della sede.
+                SizedBox(height: _spostamentoBlocco(context)),
+                _IdentitaTitolare(
+                  nomeCompleto:
+                      _valore('${anagrafe.nome ?? ''} ${anagrafe.cognome ?? ''}'),
+                  tipoTessera: _tipoTessera(utente.grpDes),
+                ),
+                const SizedBox(height: 12),
+                _DatiTessera(
+                  colonnaSinistra: [
+                    _VoceTessera('Codice fiscale', _valore(anagrafe.codFis)),
+                    _VoceTessera(
+                      'Data di nascita',
+                      _dataNascita(anagrafe.dataNascita),
+                    ),
+                    _VoceTessera(
+                      'Matricola',
+                      _matricola(
+                        gruppo: utente.grpDes,
+                        codiceDocente: utente.docenteId,
+                        carriera: carriera,
+                      ),
+                    ),
+                  ],
+                  colonnaDestra: [
+                    _VoceTessera(
+                      'Corso di studio',
+                      _valore(carriera?['cdsDes']?.toString()),
+                    ),
+                    _VoceTessera('Dipartimento', _dipartimento(carriera)),
+                    _VoceTessera('Anno accademico', _annoAccademico()),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const TesseraQrWidget(dimensione: 150),
+                const Spacer(),
+              ],
             ),
           ),
+
+          // Barra superiore trasparente: indietro a sinistra, aggiunta al
+          // portafoglio digitale a destra. Il bottone wallet si nasconde
+          // da solo dove la funzione non e' disponibile (es. web).
           SafeArea(
-            bottom: false,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
+              padding: const EdgeInsets.only(top: 4, left: 8, right: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      InkWell(
-                        onTap: onBack,
-                        child: const Icon(Icons.arrow_back_ios_new_rounded,
-                            color: Colors.white, size: 18),
-                      ),
-                      const Spacer(),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    width: 56,
-                    height: 56,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.7),
-                          width: 1.5),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: _ColoriTessera.testo,
+                      size: 26,
                     ),
-                    child: Image.asset('assets/logoWhite.png'),
+                    onPressed: () {
+                      Navigator.pushNamedAndRemoveUntil(
+                          context, '/homePage', (route) => false);
+                    },
                   ),
-                  const SizedBox(height: 8),
-                  Text('UNIVERSITY OF NAPLES',
-                      style: RText.sans(
-                          size: 10,
-                          weight: FontWeight.w700,
-                          color: Colors.white.withValues(alpha: 0.75),
-                          letterSpacing: 1.2)),
-                  const SizedBox(height: 2),
-                  Text('PARTHENOPE',
-                      style: RText.fraunces(
-                          size: 13.5,
-                          weight: FontWeight.w600,
-                          color: Colors.white,
-                          letterSpacing: 1.5)),
+                  const BottoneWallet(),
                 ],
               ),
             ),
@@ -408,34 +197,363 @@ class _TopWave extends StatelessWidget {
       ),
     );
   }
-}
 
-class _WaveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final path = Path()..lineTo(0, size.height * 0.5);
-    path.cubicTo(
-      size.width * 0.25,
-      -size.height * 0.6,
-      size.width * 0.35,
-      size.height * 1.4,
-      size.width * 0.55,
-      size.height * 0.35,
-    );
-    path.cubicTo(
-      size.width * 0.75,
-      -size.height * 0.7,
-      size.width * 0.9,
-      size.height * 0.5,
-      size.width,
-      size.height * 0.3,
-    );
-    path.lineTo(size.width, size.height);
-    path.lineTo(0, size.height);
-    path.close();
-    return path;
+  String _valore(String? grezzo) {
+    final testo = grezzo?.trim() ?? '';
+    return testo.isEmpty ? '-' : testo;
   }
 
+  /// Dipartimento da mostrare in tessera, in ordine di preferenza:
+  /// 1. dedotto dal corso di studio (immediato, sempre aggiornato)
+  /// 2. dicitura per esteso gia' presente in carriera
+  /// 3. ripiego dal servizio carriere (di solito la scuola)
+  /// 4. struttura generica eventualmente presente in carriera
+  /// In ogni caso si toglie la parola "Dipartimento" dall'inizio del
+  /// valore, perche' l'etichetta del campo la mostra gia'.
+  String _dipartimento(Map<String, dynamic>? carriera) {
+    final corso = carriera?['cdsDes']?.toString();
+    final dedotto = ApiStudentService.dipartimentoDaCorso(corso);
+    if (dedotto != null) {
+      return _rimuoviPrefissoDipartimento(dedotto);
+    }
+
+    final locale = carriera?['strutturaDes']?.toString().trim() ?? '';
+    if (locale.toLowerCase().contains('dipartimento')) {
+      return _rimuoviPrefissoDipartimento(locale);
+    }
+
+    if (_dipartimentoDalServizio != null) {
+      return _rimuoviPrefissoDipartimento(_valore(_dipartimentoDalServizio));
+    }
+
+    return _valore(locale);
+  }
+
+  /// L'etichetta del campo mostra gia' "DIPARTIMENTO": qui si toglie la
+  /// parola (e il connettivo "di"/"dell'"/"delle") dall'inizio del
+  /// valore, per evitare di leggerla due volte in tessera.
+  String _rimuoviPrefissoDipartimento(String testo) {
+    var pulito = testo.trim();
+    final prefissoParola = RegExp(r'^dipartimento\b', caseSensitive: false);
+    if (prefissoParola.hasMatch(pulito)) {
+      pulito = pulito.replaceFirst(prefissoParola, '').trim();
+      final connettivo = RegExp(
+        r"^(di|dell['’]|delle|d['’])\s*",
+        caseSensitive: false,
+      );
+      pulito = pulito.replaceFirst(connettivo, '').trim();
+    }
+    return pulito.isEmpty ? testo.trim() : pulito;
+  }
+
+  String _tipoTessera(String? gruppo) {
+    switch (gruppo) {
+      case 'Studenti':
+        return 'Tessera studente';
+      case 'Docenti':
+        return 'Tessera docente';
+      case 'PTA':
+        return 'Tessera personale';
+      default:
+        return 'Tessera universitaria';
+    }
+  }
+
+  String _matricola({
+    required String? gruppo,
+    required int? codiceDocente,
+    required Map<String, dynamic>? carriera,
+  }) {
+    if (gruppo == 'Docenti') {
+      return _valore(codiceDocente?.toString());
+    }
+    return _valore(carriera?['matricola']?.toString());
+  }
+
+  String _dataNascita(String? valoreGrezzo) {
+    if (valoreGrezzo == null || valoreGrezzo.trim().isEmpty) {
+      return '-';
+    }
+    final soloData = valoreGrezzo.trim().split(' ').first;
+    final data = DateTime.tryParse(soloData);
+    if (data == null) {
+      return soloData;
+    }
+    final giorno = data.day.toString().padLeft(2, '0');
+    final mese = data.month.toString().padLeft(2, '0');
+    return '${giorno}/${mese}/${data.year}';
+  }
+
+  /// Quanto abbassare il blocco che va dalla foto del titolare fino al
+  /// QR code. Si usa una frazione dell'altezza dello schermo, cosi' lo
+  /// spostamento resta proporzionato sui vari dispositivi, con un tetto
+  /// massimo per non invadere la foto della sede in basso.
+  double _spostamentoBlocco(BuildContext context) {
+    final altezza = MediaQuery.of(context).size.height;
+    return (altezza * 0.045).clamp(12.0, 44.0);
+  }
+
+  String _annoAccademico() {
+    final oggi = DateTime.now();
+    final inizio = oggi.month >= 9 ? oggi.year : oggi.year - 1;
+    return '${inizio}/${inizio + 1}';
+  }
+}
+
+class _IntestazioneAteneo extends StatelessWidget {
+  const _IntestazioneAteneo();
+
   @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Image.asset(
+          'assets/logoWhite.png',
+          height: 52,
+          fit: BoxFit.contain,
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'UNIVERSITÀ DEGLI STUDI DI NAPOLI',
+          style: TextStyle(
+            color: _ColoriTessera.etichetta,
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.6,
+          ),
+        ),
+        const SizedBox(height: 3),
+        const Text(
+          'PARTHENOPE',
+          style: TextStyle(
+            color: _ColoriTessera.testo,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2.5,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _IdentitaTitolare extends StatelessWidget {
+  final String nomeCompleto;
+  final String tipoTessera;
+
+  const _IdentitaTitolare({
+    required this.nomeCompleto,
+    required this.tipoTessera,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const _FotoTitolare(diametro: 78),
+        const SizedBox(height: 10),
+        Text(
+          nomeCompleto,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: _ColoriTessera.testo,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          tipoTessera.toUpperCase(),
+          style: const TextStyle(
+            color: _ColoriTessera.etichetta,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 2,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FotoTitolare extends StatelessWidget {
+  final double diametro;
+
+  const _FotoTitolare({required this.diametro});
+
+  @override
+  Widget build(BuildContext context) {
+    final percorsoFoto = Provider.of<AuthProvider>(context).profileImage;
+
+    ImageProvider sorgente;
+    if (percorsoFoto == null || percorsoFoto.trim().isEmpty) {
+      sorgente = const AssetImage('assets/user_profile_default.jpg');
+    } else if (kIsWeb) {
+      sorgente = NetworkImage(percorsoFoto);
+    } else {
+      sorgente = FileImage(File(percorsoFoto));
+    }
+
+    return Container(
+      width: diametro,
+      height: diametro,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: _ColoriTessera.oro, width: 2.5),
+        image: DecorationImage(image: sorgente, fit: BoxFit.cover),
+      ),
+    );
+  }
+}
+
+class _VoceTessera {
+  final String etichetta;
+  final String valore;
+
+  const _VoceTessera(this.etichetta, this.valore);
+}
+
+class _DatiTessera extends StatelessWidget {
+  final List<_VoceTessera> colonnaSinistra;
+  final List<_VoceTessera> colonnaDestra;
+
+  const _DatiTessera({
+    required this.colonnaSinistra,
+    required this.colonnaDestra,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final numeroRighe = colonnaSinistra.length > colonnaDestra.length
+        ? colonnaSinistra.length
+        : colonnaDestra.length;
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 370),
+      margin: const EdgeInsets.symmetric(horizontal: 26),
+      child: Column(
+        children: [
+          Container(height: 1, color: _ColoriTessera.divisore),
+          const SizedBox(height: 12),
+          // Ogni riga accoppia il campo di sinistra e quello di destra in
+          // un unico Row: cosi' restano alla stessa altezza anche quando
+          // uno dei due testi va a capo su due righe (es. corso di studio
+          // lungo), invece di sfasare tutte le righe sotto.
+          for (var indice = 0; indice < numeroRighe; indice++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 11),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _campo(
+                      indice < colonnaSinistra.length
+                          ? colonnaSinistra[indice]
+                          : null,
+                      aDestra: false,
+                    ),
+                  ),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: _campo(
+                      indice < colonnaDestra.length
+                          ? colonnaDestra[indice]
+                          : null,
+                      aDestra: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _campo(_VoceTessera? voce, {required bool aDestra}) {
+    if (voce == null) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment:
+          aDestra ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Text(
+          voce.etichetta.toUpperCase(),
+          textAlign: aDestra ? TextAlign.right : TextAlign.left,
+          style: const TextStyle(
+            color: _ColoriTessera.etichetta,
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          voce.valore,
+          textAlign: aDestra ? TextAlign.right : TextAlign.left,
+          style: const TextStyle(
+            color: _ColoriTessera.testoSecondario,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SedeAteneo extends StatelessWidget {
+  const _SedeAteneo();
+
+  // Proporzioni del file sede_cdn_tessera.png (2069 x 1337 px):
+  // larghezza divisa altezza. Serve per calcolare l'altezza esatta e
+  // non deformare mai il disegno.
+  static const double _rapporto = 2069 / 1337;
+
+  // L'immagine viene disegnata piu' larga dello spazio disponibile e
+  // sborda in parti uguali sui due lati. Cosi' i palazzi superano
+  // sempre i bordi laterali e non resta la striscia di sfondo blu a
+  // destra, nemmeno quando il dispositivo arrotonda le misure.
+  // Lo Stack che contiene il widget ritaglia da solo cio' che esce.
+  static const double _sovrabbondanza = 1.05;
+
+  @override
+  Widget build(BuildContext context) {
+    // La foto e' gia' ritagliata a livello di file: il cielo in eccesso
+    // e' stato tolto e i palazzi arrivano ai bordi dell'immagine.
+    // L'ancoraggio verticale resta in basso (Positioned bottom: 0), per
+    // cui la base dei palazzi appoggia sul bordo inferiore.
+    //
+    // Image.asset non e' un costruttore const, quindi anche il widget
+    // che lo racchiude non puo' essere dichiarato const.
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, vincoli) {
+          final double larghezza = vincoli.maxWidth * _sovrabbondanza;
+          final double altezza = larghezza / _rapporto;
+
+          return SizedBox(
+            height: altezza,
+            child: OverflowBox(
+              alignment: Alignment.bottomCenter,
+              minWidth: larghezza,
+              maxWidth: larghezza,
+              minHeight: altezza,
+              maxHeight: altezza,
+              child: Image.asset(
+                'assets/university/sede_cdn_tessera.png',
+                width: larghezza,
+                height: altezza,
+                // Le misure rispettano gia' le proporzioni del file,
+                // quindi fill non introduce alcuno stiramento.
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.high,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }

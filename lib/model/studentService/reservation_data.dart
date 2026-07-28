@@ -164,19 +164,8 @@ class ReservationInfo {
 
   // Metodo per convertire la stringa di data in un oggetto DateTime
   DateTime? getDateTimeFromString() {
-    final raw = dataEsa;
-    if (raw == null || raw.trim().isEmpty) return null;
-
-    // Il server ha usato nel tempo formati diversi per questo campo
-    // (con e senza orario, con '-' o '/'): si prova ciascun formato
-    // noto invece di assumerne uno solo, per non far cadere l'intera
-    // schermata con un FormatException se il formato cambia di nuovo.
-    for (final pattern in ['yyyy-MM-dd', 'yyyy/MM/dd HH:mm', 'yyyy/MM/dd']) {
-      try {
-        return DateFormat(pattern).parseStrict(raw.trim());
-      } on FormatException {
-        continue;
-      }
+    if (dataEsa != null) {
+      return DateFormat('yyyy-MM-dd').parse(dataEsa!);
     }
     return null;
   }

@@ -13,9 +13,7 @@ dependencies:
   provider: ^6.1.2
   get_it: ^9.2.1
   logger: ^2.4.0
-  google_fonts: ^6.2.1
-
-  animated_notch_bottom_bar: ^1.0.4
+  
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -50,8 +48,17 @@ dev_dependencies:
   flutter_native_splash: ^2.4.8
 
 flutter_native_splash:
-  color: "#458bb1" # colore di sfondo blu
-  image: assets/logo.png # immagine da mostrare al centro
+  color: "#073A73" # blu istituzionale dell'app
+  image: assets/logoWhite.png # logo bianco al centro
+
+  # Da Android 12 in poi il sistema usa una propria schermata di lancio e
+  # ignora la configurazione classica qui sopra: senza questa sezione
+  # mostrerebbe l'icona dell'app su sfondo bianco. Con questi valori anche
+  # i telefoni Android recenti mostrano il logo bianco sul blu
+  # istituzionale, come su iOS.
+  android_12:
+    color: "#073A73"
+    image: assets/logoWhite.png
 
 
 # For information on the generic Dart part of this file, see the
@@ -132,46 +139,47 @@ flutter:
     - assets/university/uni_cdn.png
     - assets/university/uni_centrale.png 
     - assets/university/uni_medina.jpeg
+    - assets/university/sede_cdn_tessera.png
     - assets/university/uni_nola.jpeg
     - assets/university/uni_villadoria.jpeg
 
     # Universitye Image Carousel:
     #Central
     - assets/university/caroselloSedi/SedeC1.jpg
-    - assets/university/caroselloSedi/SedeC2.png
-    - assets/university/caroselloSedi/SedeC3.png
-    - assets/university/caroselloSedi/SedeC4.png
-    - assets/university/caroselloSedi/SedeC5.png
-    - assets/university/caroselloSedi/SedeC6.png
+    - assets/university/caroselloSedi/SedeC2.jpg
+    - assets/university/caroselloSedi/SedeC3.jpg
+    - assets/university/caroselloSedi/SedeC4.jpg
+    - assets/university/caroselloSedi/SedeC5.jpg
+    - assets/university/caroselloSedi/SedeC6.jpg
     #CDN
-    - assets/university/caroselloSedi/SedeCD0.png
-    - assets/university/caroselloSedi/SedeCD1.png
-    - assets/university/caroselloSedi/SedeCD2.png
-    - assets/university/caroselloSedi/SedeCD3.png
-    - assets/university/caroselloSedi/SedeCD4.png
-    - assets/university/caroselloSedi/SedeCD5.png
-    - assets/university/caroselloSedi/SedeCD6.png
-    - assets/university/caroselloSedi/SedeCD7.png
-    - assets/university/caroselloSedi/SedeCD8.png
+    - assets/university/caroselloSedi/SedeCD0.jpg
+    - assets/university/caroselloSedi/SedeCD1.jpg
+    - assets/university/caroselloSedi/SedeCD2.jpg
+    - assets/university/caroselloSedi/SedeCD3.jpg
+    - assets/university/caroselloSedi/SedeCD4.jpg
+    - assets/university/caroselloSedi/SedeCD5.jpg
+    - assets/university/caroselloSedi/SedeCD6.jpg
+    - assets/university/caroselloSedi/SedeCD7.jpg
+    - assets/university/caroselloSedi/SedeCD8.jpg
     #Medina
-    - assets/university/caroselloSedi/SedeMed0.png
-    - assets/university/caroselloSedi/SedeMed1.png
+    - assets/university/caroselloSedi/SedeMed0.jpg
+    - assets/university/caroselloSedi/SedeMed1.jpg
     #Pacanowski
-    - assets/university/caroselloSedi/SedePaca0.png
-    - assets/university/caroselloSedi/SedePaca1.png
-    - assets/university/caroselloSedi/SedePaca2.png
-    - assets/university/caroselloSedi/SedePaca3.png
-    - assets/university/caroselloSedi/SedePaca4.png
-    - assets/university/caroselloSedi/SedePaca5.png
-    - assets/university/caroselloSedi/SedePaca6.png
+    - assets/university/caroselloSedi/SedePaca0.jpg
+    - assets/university/caroselloSedi/SedePaca1.jpg
+    - assets/university/caroselloSedi/SedePaca2.jpg
+    - assets/university/caroselloSedi/SedePaca3.jpg
+    - assets/university/caroselloSedi/SedePaca4.jpg
+    - assets/university/caroselloSedi/SedePaca5.jpg
+    - assets/university/caroselloSedi/SedePaca6.jpg
     #VillaDA
-    - assets/university/caroselloSedi/SedeVDA0.png
-    - assets/university/caroselloSedi/SedeVDA1.png
-    - assets/university/caroselloSedi/SedeVDA2.png
-    - assets/university/caroselloSedi/SedeVDA3.png
-    - assets/university/caroselloSedi/SedeVDA4.png
-    - assets/university/caroselloSedi/SedeVDA5.png
-    - assets/university/caroselloSedi/SedeVDA6.png
+    - assets/university/caroselloSedi/SedeVDA0.jpg
+    - assets/university/caroselloSedi/SedeVDA1.jpg
+    - assets/university/caroselloSedi/SedeVDA2.jpg
+    - assets/university/caroselloSedi/SedeVDA3.jpg
+    - assets/university/caroselloSedi/SedeVDA4.jpg
+    - assets/university/caroselloSedi/SedeVDA5.jpg
+    - assets/university/caroselloSedi/SedeVDA6.jpg
 
      # Contact Icon:
     - assets/icon/contact/fb.png
@@ -215,3 +223,17 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/custom-fonts/#from-packages
+
+  # Font Inter incluso negli asset dell'app: tutti i testi hanno la stessa
+  # resa su iOS e Android, indipendentemente dal font di sistema del
+  # telefono (SF Pro su iPhone, Roboto su Android).
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800

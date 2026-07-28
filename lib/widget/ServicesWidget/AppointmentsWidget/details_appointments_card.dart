@@ -1,8 +1,7 @@
 import 'package:appuniparthenope/app_localizations.dart';
-import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/studentService/reservation_data.dart';
 import 'package:flutter/material.dart';
-import 'package:appuniparthenope/theme/redesign_colors.dart';
+import 'package:appuniparthenope/main.dart';
 import 'package:intl/intl.dart';
 
 class DetailsAppointmentCard extends StatelessWidget {
@@ -58,7 +57,7 @@ class DetailsAppointmentCard extends StatelessWidget {
       child: Container(
         width: 400,
         decoration: BoxDecoration(
-          color: RColors.card,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
@@ -75,7 +74,7 @@ class DetailsAppointmentCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(22),
               decoration: const BoxDecoration(
-                gradient: RColors.heroGradient,
+                gradient: AppColors.blueGradient,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(28),
                   topRight: Radius.circular(28),
@@ -129,7 +128,7 @@ class DetailsAppointmentCard extends StatelessWidget {
                     width: 76,
                     height: 76,
                     decoration: BoxDecoration(
-                      color: RColors.azzurroDeep.withValues(alpha: 0.06),
+                      color: AppColors.primaryColor.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(20),
                       image: DecorationImage(
                         image: AssetImage(getAssetForCourseInfo(courseInfo)),
@@ -226,13 +225,13 @@ class _DetailLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: RColors.azzurroDeep),
+          Icon(icon, size: 18, color: AppColors.primaryColor),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
-                color: RColors.ink,
+                color: AppColors.primaryDarkColor,
                 fontWeight: FontWeight.w600,
                 height: 1.3,
               ),

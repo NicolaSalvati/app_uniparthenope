@@ -1,4 +1,4 @@
-import 'package:appuniparthenope/theme/redesign_colors.dart';
+import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/widget/custom_loading_indicator.dart';
 import 'package:flutter/material.dart';
 
@@ -6,12 +6,12 @@ Future<void> showCompactLoadingDialog(
   BuildContext context, {
   required String message,
   String? slowMessage,
-  Color color = RColors.azzurroDeep,
+  Color color = AppColors.primaryColor,
 }) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    barrierColor: RColors.azzurroDeep.withValues(alpha: 0.22),
+    barrierColor: Colors.black.withValues(alpha: 0.18),
     builder: (context) => Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 48),
       backgroundColor: Colors.transparent,

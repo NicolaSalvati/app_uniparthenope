@@ -2,7 +2,6 @@ import 'package:appuniparthenope/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../provider/auth_provider.dart';
-import '../provider/bottom_nav_bar_provider.dart';
 import '../widget/ServicesWidget/WeatherWidget/carousel_card.dart';
 import '../widget/ServicesWidget/WeatherWidget/download_card.dart';
 import '../widget/bottom_nav_bar_prof.dart';
@@ -21,13 +20,6 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Nessun selettore attivo - pagina esterna alle 3 principali
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        Provider.of<BottomNavBarProvider>(context, listen: false)
-            .updateIndex(3); // Indice 3 = nessun selettore
-      }
-    });
   }
 
   @override
@@ -77,6 +69,7 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
           ],
         ),
       ),
+      extendBody: true,
       bottomNavigationBar: authenticatedUser!.user.grpDes == 'Studenti'
           ? const BottomNavBarComponent()
           : const BottomNavBarProfComponent(),

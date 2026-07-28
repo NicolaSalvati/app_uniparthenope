@@ -15,18 +15,6 @@ import '../provider/exam_provider.dart';
 class ApiStudentService {
   final String baseUrl = "https://api.uniparthenope.it";
 
-  // ---------------------------------------------------------------------
-  // Dipartimento dello studente.
-  //
-  // Portato dal branch di redesign di un contributore (repo locale
-  // app_uniparthenope, non su git): l'endpoint precedente
-  // /students/departmentInfo/{stuId} risulta dismesso dal server (HTTP
-  // 410, gennaio 2026). Qui si deduce il dipartimento dal nome del corso
-  // di studio, gia' disponibile in locale, e si usa la rete solo come
-  // ultimo ripiego. Se qualcosa non torna con i dati del dipartimento in
-  // futuro, il primo posto da controllare e' questo blocco.
-  // ---------------------------------------------------------------------
-
   /// Tabella corso di studio -> dipartimento dell'Ateneo.
   ///
   /// Le regole si valutano in ordine e vince la prima parola chiave
@@ -88,7 +76,8 @@ class ApiStudentService {
         }
       }
     }
-    AppLogger.warning('nessun dipartimento associato al corso "$corso"');
+    AppLogger.warning(
+        'nessun dipartimento associato al corso "${corso}"');
     return null;
   }
 
@@ -115,13 +104,13 @@ class ApiStudentService {
 
       final intestazioni = {
         'Authorization':
-            'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
+            'Basic ${base64Encode(utf8.encode("${userId}:${password}"))}',
       };
 
       final candidati = [
-        '$baseUrl/carriere-service-v1/carriere/$stuId',
+        '${baseUrl}/carriere-service-v1/carriere/${stuId}',
         'https://uniparthenope.esse3.cineca.it'
-            '/e3rest/api/carriere-service-v1/carriere/$stuId',
+            '/e3rest/api/carriere-service-v1/carriere/${stuId}',
       ];
 
       for (final indirizzo in candidati) {
@@ -129,7 +118,7 @@ class ApiStudentService {
             await http.get(Uri.parse(indirizzo), headers: intestazioni);
 
         AppLogger.info(
-            'carriere (stuId $stuId) $indirizzo -> ${response.statusCode}: ${response.body}');
+            'carriere (stuId ${stuId}) ${indirizzo} -> ${response.statusCode}: ${response.body}');
 
         if (response.statusCode == 200) {
           return _cercaChiaviStruttura(json.decode(response.body));
@@ -143,7 +132,7 @@ class ApiStudentService {
     }
   }
 
-  /// Cerca in profondita' le sole chiavi delle strutture didattiche.
+  /// Cerca in profondità le sole chiavi delle strutture didattiche.
   static String? _cercaChiaviStruttura(dynamic dati) {
     if (dati is Map) {
       const chiaviStruttura = ['dipDes', 'depDes', 'strutturaDes', 'facDes'];
@@ -169,6 +158,7 @@ class ApiStudentService {
     }
     return null;
   }
+
 
   Future<Map<String, dynamic>> studentTotalExamsStats(
       User student, BuildContext context) async {

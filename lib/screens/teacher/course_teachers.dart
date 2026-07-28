@@ -75,6 +75,7 @@ class _CoursesTeachersPageState extends State<CoursesTeachersPage> {
           ],
         ),
       ),
+      extendBody: true,
       bottomNavigationBar: const BottomNavBarProfComponent(),
     );
   }

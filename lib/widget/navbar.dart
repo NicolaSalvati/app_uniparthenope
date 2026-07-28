@@ -1,7 +1,6 @@
 import 'package:appuniparthenope/screens/home.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/main.dart';
 
 import '../screens/loginpage.dart';
@@ -63,12 +62,11 @@ class NavbarComponent extends StatelessWidget implements PreferredSizeWidget {
                   );
                 } else {
                   // Default: Vai alla HomePage
-                  final bottomNavBarProvider =
-                      Provider.of<BottomNavBarProvider>(context, listen: false);
-                  bottomNavBarProvider.updateIndex(0);
                   Navigator.pushReplacement(
                     context,
                     PageRouteBuilder(
+                      // Nome route esplicito: la navbar evidenzia la Home
+                      settings: const RouteSettings(name: '/homePage'),
                       pageBuilder: (context, animation1, animation2) =>
                           const HomePage(),
                       transitionsBuilder:

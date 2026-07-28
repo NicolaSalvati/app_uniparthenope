@@ -165,12 +165,11 @@ class AuthController {
   /// Ritorna l'ID della carriera selezionata.
   Future<String?> showCareerSelectionDialog(
       BuildContext context, List<Map<String, dynamic>> careers) async {
-    return Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (BuildContext context) {
-          return CustomCareerSelectionDialog(careers: careers);
-        },
-      ),
+    return showDialog<String>(
+      context: context,
+      builder: (BuildContext context) {
+        return CustomCareerSelectionDialog(careers: careers);
+      },
     );
   }
 

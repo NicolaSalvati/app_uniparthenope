@@ -2,12 +2,10 @@ import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/user_data_login.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
 import 'package:appuniparthenope/utilityFunctions/weather_function.dart';
 // import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
-import '../../provider/bottom_nav_bar_provider.dart';
 import '../../utilityFunctions/professor_utils_function.dart';
 
 class ServiceCard extends StatelessWidget {
@@ -159,9 +157,6 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
         onTap: () {
           StudentUtils.fetchDataAndUpdateStats(
               context, widget.authenticatedUser.user);
-          final bottomNavBarProvider =
-              Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(0);
           Navigator.pushNamed(context, '/carrerStudent');
         },
       ),
@@ -172,9 +167,6 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
           await StudentUtils.allCourseStudent(
               context, widget.authenticatedUser.user);
           if (!context.mounted) return;
-          final bottomNavBarProvider =
-              Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
           Navigator.pushNamed(context, '/listaAppelliStudent');
         },
       ),
@@ -188,9 +180,6 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
           await StudentUtils.allReservationStudent(
               context, widget.authenticatedUser.user);
           if (!context.mounted) return;
-          final bottomNavBarProvider =
-              Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
           Navigator.pushNamed(context, '/courseStudent');
         },
       ),
@@ -199,9 +188,6 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
         title: AppLocalizations.of(context).translate('fees'),
         onTap: () {
           StudentUtils.taxesStudent(context, widget.authenticatedUser.user);
-          final bottomNavBarProvider =
-              Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
           Navigator.pushNamed(context, '/feesStudent');
         },
       ),
@@ -274,9 +260,6 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
         title: AppLocalizations.of(context).translate('classroom'),
         onTap: () {
           StudentUtils.allRooms(context);
-          final bottomNavBarProvider =
-              Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
           Navigator.pushNamed(context, '/classroomTeachers');
         },
       ),
@@ -286,9 +269,6 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
         onTap: () {
           ProfessorUtils.allCourseProfessor(
               context, widget.authenticatedUser.user);
-          final bottomNavBarProvider =
-              Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(0);
           Navigator.pushNamed(context, '/courseTeachers');
         },
       ),
@@ -297,9 +277,6 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
         title: AppLocalizations.of(context).translate('events'),
         onTap: () {
           StudentUtils.allEvents(context);
-          final bottomNavBarProvider =
-              Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
           Navigator.pushNamed(context, '/eventsTeachers');
         },
       ),
@@ -308,9 +285,6 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
         title: AppLocalizations.of(context).translate('weather'),
         onTap: () {
           WeatherFunctions.getWeather(context);
-          final bottomNavBarProvider =
-              Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
           Navigator.pushNamed(context, '/watherPage');
         },
       ),

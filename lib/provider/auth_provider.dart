@@ -9,7 +9,6 @@ import 'package:appuniparthenope/model/user_data_login.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'bottom_nav_bar_provider.dart';
 import 'check_exam_provider.dart';
 import 'exam_provider.dart';
 import 'professor_provider.dart';
@@ -103,8 +102,6 @@ class AuthProvider with ChangeNotifier {
         Provider.of<TaxesDataProvider>(context, listen: false);
     final roomsProvider = Provider.of<RoomsProvider>(context, listen: false);
     final updateProvider = Provider.of<UpdateProvider>(context, listen: false);
-    final bottomNavBarProvider =
-        Provider.of<BottomNavBarProvider>(context, listen: false);
 
     _authenticatedUser = null;
     _password = null;
@@ -123,7 +120,6 @@ class AuthProvider with ChangeNotifier {
     taxesProvider.clearTaxes();
     roomsProvider.clearRooms();
     updateProvider.reset();
-    bottomNavBarProvider.reset();
 
     // Ripulisci cache locale voti + notifiche
     await getIt<LocalGradesService>().clearAllScopedGrades();
