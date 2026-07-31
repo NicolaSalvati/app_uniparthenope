@@ -1,4 +1,5 @@
 import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 class GPAProgressIndicator extends StatelessWidget {
@@ -15,8 +16,8 @@ class GPAProgressIndicator extends StatelessWidget {
           const SizedBox(
             height: 20,
           ),
-          const Text(
-            'Grade Point Average (GPA)',
+          Text(
+            AppLocalizations.of(context).translate('gpa_title'),
             style: TextStyle(fontSize: 18, color: AppColors.primaryColor),
           ),
           const SizedBox(height: 20),
@@ -25,7 +26,7 @@ class GPAProgressIndicator extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'GPA: ${gpa?.toStringAsFixed(2)}', // Visualizza il valore del GPA
+            '${AppLocalizations.of(context).translate('gpa_value_label')}${gpa?.toStringAsFixed(2)}', // Visualizza il valore del GPA
             style: const TextStyle(fontSize: 18),
           ),
         ],

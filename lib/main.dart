@@ -76,8 +76,79 @@ void main() async {
   });
 }
 
-class MyApp extends StatelessWidget {
+/// Sorgente unica del tema chiaro/scuro corrente. `AppColors` (statico,
+/// senza BuildContext) legge `isDark` per decidere quale tonalita'
+/// restituire; viene tenuto aggiornato da [_MyAppState.didChangePlatformBrightness]
+/// PRIMA del `setState` che ricostruisce l'albero, cosi' i getter vedono
+/// sempre il valore fresco quando i widget vengono ridisegnati.
+class AppTheme {
+  static Brightness _brightness =
+      WidgetsBinding.instance.platformDispatcher.platformBrightness;
+
+  static bool get isDark => _brightness == Brightness.dark;
+
+  static void update(Brightness brightness) => _brightness = brightness;
+}
+
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    AppTheme.update(WidgetsBinding.instance.platformDispatcher.platformBrightness);
+    setState(() {});
+  }
+
+  /// `theme:`/`darkTheme:` di MaterialApp devono restare DUE oggetti fissi
+  /// e distinti (Flutter sceglie tra loro in base al sistema): non possono
+  /// dipendere dai getter dinamici di [AppColors] (che riflettono un solo
+  /// stato "corrente" alla volta, non "il chiaro" e "il scuro"
+  /// contemporaneamente). Per questo qui si usano colori letterali fissi
+  /// per seed/sfondo — servono solo ai pochi widget Material nativi
+  /// (TextField, cursore, selezione testo): la UI custom dell'app legge
+  /// sempre `AppColors.*` direttamente, che e' gia' dinamico da solo.
+  ThemeData _buildTheme(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    const seed = Color(0xFF4A80A8);
+    const error = Color(0xFFC2564B);
+    final background = dark ? const Color(0xFF10181F) : Colors.white;
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      scaffoldBackgroundColor: background,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: seed,
+        brightness: brightness,
+        error: error,
+        surface: background,
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: seed),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: seed,
+        selectionColor: seed.withValues(alpha: 0.5),
+        selectionHandleColor: seed,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,28 +164,9 @@ class MyApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         home: const LoginForm(),
-        theme: ThemeData(
-          useMaterial3: true,
-          scaffoldBackgroundColor: AppColors.canvasColor,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: AppColors.primaryColor,
-            primary: AppColors.primaryColor,
-            surface: Colors.white,
-            error: AppColors.errorColor,
-          ),
-          textButtonTheme: TextButtonThemeData(
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primaryColor,
-            ),
-          ),
-          textSelectionTheme: TextSelectionThemeData(
-            cursorColor: AppColors.primaryColor, // Cambia il colore del cursore
-            selectionColor: AppColors.primaryColor
-                .withValues(alpha: 0.5), // Cambia colore selezione
-            selectionHandleColor: AppColors
-                .primaryColor, // Cambia colore delle maniglie di selezione
-          ),
-        ),
+        themeMode: ThemeMode.system,
+        theme: _buildTheme(Brightness.light),
+        darkTheme: _buildTheme(Brightness.dark),
         routes: AppRoutes.routes,
         onGenerateRoute: AppRoutes.onGenerateRoute,
         initialRoute: '/',
@@ -122,58 +174,90 @@ class MyApp extends StatelessWidget {
   }
 }
 
+/// Ogni colore e' un getter (non piu' `static const`) che restituisce la
+/// tonalita' chiara o scura in base al tema di sistema corrente
+/// ([AppTheme.isDark]). La sintassi di chiamata (`AppColors.inkColor`)
+/// resta identica ovunque venga gia' usata: non serve toccare i punti che
+/// la referenziano, solo rimuovere `const` dove obbligava una costante di
+/// compilazione (vedi le espressioni `const ... AppColors....` sparse
+/// nell'app, sistemate separatamente).
+///
+/// Ruoli e regola di conversione:
+/// - superfici/sfondi chiari (canvas, pale, mid, line, pale-verdi/corallo):
+///   diventano blu/verde/corallo scuri desaturati, non nero puro;
+/// - testo (ink*): si inverte verso toni chiari;
+/// - accento/brand (primary*, error, green/success): stesso hue, solo
+///   leggermente schiarito per il contrasto AA — NON si inverte, resta una
+///   superficie "scura" che funziona anche su pagina scura (es. l'header
+///   con gradiente blu resta blu in entrambi i temi).
 class AppColors {
   //static const Color primaryColor = Color.fromRGBO(54, 126, 168, 1);
   // Palette identica al prototipo version2 design (frame 390×844).
-  static const Color primaryLightColor = Color(0xFF4A80A8);
-  static const Color primaryColor = Color(0xFF4A80A8);
-  static const Color primaryDarkColor = Color(0xFF1B4D72);
-  static const Color primaryMidColor = Color(0xFFC9DCEA);
-  static const Color primaryPaleColor = Color(0xFFE4EEF6);
-  static const Color accentColor = Color(0xFF1B4D72);
-  static const Color detailsColor = Color(0xFF1B4D72);
-  static const Color detailsDarkColor = Color(0xFF12354F);
-  static const Color errorColor = Color(0xFFC2564B);
-  static const Color successColor = Color(0xFF3F7A5C);
-  static const Color greenColor = Color(0xFF3F7A5C);
-  static const Color greenPale = Color(0xFFDFEAE3);
-  static const Color inkColor = Color(0xFF1C2B45);
-  static const Color inkSoft = Color(0xFF64738C);
-  static const Color inkFaint = Color(0xFF9AA7B8);
-  static const Color canvasColor = Color(0xFFFFFFFF);
-  static const Color lineColor = Color(0xFFEDF1F5);
-  static const Color textColor = inkColor;
-  static const Color lightGray = inkSoft;
-  static const Color backgroundColor = Colors.white;
+  static Color get primaryLightColor =>
+      AppTheme.isDark ? const Color(0xFF5C97C2) : const Color(0xFF4A80A8);
+  static Color get primaryColor =>
+      AppTheme.isDark ? const Color(0xFF5C97C2) : const Color(0xFF4A80A8);
+  static Color get primaryDarkColor =>
+      AppTheme.isDark ? const Color(0xFF2A6690) : const Color(0xFF1B4D72);
+  static Color get primaryMidColor =>
+      AppTheme.isDark ? const Color(0xFF2C4A63) : const Color(0xFFC9DCEA);
+  static Color get primaryPaleColor =>
+      AppTheme.isDark ? const Color(0xFF16283A) : const Color(0xFFE4EEF6);
+  static Color get accentColor => primaryDarkColor;
+  static Color get detailsColor => primaryDarkColor;
+  static Color get detailsDarkColor =>
+      AppTheme.isDark ? const Color(0xFF1B4D72) : const Color(0xFF12354F);
+  static Color get errorColor =>
+      AppTheme.isDark ? const Color(0xFFE0776B) : const Color(0xFFC2564B);
+  static Color get successColor =>
+      AppTheme.isDark ? const Color(0xFF5FA37D) : const Color(0xFF3F7A5C);
+  static Color get greenColor =>
+      AppTheme.isDark ? const Color(0xFF5FA37D) : const Color(0xFF3F7A5C);
+  static Color get greenPale =>
+      AppTheme.isDark ? const Color(0xFF16332A) : const Color(0xFFDFEAE3);
+  static Color get inkColor =>
+      AppTheme.isDark ? const Color(0xFFEAF0F6) : const Color(0xFF1C2B45);
+  static Color get inkSoft =>
+      AppTheme.isDark ? const Color(0xFF9FB0C4) : const Color(0xFF64738C);
+  static Color get inkFaint =>
+      AppTheme.isDark ? const Color(0xFF6B7C90) : const Color(0xFF9AA7B8);
+  static Color get canvasColor =>
+      AppTheme.isDark ? const Color(0xFF10181F) : const Color(0xFFFFFFFF);
+  static Color get lineColor =>
+      AppTheme.isDark ? const Color(0xFF223243) : const Color(0xFFEDF1F5);
+  static Color get textColor => inkColor;
+  static Color get lightGray => inkSoft;
+  static Color get backgroundColor => canvasColor;
 
   // Token aggiuntivi del mockup "pergamena e oro" (all-screen.html)
-  static const Color goldColor = Color(0xFF1B4D72);
-  static const Color goldSoftColor = Color(0xFFC9DCEA);
-  static const Color goldPaleColor = Color(0xFFE4EEF6);
-  static const Color sageColor = Color(0xFF3F7A5C);
-  static const Color sageSoftColor = Color(0xFFDFEAE3);
-  static const Color coralColor = Color(0xFFC2564B);
-  static const Color coralSoftColor = Color(0xFFF5E1DC);
-  static const Color parchmentColor = Color(0xFFFFFFFF);
+  static Color get goldColor => primaryDarkColor;
+  static Color get goldSoftColor => primaryMidColor;
+  static Color get goldPaleColor => primaryPaleColor;
+  static Color get sageColor => greenColor;
+  static Color get sageSoftColor => greenPale;
+  static Color get coralColor => errorColor;
+  static Color get coralSoftColor =>
+      AppTheme.isDark ? const Color(0xFF3A241F) : const Color(0xFFF5E1DC);
+  static Color get parchmentColor => canvasColor;
 
-  static const LinearGradient blueGradient = LinearGradient(
-    colors: [
-      primaryLightColor,
-      primaryColor,
-      primaryDarkColor,
-    ],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
+  static LinearGradient get blueGradient => LinearGradient(
+        colors: [
+          primaryLightColor,
+          primaryColor,
+          primaryDarkColor,
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      );
 
-  static const LinearGradient yellowGradient = LinearGradient(
-    colors: [
-      detailsColor,
-      detailsDarkColor,
-    ],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
+  static LinearGradient get yellowGradient => LinearGradient(
+        colors: [
+          detailsColor,
+          detailsDarkColor,
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      );
 
   Widget gradientBlueText(String text, TextStyle style) {
     return ShaderMask(

@@ -31,11 +31,28 @@ class ProfessorUtils {
       if (aaId == null) return false;
 
       // Ottiene tutti i corsi del professore usando l'ID dell'anno accademico.
-      final allCourseProfessor = await totalCourseController
+      var allCourseProfessor = await totalCourseController
           .fetchAllCourseProfessor(authenticatedUser, aaId, context);
 
-      // Aggiorna il provider con i corsi del professore.
-      courseDataProvider.setAllCoursesProfessor(allCourseProfessor);
+      // getSession restituisce l'anno accademico "corrente" di calendario
+      // (es. 2026), ma a inizio anno la didattica non e' ancora caricata li':
+      // gli insegnamenti risultano ancora sotto l'anno precedente (es. 2025),
+      // quello dell'ultimo semestre effettivamente insegnato. Senza questo
+      // fallback il docente vede "nessun insegnamento" per mesi, finche'
+      // l'ateneo non pubblica la nuova didattica.
+      final aaIdNumerico = int.tryParse(aaId);
+      var aaIdEffettivo = aaId;
+      if (allCourseProfessor.isEmpty && aaIdNumerico != null) {
+        if (!context.mounted) return false;
+        aaIdEffettivo = (aaIdNumerico - 1).toString();
+        allCourseProfessor = await totalCourseController.fetchAllCourseProfessor(
+            authenticatedUser, aaIdEffettivo, context);
+      }
+
+      // Aggiorna il provider con i corsi del professore e l'aaId con cui
+      // sono stati effettivamente caricati (vedi ProfessorDataProvider.coursesAaId).
+      courseDataProvider.setAllCoursesProfessor(allCourseProfessor,
+          aaId: aaIdEffettivo);
       return true;
     } catch (_) {
       return false;

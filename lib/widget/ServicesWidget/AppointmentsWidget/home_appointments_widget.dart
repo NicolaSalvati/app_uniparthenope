@@ -74,7 +74,7 @@ class _HomeAppointmentsCardState extends State<HomeAppointmentsCard> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
+              Icon(
                 Icons.error_outline,
                 color: AppColors.detailsColor,
                 size: 40,
@@ -84,7 +84,7 @@ class _HomeAppointmentsCardState extends State<HomeAppointmentsCard> {
                 AppLocalizations.of(context)
                     .translate('error_loading_reservation'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   color: AppColors.lightGray,
                 ),
@@ -102,7 +102,7 @@ class _HomeAppointmentsCardState extends State<HomeAppointmentsCard> {
           child: Text(
             AppLocalizations.of(context).translate('empty_reservation'),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               color: AppColors.lightGray,
             ),

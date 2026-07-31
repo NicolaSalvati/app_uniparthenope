@@ -36,7 +36,7 @@ class _PTAHomePageState extends State<PTAHomePage> {
         body: Center(
           child: Text(
             AppLocalizations.of(context).translate('not_auth'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
               color: AppColors.errorColor,
@@ -140,7 +140,7 @@ class _PTAHomePageState extends State<PTAHomePage> {
                     shape: BoxShape.circle,
                     color: _currentPage == index
                         ? AppColors.primaryColor
-                        : Colors.grey,
+                        : AppColors.lineColor,
                   ),
                 ),
               ),

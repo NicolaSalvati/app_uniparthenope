@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/studentService/taxes_data.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
@@ -73,8 +74,10 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
         child: Row(
           children: [
             Text(
-              anno == null ? 'SENZA DATA' : _annoAccademicoEtichetta(anno),
-              style: const TextStyle(
+              anno == null
+                  ? AppLocalizations.of(context).translate('no_date_label')
+                  : _annoAccademicoEtichetta(anno),
+              style: TextStyle(
                 fontSize: 11,
                 letterSpacing: 1,
                 fontWeight: FontWeight.w800,
@@ -115,8 +118,12 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
   String? _rata(String desc) {
     final match = RegExp(r'(\d+)[\^\u00b0a]?\s*rata', caseSensitive: false)
         .firstMatch(desc);
-    if (match != null) return '${match.group(1)}\u00aa rata';
-    if (desc.toLowerCase().contains('unica')) return 'Rata unica';
+    if (match != null) {
+      return '${match.group(1)}\u00aa ${AppLocalizations.of(context).translate('installment_suffix')}';
+    }
+    if (desc.toLowerCase().contains('unica')) {
+      return AppLocalizations.of(context).translate('single_installment_label');
+    }
     return null;
   }
 
@@ -195,8 +202,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StudentHero(
-            eyebrow: 'Pagamenti',
-            title: 'Tasse e contributi',
+            eyebrow: AppLocalizations.of(context).translate('payments_eyebrow'),
+            title: AppLocalizations.of(context).translate('menu_fees'),
             bottomSpace: 40,
             // La freccia torna alla home (sezione raggiunta direttamente,
             // non sottopagina di un'altra sezione).
@@ -212,7 +219,7 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                     StudentRing(
                       percent: pct,
                       value: '${(pct * 100).round()}%',
-                      label: 'pagato',
+                      label: AppLocalizations.of(context).translate('paid_ring_label'),
                       color: AppColors.greenColor,
                       size: 92,
                     ),
@@ -222,8 +229,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'TOTALE VERSATO $aa',
-                            style: const TextStyle(
+                            '${AppLocalizations.of(context).translate('total_paid_label')} $aa',
+                            style: TextStyle(
                               fontSize: 9.5,
                               letterSpacing: 1.2,
                               fontWeight: FontWeight.w800,
@@ -242,8 +249,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${pagateAnno.length} pagament${pagateAnno.length == 1 ? 'o' : 'i'} \u00b7 ${daPagareAnno.length} in scadenza',
-                            style: const TextStyle(
+                            '${pagateAnno.length} ${pagateAnno.length == 1 ? AppLocalizations.of(context).translate('payment_singular_label') : AppLocalizations.of(context).translate('payment_plural_label')} \u00b7 ${daPagareAnno.length} ${AppLocalizations.of(context).translate('due_soon_suffix')}',
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.inkSoft,
@@ -280,8 +287,9 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                         const SizedBox(width: 8),
                         Text(
                           daPagare.isEmpty
-                              ? 'Posizione regolare'
-                              : 'Hai ${daPagare.length} pagamenti da saldare',
+                              ? AppLocalizations.of(context)
+                                  .translate('payment_position_regular')
+                              : '${AppLocalizations.of(context).translate('pending_payments_prefix')} ${daPagare.length} ${AppLocalizations.of(context).translate('pending_payments_suffix')}',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
@@ -303,8 +311,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
             child: StudentSegmented(
               items: [
-                'Da pagare \u00b7 ${daPagare.length}',
-                'Pagate \u00b7 ${pagate.length}',
+                '${AppLocalizations.of(context).translate('fees_pending_count')} \u00b7 ${daPagare.length}',
+                '${AppLocalizations.of(context).translate('fees_paid_count')} \u00b7 ${pagate.length}',
               ],
               selected: _tab,
               onChanged: (i) => setState(() => _tab = i),
@@ -324,8 +332,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                           const SizedBox(height: 260, child: StudentLoading())
                         else if (_tab == 0)
                           daPagare.isEmpty
-                              ? const StudentEmpty(
-                                  'Nessun pagamento in scadenza:\nla tua posizione \u00e8 regolare')
+                              ? StudentEmpty(AppLocalizations.of(context)
+                                  .translate('no_pending_payments_message'))
                               : Column(
                                   children: _sezioniPerAnno(
                                     daPagare,
@@ -335,8 +343,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                                 )
                         else
                           pagate.isEmpty
-                              ? const StudentEmpty(
-                                  'Nessun pagamento registrato')
+                              ? StudentEmpty(AppLocalizations.of(context)
+                                  .translate('empty_completed_fees'))
                               : Column(
                                   children: _sezioniPerAnno(
                                     pagate,
@@ -346,33 +354,44 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                                 ),
 
                         const SizedBox(height: 6),
-                        const StudentNote(
-                          'in un unico PDF per la dichiarazione dei redditi.',
-                          bold: 'Scarica tutte le ricevute',
+                        StudentNote(
+                          AppLocalizations.of(context)
+                              .translate('download_receipts_note'),
+                          bold: AppLocalizations.of(context)
+                              .translate('download_receipts_bold'),
                           icon: Icons.download_rounded,
                         ),
 
                         // -------------------- agevolazioni --------------------
                         const SizedBox(height: 26),
-                        const StudentSectionTitle('Agevolazioni'),
+                        StudentSectionTitle(AppLocalizations.of(context)
+                            .translate('benefits_section_title')),
                         StudentListCard(
                           children: [
                             StudentRow(
-                              onTap: () => _messaggio(
-                                  'ISEE universitario: verifica su Esse3'),
+                              onTap: () => _messaggio(AppLocalizations.of(
+                                      context)
+                                  .translate('isee_check_message')),
                               leading: _icona(Icons.description_outlined),
-                              title: 'ISEE universitario',
-                              subtitle: 'Acquisito dalla banca dati INPS',
-                              trailing: const StudentPill('Valido',
+                              title: AppLocalizations.of(context)
+                                  .translate('isee_title'),
+                              subtitle: AppLocalizations.of(context)
+                                  .translate('isee_subtitle'),
+                              trailing: StudentPill(
+                                  AppLocalizations.of(context)
+                                      .translate('valid_label'),
                                   green: true, icon: Icons.check_rounded),
                             ),
                             StudentRow(
-                              onTap: () =>
-                                  _messaggio('Borsa di studio: bando ADISURC'),
+                              onTap: () => _messaggio(AppLocalizations.of(
+                                      context)
+                                  .translate('scholarship_message')),
                               leading: _icona(Icons.school_outlined),
-                              title: 'Borsa di studio ADISURC',
-                              subtitle: 'Stato domanda e graduatoria',
-                              trailing: const Icon(Icons.chevron_right_rounded,
+                              title: AppLocalizations.of(context)
+                                  .translate('scholarship_title'),
+                              subtitle: AppLocalizations.of(context)
+                                  .translate('scholarship_subtitle'),
+                              trailing: Icon(Icons.chevron_right_rounded,
                                   size: 20, color: AppColors.inkFaint),
                             ),
                           ],
@@ -404,10 +423,10 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
   Widget _cardPagata(Payed p) {
     final chips = <String>[
       if (p.dataPagamento.trim().isNotEmpty)
-        'Pagata il ${p.dataPagamento.split(' ').first}',
+        '${AppLocalizations.of(context).translate('paid_on_prefix')} ${p.dataPagamento.split(' ').first}',
       if (_rata(p.desc) != null) _rata(p.desc)!,
       if (p.nBollettino != null && p.nBollettino!.trim().isNotEmpty)
-        'Avviso ${p.nBollettino}',
+        '${AppLocalizations.of(context).translate('notice_prefix')} ${p.nBollettino}',
     ];
 
     return _guscio(
@@ -462,8 +481,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
     required Color coloreImporto,
     required List<String> chips,
     String? codice,
-    Color sfondoCodice = AppColors.primaryPaleColor,
-    Color coloreCodice = AppColors.primaryDarkColor,
+    Color? sfondoCodice,
+    Color? coloreCodice,
     String? azione,
     VoidCallback? onAzione,
   }) =>
@@ -471,7 +490,7 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.canvasColor,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: AppColors.lineColor),
           boxShadow: studentShadowSm,
@@ -539,10 +558,10 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                                     ),
                                     child: Text(
                                       c,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.primaryDarkColor,
+                                        color: AppColors.primaryColor,
                                       ),
                                     ),
                                   ))
@@ -556,7 +575,7 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color: sfondoCodice,
+                            color: sfondoCodice ?? AppColors.primaryPaleColor,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -565,7 +584,7 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
                               fontSize: 10.5,
                               letterSpacing: .4,
                               fontWeight: FontWeight.w700,
-                              color: coloreCodice,
+                              color: coloreCodice ?? AppColors.primaryColor,
                             ),
                           ),
                         ),

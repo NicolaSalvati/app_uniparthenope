@@ -47,7 +47,7 @@ class AppelloGroupList extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
             child: Text(
               nomeEsame,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 17,
                 color: AppColors.primaryColor,

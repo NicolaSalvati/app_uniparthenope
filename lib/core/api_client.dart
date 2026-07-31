@@ -126,6 +126,30 @@ class ApiClient {
     return response;
   }
 
+  static Future<http.Response> patch(
+    Uri url, {
+    Map<String, String>? headers,
+    Object? body,
+    Encoding? encoding,
+  }) async {
+    final response = await http.patch(
+      url,
+      headers: await _withApiKey(headers),
+      body: body,
+      encoding: encoding,
+    );
+
+    if (AppConfig.useV3Gateway && _looksLikeApiKeyError(response)) {
+      _cachedApiKey = null;
+      await _storage.delete(key: _apiKeyStorageKey);
+      final retryHeaders = await _withApiKey(headers);
+      return http.patch(url,
+          headers: retryHeaders, body: body, encoding: encoding);
+    }
+
+    return response;
+  }
+
   static Future<http.Response> delete(Uri url,
       {Map<String, String>? headers}) async {
     final response =

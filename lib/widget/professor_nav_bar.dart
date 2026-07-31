@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/widget/logout_dialog_confirm.dart';
@@ -13,13 +14,16 @@ class ProfessorNavBarComponent extends StatelessWidget {
 
   static const double barHeight = 88;
 
-  static const _items = <_ProfNavItem>[
-    _ProfNavItem(Icons.home_rounded, 'Home'),
-    _ProfNavItem(Icons.meeting_room_outlined, 'Aule'),
-    _ProfNavItem(Icons.menu_book_outlined, 'Corsi'),
-    _ProfNavItem(Icons.event_outlined, 'Eventi'),
-    _ProfNavItem(Icons.menu_rounded, 'Menu'),
-  ];
+  static List<_ProfNavItem> _items(BuildContext context) {
+    final t = AppLocalizations.of(context).translate;
+    return <_ProfNavItem>[
+      _ProfNavItem(Icons.home_rounded, t('nav_home')),
+      _ProfNavItem(Icons.meeting_room_outlined, t('classroom')),
+      _ProfNavItem(Icons.menu_book_outlined, t('courses_prof')),
+      _ProfNavItem(Icons.event_outlined, t('events')),
+      _ProfNavItem(Icons.menu_rounded, t('menu')),
+    ];
+  }
 
   static const _routes = [
     '/homeProfessor',
@@ -32,6 +36,7 @@ class ProfessorNavBarComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final rottaAttuale = ModalRoute.of(context)?.settings.name;
     final indiceAttivo = _routes.indexOf(rottaAttuale ?? '');
+    final items = _items(context);
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -54,9 +59,9 @@ class ProfessorNavBarComponent extends StatelessWidget {
             ],
           ),
           child: Row(
-            children: List.generate(_items.length, (index) {
+            children: List.generate(items.length, (index) {
               final selected = indiceAttivo == index;
-              final item = _items[index];
+              final item = items[index];
               return Expanded(
                 child: Semantics(
                   button: true,
@@ -75,7 +80,7 @@ class ProfessorNavBarComponent extends StatelessWidget {
                           height: 42,
                           decoration: BoxDecoration(
                             gradient: selected
-                                ? const LinearGradient(
+                                ? LinearGradient(
                                     begin: Alignment(-0.4, -1),
                                     end: Alignment(0.4, 1),
                                     colors: [
@@ -179,7 +184,7 @@ void showProfessorMenu(BuildContext context) {
       heightFactor: .62,
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.canvasColor,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -224,7 +229,10 @@ void showProfessorMenu(BuildContext context) {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              fullName.isEmpty ? 'Docente' : fullName,
+                              fullName.isEmpty
+                                  ? AppLocalizations.of(context)
+                                      .translate('professor_fallback')
+                                  : fullName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: displayStyle(
@@ -232,8 +240,8 @@ void showProfessorMenu(BuildContext context) {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'ID docente $docenteId',
-                              style: const TextStyle(
+                              '${AppLocalizations.of(context).translate('profid')} $docenteId',
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.inkSoft,
                                 fontWeight: FontWeight.w600,
@@ -250,52 +258,57 @@ void showProfessorMenu(BuildContext context) {
                   // Come nel menu studente: il profilo personale in cima.
                   StudentRow(
                     leading: _menuIcon(Icons.person_outline_rounded),
-                    title: 'Profilo personale',
+                    title: AppLocalizations.of(context)
+                        .translate('menu_personal_profile'),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamed(pageContext, '/profileProfessor');
                     },
-                    trailing: const Icon(Icons.chevron_right_rounded,
+                    trailing: Icon(Icons.chevron_right_rounded,
                         size: 17, color: AppColors.inkFaint),
                   ),
                   StudentRow(
                     leading: _menuIcon(Icons.contact_page_outlined),
-                    title: 'Tessera docente',
+                    title: AppLocalizations.of(context)
+                        .translate('menu_professor_card'),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamed(pageContext, '/qrCodeProfessor');
                     },
-                    trailing: const Icon(Icons.chevron_right_rounded,
+                    trailing: Icon(Icons.chevron_right_rounded,
                         size: 17, color: AppColors.inkFaint),
                   ),
                   StudentRow(
                     leading: _menuIcon(Icons.meeting_room_outlined),
-                    title: 'Aule universitarie',
+                    title: AppLocalizations.of(context)
+                        .translate('classroom_label'),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamed(pageContext, '/auleProfessor');
                     },
-                    trailing: const Icon(Icons.chevron_right_rounded,
+                    trailing: Icon(Icons.chevron_right_rounded,
                         size: 17, color: AppColors.inkFaint),
                   ),
                   StudentRow(
                     leading: _menuIcon(Icons.menu_book_outlined),
-                    title: 'I miei corsi',
+                    title: AppLocalizations.of(context)
+                        .translate('courses_prof_label'),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamed(pageContext, '/corsiProfessor');
                     },
-                    trailing: const Icon(Icons.chevron_right_rounded,
+                    trailing: Icon(Icons.chevron_right_rounded,
                         size: 17, color: AppColors.inkFaint),
                   ),
                   StudentRow(
                     leading: _menuIcon(Icons.event_outlined),
-                    title: 'Eventi Ateneo',
+                    title: AppLocalizations.of(context)
+                        .translate('menu_prof_events'),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamed(pageContext, '/eventiProfessor');
                     },
-                    trailing: const Icon(Icons.chevron_right_rounded,
+                    trailing: Icon(Icons.chevron_right_rounded,
                         size: 17, color: AppColors.inkFaint),
                   ),
                 ]),
@@ -320,8 +333,10 @@ void showProfessorMenu(BuildContext context) {
                       );
                     },
                     icon: const Icon(Icons.logout_rounded, size: 17),
-                    label: const Text("Esci dall'account",
-                        style: TextStyle(
+                    label: Text(
+                        AppLocalizations.of(context)
+                            .translate('menu_logout'),
+                        style: const TextStyle(
                             fontSize: 13, fontWeight: FontWeight.w800)),
                   ),
                 ),

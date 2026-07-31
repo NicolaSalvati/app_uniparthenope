@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/widget/navbar.dart';
 import 'package:flutter/material.dart';
 
@@ -9,13 +10,14 @@ class HomeRestaurateursPage extends StatelessWidget {
     return Scaffold(
       appBar: const NavbarComponent(),
       body: Container(
-        color: Colors.white,
-        child: const Center(
+        color: AppColors.canvasColor,
+        child: Center(
           child: Text(
             'Benvenuti Ristoratori',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
+              color: AppColors.inkColor,
             ),
           ),
         ),

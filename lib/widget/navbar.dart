@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/screens/home.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -15,7 +16,6 @@ class NavbarComponent extends StatelessWidget implements PreferredSizeWidget {
     this.onBack,
   });
 
-  final String title = 'Università degli studi di Napoli Parthenope';
   final String? role;
   final bool showBackButton;
 
@@ -24,6 +24,8 @@ class NavbarComponent extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final title =
+        AppLocalizations.of(context).translate('university_full_name');
     return AppBar(
       backgroundColor: AppColors.primaryColor,
       centerTitle: true,

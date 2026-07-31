@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui' show FontFeature;
 
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
@@ -121,7 +120,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
             child: Stack(
               children: [
                 Container(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment(-0.6, -1),
                       end: Alignment(0.6, 1),
@@ -149,7 +148,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                                 fit: BoxFit.contain,
                               ),
                               const SizedBox(height: 6),
-                              const Text(
+                              Text(
                                 'UNIVERSITY OF NAPLES',
                                 style: TextStyle(
                                   fontSize: 9.5,
@@ -175,14 +174,13 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                     ),
                   ),
                 ),
-                const Positioned(
+                Positioned(
                   left: 0,
                   right: 0,
                   bottom: -1,
                   height: 66,
                   child: CustomPaint(
                     painter: StudentWavePainter(
-                      fill: Colors.white,
                       stroke: AppColors.primaryMidColor,
                     ),
                   ),
@@ -203,7 +201,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.white,
+                    color: AppColors.canvasColor,
                     boxShadow: studentShadow,
                   ),
                   child: CircleAvatar(
@@ -240,13 +238,13 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                       Container(
                         width: 7,
                         height: 7,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: AppColors.greenColor,
                           shape: BoxShape.circle,
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const Text(
+                      Text(
                         'Personale docente',
                         style: TextStyle(
                           fontSize: 11.5,
@@ -264,7 +262,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                     width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(22, 22, 22, 8),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.canvasColor,
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: AppColors.lineColor),
                       boxShadow: studentShadow,
@@ -284,7 +282,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        const Divider(
+                        Divider(
                             height: 1,
                             thickness: 1,
                             color: AppColors.lineColor),
@@ -302,7 +300,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                     width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.canvasColor,
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: AppColors.lineColor),
                       boxShadow: studentShadow,
@@ -335,7 +333,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     _aggiornamentoInCorso
-                                        ? const SizedBox(
+                                        ? SizedBox(
                                             width: 13,
                                             height: 13,
                                             child: CircularProgressIndicator(
@@ -343,11 +341,11 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                                               color: AppColors.primaryDarkColor,
                                             ),
                                           )
-                                        : const Icon(Icons.refresh_rounded,
+                                        : Icon(Icons.refresh_rounded,
                                             size: 14,
                                             color: AppColors.primaryDarkColor),
                                     const SizedBox(width: 6),
-                                    const Text(
+                                    Text(
                                       'Cambia',
                                       style: TextStyle(
                                         fontSize: 11,
@@ -384,7 +382,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        const Text(
+                        Text(
                           'Mostralo in segreteria o agli uffici competenti.\nSi aggiorna ogni 60 secondi.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -404,7 +402,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                           ),
                           child: Text(
                             'SEC $_codiceSicurezza  ·  ↻ $minuti:$secondi',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               letterSpacing: .6,
                               fontWeight: FontWeight.w800,
@@ -450,8 +448,8 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
                           onPressed: () => _nonDisponibile('Export PDF'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.primaryDarkColor,
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: AppColors.lineColor),
+                            backgroundColor: AppColors.canvasColor,
+                            side: BorderSide(color: AppColors.lineColor),
                             padding: const EdgeInsets.symmetric(vertical: 17),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(18)),
@@ -490,7 +488,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
               width: double.infinity,
               child: Text(
                 etichetta.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9.5,
                   letterSpacing: 1.3,
                   fontWeight: FontWeight.w800,
@@ -514,7 +512,7 @@ class _PersonalCardProfessorPageState extends State<PersonalCardProfessorPage> {
             ),
             if (!ultimo && mostraDivider) ...[
               const SizedBox(height: 14),
-              const Divider(
+              Divider(
                   height: 1, thickness: 1, color: AppColors.lineColor),
               const SizedBox(height: 14),
             ],

@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/controller/auth_controller.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
@@ -65,8 +66,9 @@ class CustomCareerSelectionDialog extends StatelessWidget {
                       ],
                     ),
                     const Spacer(),
-                    const Text(
-                      'AREA STUDENTE',
+                    Text(
+                      AppLocalizations.of(context)
+                          .translate('student_area_label'),
                       style: TextStyle(
                         fontSize: 9,
                         letterSpacing: 1.4,
@@ -75,9 +77,9 @@ class CustomCareerSelectionDialog extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Text(
-                      'Seleziona la carriera',
-                      style: TextStyle(
+                    Text(
+                      AppLocalizations.of(context).translate('select_career'),
+                      style: const TextStyle(
                         fontFamily: 'serif',
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -104,7 +106,7 @@ class CustomCareerSelectionDialog extends StatelessWidget {
                         color: AppColors.primaryPaleColor,
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Row(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Icon(
@@ -115,7 +117,8 @@ class CustomCareerSelectionDialog extends StatelessWidget {
                           SizedBox(width: 9),
                           Expanded(
                             child: Text(
-                              'Tocca una carriera per entrare nella Home con i dati corrispondenti.',
+                              AppLocalizations.of(context)
+                                  .translate('career_selector_hint'),
                               style: TextStyle(
                                 fontSize: 10.5,
                                 height: 1.4,
@@ -146,14 +149,16 @@ class _CareerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = (career['staStuDes'] ?? '').toString();
     final active = status.toLowerCase().contains('attiv');
-    final name = (career['cdsDes'] ?? 'Corso di laurea').toString();
+    final name = (career['cdsDes'] ??
+            AppLocalizations.of(context).translate('home_degree_fallback'))
+        .toString();
     final matricola = (career['matricola'] ?? '—').toString();
     final year = career['dettaglioTratto']?['annoCorso']?.toString() ?? '';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
       child: Material(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         elevation: 0,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
@@ -185,7 +190,7 @@ class _CareerCard extends StatelessWidget {
                     color: AppColors.primaryPaleColor,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.school_outlined,
                     size: 22,
                     color: AppColors.primaryDarkColor,
@@ -198,7 +203,7 @@ class _CareerCard extends StatelessWidget {
                     children: [
                       Text(
                         name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'serif',
                           fontSize: 15,
                           height: 1.25,
@@ -208,8 +213,8 @@ class _CareerCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 7),
                       Text(
-                        'Matricola $matricola',
-                        style: const TextStyle(
+                        '${AppLocalizations.of(context).translate('studentid')} $matricola',
+                        style: TextStyle(
                           fontSize: 10.5,
                           color: AppColors.inkSoft,
                           fontWeight: FontWeight.w600,
@@ -221,18 +226,28 @@ class _CareerCard extends StatelessWidget {
                         runSpacing: 6,
                         children: [
                           StudentPill(
-                            active ? '✓ Attivo' : (status.isEmpty ? 'Carriera' : status),
+                            active
+                                ? AppLocalizations.of(context)
+                                    .translate('career_active_status')
+                                : (status.isEmpty
+                                    ? AppLocalizations.of(context)
+                                        .translate('career')
+                                    : status),
                             green: active,
                             coral: !active && status.isNotEmpty,
                           ),
-                          if (year.isNotEmpty) StudentPill('$year° anno'),
-                          if (primary) const StudentPill('Predefinita'),
+                          if (year.isNotEmpty)
+                            StudentPill(
+                                '$year${AppLocalizations.of(context).translate('year_ordinal_suffix')}'),
+                          if (primary)
+                            StudentPill(AppLocalizations.of(context)
+                                .translate('default_career_label')),
                         ],
                       ),
                     ],
                   ),
                 ),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: Icon(
                     Icons.arrow_forward_rounded,

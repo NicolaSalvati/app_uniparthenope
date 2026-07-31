@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/redesign_colors.dart';
@@ -20,11 +21,11 @@ class RNavBar extends StatelessWidget {
   const RNavBar({super.key, required this.current, required this.onTap});
 
   static const _items = [
-    (tab: RNavTab.home, label: 'Home', icon: Icons.home_rounded),
-    (tab: RNavTab.appelli, label: 'Appelli', icon: Icons.event_note_rounded),
-    (tab: RNavTab.libretto, label: 'Libretto', icon: Icons.school_rounded),
-    (tab: RNavTab.tessera, label: 'Tessera', icon: Icons.badge_rounded),
-    (tab: RNavTab.menu, label: 'Menu', icon: Icons.menu_rounded),
+    (tab: RNavTab.home, labelKey: 'nav_home', icon: Icons.home_rounded),
+    (tab: RNavTab.appelli, labelKey: 'nav_exams', icon: Icons.event_note_rounded),
+    (tab: RNavTab.libretto, labelKey: 'nav_transcript', icon: Icons.school_rounded),
+    (tab: RNavTab.tessera, labelKey: 'nav_card', icon: Icons.badge_rounded),
+    (tab: RNavTab.menu, labelKey: 'nav_menu', icon: Icons.menu_rounded),
   ];
 
   @override
@@ -60,7 +61,8 @@ class RNavBar extends StatelessWidget {
                 for (final item in _items)
                   Expanded(
                     child: _NavItem(
-                      label: item.label,
+                      label: AppLocalizations.of(context)
+                          .translate(item.labelKey),
                       icon: item.icon,
                       active: item.tab == current,
                       onTap: () => onTap(item.tab),
@@ -101,9 +103,9 @@ class _NavItem extends StatelessWidget {
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
               gradient: active
-                  ? const LinearGradient(
-                      begin: Alignment(-0.6, -1),
-                      end: Alignment(0.6, 1),
+                  ? LinearGradient(
+                      begin: const Alignment(-0.6, -1),
+                      end: const Alignment(0.6, 1),
                       colors: [RColors.azzurro, RColors.azzurroDeep],
                     )
                   : null,

@@ -10,7 +10,7 @@ void showLegendDialog(BuildContext context) {
         title: Center(
           child: Text(
             AppLocalizations.of(context).translate('state_legend'),
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.detailsColor,
               fontWeight: FontWeight.bold,
             ),
@@ -19,7 +19,7 @@ void showLegendDialog(BuildContext context) {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Divider(color: AppColors.detailsColor, thickness: 2),
+            Divider(color: AppColors.detailsColor, thickness: 2),
             SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,7 +52,7 @@ void showLegendDialog(BuildContext context) {
             },
             child: Text(
               AppLocalizations.of(context).translate('close'),
-              style: const TextStyle(
+              style: TextStyle(
                   color: AppColors.detailsColor, fontWeight: FontWeight.bold),
             ),
           ),

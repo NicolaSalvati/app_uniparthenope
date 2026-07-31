@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/studentService/exam_data.dart';
 import 'package:appuniparthenope/model/studentService/student_course_data.dart';
@@ -136,7 +137,7 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
       if (esistente != null && esistente.sostenuto && !superato) continue;
 
       voci[chiave] = VoceLibretto(
-        nome: e.nome ?? 'Esame',
+        nome: e.nome ?? AppLocalizations.of(context).translate('exam_fallback'),
         cfu: (e.cfu ?? 0).toDouble(),
         anno: e.annoId ?? 1,
         voto: superato ? e.status.voto : null,
@@ -205,8 +206,10 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StudentHero(
-            eyebrow: (career['cdsDes'] ?? 'Percorso di studi').toString(),
-            title: 'Libretto',
+            eyebrow: (career['cdsDes'] ??
+                    AppLocalizations.of(context).translate('academic_path_title'))
+                .toString(),
+            title: AppLocalizations.of(context).translate('nav_transcript'),
             bottomSpace: 32,
           ),
           // Fisso insieme all'header, come il dock della Home.
@@ -218,14 +221,15 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
                   percent: pct,
                   value: cfuPar.toInt().toString(),
                   suffix: '/${cfuTot.toInt()}',
-                  label: 'CFU',
+                  label: AppLocalizations.of(context).translate('cfu_label'),
                 ),
                 const SizedBox(width: 18),
                 Expanded(
                   child: Column(
                     children: [
                       StudentKv(
-                          'Media ponderata',
+                          AppLocalizations.of(context)
+                              .translate('weighted_average_label'),
                           avg == null
                               ? '\u2014'
                               : avg.trenta
@@ -233,13 +237,14 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
                                   .replaceAll('.', ','),
                           suffix: '/30'),
                       StudentKv(
-                          'Voto di laurea stimato',
+                          AppLocalizations.of(context)
+                              .translate('estimated_grade_label'),
                           avg == null
                               ? '\u2014'
                               : avg.centodieci.toStringAsFixed(0),
                           suffix: '/110'),
                       StudentKv(
-                        'Esami sostenuti',
+                        AppLocalizations.of(context).translate('exams_taken_label'),
                         '$sostenute',
                         suffix: '/${tutte.length}',
                         divider: false,
@@ -255,8 +260,9 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
             child: StudentTabs(
               items: [
-                for (final a in anni) '$a\u00b0 anno',
-                'Tutti',
+                for (final a in anni)
+                  '$a\u00b0 ${AppLocalizations.of(context).translate('year_ordinal_suffix')}',
+                AppLocalizations.of(context).translate('all_years_label'),
               ],
               selected: _annoScelto == 0 ? anni.length : _annoScelto - 1,
               onChanged: (i) =>
@@ -276,7 +282,8 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
                         if (esami == null)
                           const SizedBox(height: 280, child: StudentLoading())
                         else if (mostrate.isEmpty)
-                          const StudentEmpty('Nessun esame per questo anno')
+                          StudentEmpty(AppLocalizations.of(context)
+                              .translate('no_exams_this_year'))
                         else
                           StudentListCard(
                             children: mostrate.map(_riga).toList(),
@@ -301,37 +308,40 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
     // Come nella versione precedente: le idoneita' mostrano "OK" nella
     // casella del voto, non un trattino generico.
     final Widget badge = v.inCorso
-        ? const StudentBadge('\u2013',
+        ? StudentBadge('\u2013',
             background: AppColors.primaryPaleColor,
             foreground: AppColors.primaryDarkColor,
             dashed: true,
             fontSize: 15)
         : v.lode
-            ? const StudentBadge('30L',
+            ? StudentBadge('30L',
                 background: Color(0xFF22543D), fontSize: 11)
             : v.voto != null
                 ? StudentBadge.grade(v.voto)
-                : const StudentBadge('OK',
+                : StudentBadge(AppLocalizations.of(context).translate('ok'),
                     background: AppColors.primaryPaleColor,
                     foreground: AppColors.primaryDarkColor,
                     fontSize: 12);
 
     final String data = _soloData(v.data);
     final String esito = v.voto != null
-        ? (v.lode ? 'Con lode' : 'Superato')
+        ? (v.lode
+            ? AppLocalizations.of(context).translate('with_honors_label')
+            : AppLocalizations.of(context).translate('exam_passed_state'))
         : v.idoneita
-            ? 'Idoneita\u0300'
-            : 'Superato';
-    final String sottotitolo =
-        v.inCorso ? 'In corso' : (data.isEmpty ? esito : '$data \u00b7 $esito');
+            ? AppLocalizations.of(context).translate('suitability_label')
+            : AppLocalizations.of(context).translate('exam_passed_state');
+    final String sottotitolo = v.inCorso
+        ? AppLocalizations.of(context).translate('exam_pending_state')
+        : (data.isEmpty ? esito : '$data \u00b7 $esito');
 
     return StudentRow(
       leading: badge,
       title: v.nome,
       subtitle: sottotitolo.trim(),
       trailing: Text(
-        '${v.cfu.toInt()} CFU',
-        style: const TextStyle(
+        '${v.cfu.toInt()} ${AppLocalizations.of(context).translate('cfu_label')}',
+        style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
           color: AppColors.inkSoft,

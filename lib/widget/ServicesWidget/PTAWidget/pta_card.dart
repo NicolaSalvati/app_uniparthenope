@@ -53,7 +53,7 @@ class PtaCard extends StatelessWidget {
               children: [
                 Text(
                   '${toCamelCase(user.lastName)} ${toCamelCase(user.firstName)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22.0,
                     fontWeight: FontWeight.bold,
                     color: AppColors.primaryColor,
@@ -66,7 +66,7 @@ class PtaCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     user.codFis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16.0,
                       color: AppColors.lightGray,
                     ),
@@ -79,7 +79,7 @@ class PtaCard extends StatelessWidget {
                   text: TextSpan(
                     text:
                         '${AppLocalizations.of(context).translate('role_label')}: ',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16.0,
                       color: AppColors.lightGray,
                     ),
@@ -88,7 +88,7 @@ class PtaCard extends StatelessWidget {
                         text: user.grpDes == 'PTA'
                             ? AppLocalizations.of(context).translate('pta')
                             : user.grpDes,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: AppColors.detailsColor,
                         ),

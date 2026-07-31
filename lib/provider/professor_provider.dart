@@ -12,6 +12,7 @@ class ProfessorDataProvider extends ChangeNotifier {
   DetailsCourseInfo? _detailsCourse;
   List<CheckExamInfo>? _allExamInfoProfessor;
   List<ListStudentsExam>? _allStudentListExam;
+  String? _coursesAaId;
 
   List<CourseProfessorInfo>? get allCourseProfessor => _allCourseProfessor;
   CourseProfessorInfo? get selectedCourse => _selectedCourse;
@@ -20,8 +21,18 @@ class ProfessorDataProvider extends ChangeNotifier {
   List<CheckExamInfo>? get allExamInfoProfessor => _allExamInfoProfessor;
   List<ListStudentsExam>? get allStudentListExam => _allStudentListExam;
 
-  void setAllCoursesProfessor(List<CourseProfessorInfo> allCourseProfessor) {
+  /// Anno accademico con cui [allCourseProfessor] e' stato effettivamente
+  /// caricato: puo' differire da `profSession.aaId` quando quest'ultimo
+  /// punta a un anno la cui didattica non e' ancora pubblicata (vedi
+  /// fallback in `ProfessorUtils.allCourseProfessor`). Chi deve interrogare
+  /// gli appelli di un corso qui elencato deve usare QUESTO aaId, non
+  /// quello della sessione.
+  String? get coursesAaId => _coursesAaId;
+
+  void setAllCoursesProfessor(List<CourseProfessorInfo> allCourseProfessor,
+      {String? aaId}) {
     _allCourseProfessor = allCourseProfessor;
+    if (aaId != null) _coursesAaId = aaId;
     notifyListeners();
   }
 

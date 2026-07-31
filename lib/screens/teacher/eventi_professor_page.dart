@@ -119,24 +119,24 @@ class _EventiProfessorPageState extends State<EventiProfessorPage> {
               height: 44,
               padding: const EdgeInsets.symmetric(horizontal: 13),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.canvasColor,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppColors.lineColor),
                 boxShadow: studentShadowSm,
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.search_rounded,
+                  Icon(Icons.search_rounded,
                       size: 17, color: AppColors.inkFaint),
                   const SizedBox(width: 9),
                   Expanded(
                     child: TextField(
                       onChanged: (v) => setState(() => _query = v),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                           color: AppColors.inkColor),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         isDense: true,
                         border: InputBorder.none,
                         hintText: 'Cerca un evento…',
@@ -208,7 +208,7 @@ class _EventiProfessorPageState extends State<EventiProfessorPage> {
           children: [
             Text(
               etichetta.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 letterSpacing: 1,
                 fontWeight: FontWeight.w800,
@@ -216,7 +216,7 @@ class _EventiProfessorPageState extends State<EventiProfessorPage> {
               ),
             ),
             const SizedBox(width: 8),
-            const Expanded(
+            Expanded(
                 child: Divider(
                     height: 1, thickness: 1, color: AppColors.lineColor)),
           ],
@@ -233,7 +233,7 @@ class _EventiProfessorPageState extends State<EventiProfessorPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.lineColor),
         boxShadow: studentShadowSm,
@@ -260,7 +260,7 @@ class _EventiProfessorPageState extends State<EventiProfessorPage> {
                         color: AppColors.primaryDarkColor,
                         height: 1)),
                 Text(_mesi[e.start.month - 1],
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 8,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primaryDarkColor)),
@@ -280,12 +280,12 @@ class _EventiProfessorPageState extends State<EventiProfessorPage> {
                 Text('📍 $luogo',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: AppColors.inkSoft)),
                 Text('🕐 ${_ora(e.start)} – ${_ora(e.end)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: AppColors.primaryDarkColor)),
@@ -300,7 +300,7 @@ class _EventiProfessorPageState extends State<EventiProfessorPage> {
                       size: 12.5,
                       weight: FontWeight.w700,
                       color: AppColors.greenColor)),
-              const Text('posti',
+              Text('posti',
                   style: TextStyle(
                       fontSize: 8,
                       fontWeight: FontWeight.w700,

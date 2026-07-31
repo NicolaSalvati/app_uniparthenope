@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/teacherService/course_professor_data.dart';
 import 'package:appuniparthenope/model/teacherService/personal_schedule_entry.dart';
@@ -8,8 +9,10 @@ import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/professor_provider.dart';
 import 'package:appuniparthenope/provider/professor_schedule_provider.dart';
 import 'package:appuniparthenope/provider/rooms_provider.dart';
+import 'package:appuniparthenope/screens/teacher/appelli_professor_test_page.dart';
 import 'package:appuniparthenope/screens/teacher/aule_professor_page.dart';
 import 'package:appuniparthenope/screens/teacher/corsi_professor_page.dart';
+import 'package:appuniparthenope/screens/teacher/laureandi_professor_page.dart';
 import 'package:appuniparthenope/utilityFunctions/auth_utils_function.dart';
 import 'package:appuniparthenope/utilityFunctions/professor_utils_function.dart';
 import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
@@ -58,11 +61,15 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
   String _scopeKey(dynamic user) =>
       user.docenteId?.toString() ?? user.id?.toString() ?? 'docente';
 
-  String get _greeting {
+  String _greeting(BuildContext context) {
     final hour = DateTime.now().hour;
-    if (hour < 13) return 'Buongiorno,';
-    if (hour < 18) return 'Buon pomeriggio,';
-    return 'Buonasera,';
+    if (hour < 13) {
+      return AppLocalizations.of(context).translate('home_greeting_morning');
+    }
+    if (hour < 18) {
+      return AppLocalizations.of(context).translate('home_greeting_afternoon');
+    }
+    return AppLocalizations.of(context).translate('home_greeting_evening');
   }
 
   @override
@@ -85,7 +92,15 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
       7,
       (i) => oggi.subtract(Duration(days: oggi.weekday - 1 - i)),
     );
-    const nomiGiorni = ['LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB', 'DOM'];
+    final nomiGiorni = [
+      AppLocalizations.of(context).translate('weekday_abbr_mon'),
+      AppLocalizations.of(context).translate('weekday_abbr_tue'),
+      AppLocalizations.of(context).translate('weekday_abbr_wed'),
+      AppLocalizations.of(context).translate('weekday_abbr_thu'),
+      AppLocalizations.of(context).translate('weekday_abbr_fri'),
+      AppLocalizations.of(context).translate('weekday_abbr_sat'),
+      AppLocalizations.of(context).translate('weekday_abbr_sun'),
+    ];
     final giornoScelto = giorniSettimana[_giornoSelezionato];
     final eOggi = _giornoSelezionato == oggi.weekday - 1;
 
@@ -117,8 +132,10 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StudentHero(
-            eyebrow: _greeting,
-            title: name.isEmpty ? 'Docente' : name,
+            eyebrow: _greeting(context),
+            title: name.isEmpty
+                ? AppLocalizations.of(context).translate('professor_fallback')
+                : name,
             back: false,
             height: 168,
             bottomSpace: 32,
@@ -142,8 +159,18 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
           ),
           StudentDock(
             child: StudentIdStrip(cells: [
-              ['ID docente', docenteId],
-              ['Ruolo', 'Docente'],
+              [
+                AppLocalizations.of(context).translate('teacher_id_label'),
+                docenteId
+              ],
+              [
+                AppLocalizations.of(context).translate('home_teachings_label'),
+                corsi == null ? '—' : '${corsi.length}'
+              ],
+              [
+                AppLocalizations.of(context).translate('role_label'),
+                AppLocalizations.of(context).translate('teacher_role')
+              ],
             ]),
           ),
           Expanded(
@@ -153,7 +180,8 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const StudentSectionTitle('Questa settimana'),
+                    StudentSectionTitle(AppLocalizations.of(context)
+                        .translate('this_week_title')),
                     Row(
                       children: [
                         for (var i = 0; i < 7; i++) ...[
@@ -176,8 +204,13 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
                     ),
                     const SizedBox(height: 20),
                     StudentSectionTitle(
-                      eOggi ? 'Impegni di oggi' : 'Impegni del giorno',
-                      action: 'Aggiungi +',
+                      eOggi
+                          ? AppLocalizations.of(context)
+                              .translate('today_commitments_title')
+                          : AppLocalizations.of(context)
+                              .translate('day_commitments_title'),
+                      action: AppLocalizations.of(context)
+                          .translate('add_action_label'),
                       onAction: () => _apriFormOrario(context, user,
                           corsi ?? const <CourseProfessorInfo>[]),
                     ),
@@ -185,8 +218,8 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Text(
-                          '${_mesiLunghi(giornoScelto)} — solo il tuo orario personalizzato: le aule dell\'ateneo mostrano solo la giornata di oggi.',
-                          style: const TextStyle(
+                          '${_mesiLunghi(context, giornoScelto)} ${AppLocalizations.of(context).translate('personal_schedule_only_note')}',
+                          style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: AppColors.inkSoft),
@@ -195,20 +228,24 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
                     if (eOggi && rooms == null)
                       const SizedBox(height: 100, child: StudentLoading())
                     else if (impegniReali.isEmpty && orarioPersonale.isEmpty)
-                      const StudentEmpty('Nessun impegno per questo giorno')
+                      StudentEmpty(AppLocalizations.of(context)
+                          .translate('no_commitments_this_day'))
                     else ...[
-                      for (final s in impegniReali.take(4)) _impegnoCard(s),
+                      for (final s in impegniReali.take(4))
+                        _impegnoCard(context, s),
                       for (final v in orarioPersonale)
                         _vocePersonaleCard(context, user, v),
                     ],
                     const SizedBox(height: 20),
-                    const StudentSectionTitle('Servizi'),
+                    StudentSectionTitle(
+                        AppLocalizations.of(context).translate('services')),
                     Row(
                       children: [
                         Expanded(
                           child: StudentQuickAction(
                             icon: Icons.contact_page_outlined,
-                            label: 'Tessera',
+                            label:
+                                AppLocalizations.of(context).translate('qa_card'),
                             onTap: () => Navigator.pushNamed(
                                 context, '/qrCodeProfessor'),
                           ),
@@ -217,7 +254,8 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
                         Expanded(
                           child: StudentQuickAction(
                             icon: Icons.meeting_room_outlined,
-                            label: 'Aule',
+                            label: AppLocalizations.of(context)
+                                .translate('classroom'),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -229,12 +267,45 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
                         Expanded(
                           child: StudentQuickAction(
                             icon: Icons.menu_book_outlined,
-                            label: 'Corsi',
+                            label:
+                                AppLocalizations.of(context).translate('courses'),
                             green: true,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
                                   builder: (_) => const CorsiProfessorPage()),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 9),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: StudentQuickAction(
+                            icon: Icons.edit_calendar_outlined,
+                            label: AppLocalizations.of(context)
+                                .translate('appelli_label'),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const AppelliProfessorTestPage()),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: StudentQuickAction(
+                            icon: Icons.school_outlined,
+                            label: AppLocalizations.of(context)
+                                .translate('laureandi_label'),
+                            green: true,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => const LaureandiProfessorPage()),
                             ),
                           ),
                         ),
@@ -250,27 +321,28 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
     );
   }
 
-  static const _mesiNomi = [
-    'gennaio',
-    'febbraio',
-    'marzo',
-    'aprile',
-    'maggio',
-    'giugno',
-    'luglio',
-    'agosto',
-    'settembre',
-    'ottobre',
-    'novembre',
-    'dicembre',
+  static const _mesiNomiKeys = [
+    'month_january',
+    'month_february',
+    'month_march',
+    'month_april',
+    'month_may',
+    'month_june',
+    'month_july',
+    'month_august',
+    'month_september',
+    'month_october',
+    'month_november',
+    'month_december',
   ];
-  String _mesiLunghi(DateTime d) => '${d.day} ${_mesiNomi[d.month - 1]}';
+  String _mesiLunghi(BuildContext context, DateTime d) =>
+      '${d.day} ${AppLocalizations.of(context).translate(_mesiNomiKeys[d.month - 1])}';
 
   Widget _giornoCard(String nome, String numero, bool oggi, bool selezionato) =>
       Container(
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
-          color: oggi ? AppColors.primaryDarkColor : Colors.white,
+          color: oggi ? AppColors.primaryDarkColor : AppColors.canvasColor,
           border: Border.all(
             color: selezionato
                 ? AppColors.primaryDarkColor
@@ -299,34 +371,36 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
         ),
       );
 
-  Widget _impegnoCard(Service s) {
+  Widget _impegnoCard(BuildContext context, Service s) {
     final start = s.start;
     final day = start == null ? '--' : start.day.toString();
-    const mesi = [
-      'GEN',
-      'FEB',
-      'MAR',
-      'APR',
-      'MAG',
-      'GIU',
-      'LUG',
-      'AGO',
-      'SET',
-      'OTT',
-      'NOV',
-      'DIC',
+    const mesiKeys = [
+      'month_abbr_jan',
+      'month_abbr_feb',
+      'month_abbr_mar',
+      'month_abbr_apr',
+      'month_abbr_may',
+      'month_abbr_jun',
+      'month_abbr_jul',
+      'month_abbr_aug',
+      'month_abbr_sep',
+      'month_abbr_oct',
+      'month_abbr_nov',
+      'month_abbr_dec',
     ];
-    final month = start == null ? '' : mesi[start.month - 1];
+    final month = start == null
+        ? ''
+        : AppLocalizations.of(context).translate(mesiKeys[start.month - 1]);
     final orario = (s.start != null && s.end != null)
         ? '${_ora(s.start!)} – ${_ora(s.end!)}'
         : '';
-    final aula = s.room?.name ?? 'Aula';
+    final aula = s.room?.name ?? AppLocalizations.of(context).translate('rooms');
     final posti = s.room?.capacity;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.lineColor),
         boxShadow: studentShadowSm,
@@ -352,7 +426,7 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
                         color: AppColors.primaryDarkColor,
                         height: 1)),
                 Text(month,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 8,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primaryDarkColor)),
@@ -364,19 +438,22 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(s.courseName ?? 'Impegno',
+                Text(
+                    s.courseName ??
+                        AppLocalizations.of(context)
+                            .translate('commitment_fallback'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: displayStyle(size: 13.5, weight: FontWeight.w700)),
                 const SizedBox(height: 3),
                 Text('📍 $aula',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: AppColors.inkSoft)),
                 if (orario.isNotEmpty)
                   Text('🕐 $orario',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: AppColors.primaryDarkColor)),
@@ -392,7 +469,7 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
                         size: 13,
                         weight: FontWeight.w700,
                         color: AppColors.greenColor)),
-                const Text('posti',
+                Text(AppLocalizations.of(context).translate('seats_label'),
                     style: TextStyle(
                         fontSize: 8,
                         fontWeight: FontWeight.w700,
@@ -416,7 +493,7 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primaryMidColor),
         boxShadow: studentShadowSm,
@@ -432,7 +509,7 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
               color: AppColors.greenPale,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(Icons.edit_calendar_rounded,
+            child: Icon(Icons.edit_calendar_rounded,
                 size: 20, color: AppColors.greenColor),
           ),
           const SizedBox(width: 12),
@@ -447,12 +524,12 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
                 const SizedBox(height: 3),
                 if (v.aula.trim().isNotEmpty)
                   Text('📍 ${v.aula}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: AppColors.inkSoft)),
                 Text('🕐 ${ora(v.oraInizioMinuti)} – ${ora(v.oraFineMinuti)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: AppColors.primaryDarkColor)),
@@ -463,7 +540,7 @@ class _HomeProfessorPageState extends State<HomeProfessorPage> {
             onTap: () => context
                 .read<ProfessorScheduleProvider>()
                 .rimuovi(_scopeKey(user), v.id),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(4),
               child: Icon(Icons.close_rounded,
                   size: 18, color: AppColors.inkFaint),
@@ -512,14 +589,14 @@ class _FormOrarioPersonale extends StatefulWidget {
 }
 
 class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
-  static const _nomiGiorni = [
-    'Lunedì',
-    'Martedì',
-    'Mercoledì',
-    'Giovedì',
-    'Venerdì',
-    'Sabato',
-    'Domenica',
+  static const _nomiGiorniKeys = [
+    'weekday_monday',
+    'weekday_tuesday',
+    'weekday_wednesday',
+    'weekday_thursday',
+    'weekday_friday',
+    'weekday_saturday',
+    'weekday_sunday',
   ];
 
   late int _giorno;
@@ -565,14 +642,20 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
         ? _corsoLiberoController.text.trim()
         : (_corsoScelto ?? '').trim();
     if (corso.isEmpty) {
-      showStudentToast(context, 'Indica il corso per questa fascia oraria',
+      showStudentToast(
+          context,
+          AppLocalizations.of(context)
+              .translate('indicate_course_time_slot'),
           icon: Icons.error_outline_rounded, warning: true);
       return;
     }
     final inizioMinuti = _inizio.hour * 60 + _inizio.minute;
     final fineMinuti = _fine.hour * 60 + _fine.minute;
     if (fineMinuti <= inizioMinuti) {
-      showStudentToast(context, 'L\'orario di fine deve essere dopo l\'inizio',
+      showStudentToast(
+          context,
+          AppLocalizations.of(context)
+              .translate('end_time_after_start_error'),
           icon: Icons.error_outline_rounded, warning: true);
       return;
     }
@@ -591,7 +674,7 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
   Widget build(BuildContext context) => Container(
         padding: EdgeInsets.fromLTRB(
             20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.canvasColor,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -611,18 +694,21 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
                   ),
                 ),
               ),
-              Text('Aggiungi al tuo orario',
+              Text(
+                  AppLocalizations.of(context)
+                      .translate('add_personal_schedule_title'),
                   style: displayStyle(size: 17, weight: FontWeight.w700)),
               const SizedBox(height: 4),
-              const Text(
-                'Nessuna API fornisce l\'orario delle sessioni: componilo tu in base ai tuoi corsi.',
+              Text(
+                AppLocalizations.of(context)
+                    .translate('personal_schedule_hint'),
                 style: TextStyle(
                     fontSize: 11.5,
                     color: AppColors.inkSoft,
                     fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 18),
-              const Text('GIORNO',
+              Text(AppLocalizations.of(context).translate('day_field_label'),
                   style: TextStyle(
                       fontSize: 10,
                       letterSpacing: 1,
@@ -642,14 +728,16 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
                         decoration: BoxDecoration(
                           color: _giorno == g
                               ? AppColors.primaryDarkColor
-                              : Colors.white,
+                              : AppColors.canvasColor,
                           border: Border.all(
                               color: _giorno == g
                                   ? AppColors.primaryDarkColor
                                   : AppColors.lineColor),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Text(_nomiGiorni[g - 1],
+                        child: Text(
+                            AppLocalizations.of(context)
+                                .translate(_nomiGiorniKeys[g - 1]),
                             style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
@@ -661,7 +749,8 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
                 ],
               ),
               const SizedBox(height: 18),
-              const Text('CORSO',
+              Text(
+                  AppLocalizations.of(context).translate('course_field_label'),
                   style: TextStyle(
                       fontSize: 10,
                       letterSpacing: 1,
@@ -672,7 +761,7 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.canvasColor,
                     border: Border.all(color: AppColors.lineColor),
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -684,7 +773,10 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
                       items: widget.corsi
                           .map((c) => DropdownMenuItem(
                                 value: c.adDes,
-                                child: Text(c.adDes ?? 'Corso',
+                                child: Text(
+                                    c.adDes ??
+                                        AppLocalizations.of(context)
+                                            .translate('course_generic_fallback'),
                                     overflow: TextOverflow.ellipsis),
                               ))
                           .toList(),
@@ -696,19 +788,22 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
                 TextField(
                   controller: _corsoLiberoController,
                   decoration: InputDecoration(
-                    hintText: 'Nome del corso',
+                    hintText: AppLocalizations.of(context)
+                        .translate('course_name_hint'),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: AppColors.canvasColor,
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 12),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.lineColor),
+                      borderSide: BorderSide(color: AppColors.lineColor),
                     ),
                   ),
                 ),
               const SizedBox(height: 18),
-              const Text('AULA (facoltativo)',
+              Text(
+                  AppLocalizations.of(context)
+                      .translate('room_field_optional_label'),
                   style: TextStyle(
                       fontSize: 10,
                       letterSpacing: 1,
@@ -718,14 +813,15 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
               TextField(
                 controller: _aulaController,
                 decoration: InputDecoration(
-                  hintText: 'Es. Aula 7 · Via Acton',
+                  hintText: AppLocalizations.of(context)
+                      .translate('room_hint_example'),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: AppColors.canvasColor,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.lineColor),
+                    borderSide: BorderSide(color: AppColors.lineColor),
                   ),
                 ),
               ),
@@ -733,11 +829,18 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
               Row(
                 children: [
                   Expanded(
-                    child: _campoOra('Inizio', _inizio, () => _scegliOra(true)),
+                    child: _campoOra(
+                        AppLocalizations.of(context)
+                            .translate('start_time_label'),
+                        _inizio,
+                        () => _scegliOra(true)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: _campoOra('Fine', _fine, () => _scegliOra(false)),
+                    child: _campoOra(
+                        AppLocalizations.of(context).translate('end_time_label'),
+                        _fine,
+                        () => _scegliOra(false)),
                   ),
                 ],
               ),
@@ -754,9 +857,10 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                   ),
-                  child: const Text('Salva',
+                  child: Text(
+                      AppLocalizations.of(context).translate('save_action'),
                       style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                          const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                 ),
               ),
             ],
@@ -770,7 +874,7 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.canvasColor,
             border: Border.all(color: AppColors.lineColor),
             borderRadius: BorderRadius.circular(14),
           ),
@@ -778,7 +882,7 @@ class _FormOrarioPersonaleState extends State<_FormOrarioPersonale> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(etichetta.toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 9,
                       letterSpacing: 1,
                       fontWeight: FontWeight.w800,

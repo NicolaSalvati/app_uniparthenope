@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/teacherService/room_data.dart';
 import 'package:appuniparthenope/widget/professor_nav_bar.dart';
@@ -24,8 +25,9 @@ class AulaDetailPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StudentHero(
-            eyebrow: 'Aule universitarie',
-            title: sede.area ?? 'Sede',
+            eyebrow: AppLocalizations.of(context).translate('classroom_label'),
+            title: sede.area ??
+                AppLocalizations.of(context).translate('location_fallback'),
             bottomSpace: 30,
           ),
           Expanded(
@@ -33,7 +35,8 @@ class AulaDetailPage extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 130),
                 child: servizi.isEmpty
-                    ? const StudentEmpty('Nessuna aula con attività oggi')
+                    ? StudentEmpty(AppLocalizations.of(context)
+                        .translate('no_rooms_activity_today'))
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -65,10 +68,10 @@ class AulaDetailPage extends StatelessWidget {
     final concluso = s.end != null && now.isAfter(s.end!);
 
     final String statoTesto = inCorso
-        ? 'In corso ora'
+        ? AppLocalizations.of(context).translate('status_in_progress')
         : concluso
-            ? 'Attività conclusa'
-            : 'Programmata';
+            ? AppLocalizations.of(context).translate('status_activity_ended')
+            : AppLocalizations.of(context).translate('status_scheduled');
     final Color statoColore = inCorso
         ? AppColors.primaryDarkColor
         : concluso
@@ -83,7 +86,7 @@ class AulaDetailPage extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.lineColor),
         boxShadow: studentShadowSm,
@@ -96,7 +99,8 @@ class AulaDetailPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: Text(room?.name ?? 'Aula',
+                child: Text(
+                    room?.name ?? AppLocalizations.of(context).translate('rooms'),
                     style: displayStyle(size: 14, weight: FontWeight.w700)),
               ),
               if (capacity != null)
@@ -107,8 +111,9 @@ class AulaDetailPage extends StatelessWidget {
                     color: AppColors.primaryPaleColor,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text('$capacity posti',
-                      style: const TextStyle(
+                  child: Text(
+                      '$capacity ${AppLocalizations.of(context).translate('seats_label')}',
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primaryDarkColor,
@@ -117,8 +122,12 @@ class AulaDetailPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(s.courseName ?? room?.description ?? 'Attività didattica',
-              style: const TextStyle(
+          Text(
+              s.courseName ??
+                  room?.description ??
+                  AppLocalizations.of(context)
+                      .translate('teaching_activity_fallback'),
+              style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.inkSoft)),
@@ -127,7 +136,7 @@ class AulaDetailPage extends StatelessWidget {
             children: [
               if (orario.isNotEmpty)
                 Text(orario,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: AppColors.primaryDarkColor)),
@@ -154,7 +163,8 @@ class AulaDetailPage extends StatelessWidget {
                   ? null
                   : () => showStudentToast(
                         context,
-                        'Prenotazione aule: funzionalità in arrivo',
+                        AppLocalizations.of(context)
+                            .translate('room_booking_coming_soon'),
                         icon: Icons.schedule_rounded,
                         warning: true,
                       ),

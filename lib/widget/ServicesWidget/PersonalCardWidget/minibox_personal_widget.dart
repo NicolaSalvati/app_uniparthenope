@@ -56,7 +56,7 @@ class PersonalMiniBoxWidget extends StatelessWidget {
                                     '${toCamelCase(nome)} ${toCamelCase(cognome)}',
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: AppColors.backgroundColor,
                                       fontSize: 22,
                                       fontWeight: FontWeight.w800,
@@ -81,7 +81,7 @@ class PersonalMiniBoxWidget extends StatelessWidget {
                                     identificativo ?? '',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 16,
                                       color: AppColors.detailsColor,
                                       fontWeight: FontWeight.w800,

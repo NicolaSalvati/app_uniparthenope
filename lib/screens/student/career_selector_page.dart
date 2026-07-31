@@ -99,7 +99,17 @@ class _CareerSelectorPageState extends State<CareerSelectorPage> {
     taxes.clearTaxes();
 
     if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, '/homePage', (r) => false);
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const StudentLoadingGate(
+          title: 'Cambio carriera…',
+          subtitle: 'Stiamo caricando i tuoi dati',
+          nextRoute: '/homePage',
+        ),
+      ),
+      (r) => false,
+    );
   }
 
   @override
@@ -141,8 +151,6 @@ class _CareerSelectorPageState extends State<CareerSelectorPage> {
     }
 
     return StudentFrame(
-      // Sfondo bianco su tutta la schermata, come richiesto.
-      backgroundColor: Colors.white,
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,7 +198,7 @@ class _CareerSelectorPageState extends State<CareerSelectorPage> {
                         leading: _pastiglia(Icons.help_outline_rounded),
                         title: 'Segreteria studenti',
                         subtitle: 'Apri un ticket o prenota uno sportello',
-                        trailing: const Icon(Icons.arrow_forward_rounded,
+                        trailing: Icon(Icons.arrow_forward_rounded,
                             size: 18, color: AppColors.primaryDarkColor),
                         onTap: () =>
                             Navigator.pushNamed(context, '/campusServices'),
@@ -200,7 +208,7 @@ class _CareerSelectorPageState extends State<CareerSelectorPage> {
                             _pastiglia(Icons.location_city_rounded, verde: true),
                         title: 'Servizi universitari',
                         subtitle: 'Sedi, contatti e orari di ateneo',
-                        trailing: const Icon(Icons.arrow_forward_rounded,
+                        trailing: Icon(Icons.arrow_forward_rounded,
                             size: 18, color: AppColors.primaryDarkColor),
                         onTap: () =>
                             Navigator.pushNamed(context, '/campusServices'),
@@ -227,7 +235,7 @@ class _CareerSelectorPageState extends State<CareerSelectorPage> {
         ),
         child: Icon(icona,
             size: 19,
-            color: verde ? AppColors.greenColor : AppColors.primaryDarkColor),
+            color: verde ? AppColors.greenColor : AppColors.primaryColor),
       );
 }
 
@@ -265,7 +273,7 @@ class _CardCarriera extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: evidenziata
@@ -315,14 +323,14 @@ class _CardCarriera extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: attiva
                           ? AppColors.primaryPaleColor
-                          : const Color(0xFFF1F3F6),
+                          : AppColors.lineColor,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
                       Icons.school_outlined,
                       size: 22,
                       color: attiva
-                          ? AppColors.primaryDarkColor
+                          ? AppColors.primaryColor
                           : AppColors.inkFaint,
                     ),
                   ),
@@ -342,7 +350,7 @@ class _CardCarriera extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           'Matricola $matricola${tipo == null ? '' : ' \u00b7 $tipo'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: AppColors.inkSoft,
@@ -378,17 +386,17 @@ class _CardCarriera extends StatelessWidget {
           // Striscia inferiore.
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 14),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.canvasColor,
               border: Border(top: BorderSide(color: AppColors.lineColor)),
             ),
             child: attiva
                 ? Row(
                     children: [
-                      const Icon(Icons.star_outline_rounded,
+                      Icon(Icons.star_outline_rounded,
                           size: 18, color: AppColors.inkSoft),
                       const SizedBox(width: 8),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Carriera predefinita',
                           style: TextStyle(
@@ -404,7 +412,7 @@ class _CardCarriera extends StatelessWidget {
                   )
                 : Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Sola consultazione',
                           style: TextStyle(
@@ -416,7 +424,7 @@ class _CardCarriera extends StatelessWidget {
                       ),
                       GestureDetector(
                         onTap: onApri,
-                        child: const Row(
+                        child: Row(
                           children: [
                             Text(
                               'Apri',
@@ -447,7 +455,7 @@ class _CardCarriera extends StatelessWidget {
   Widget _targhetta(String testo,
       {bool verde = false, bool corallo = false, IconData? icona}) {
     final Color sfondo = corallo
-        ? const Color(0xFFF7E0DC)
+        ? kCoralPale
         : verde
             ? AppColors.greenPale
             : AppColors.primaryPaleColor;
@@ -455,7 +463,7 @@ class _CardCarriera extends StatelessWidget {
         ? AppColors.errorColor
         : verde
             ? AppColors.greenColor
-            : AppColors.primaryDarkColor;
+            : AppColors.primaryColor;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

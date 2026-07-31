@@ -11,7 +11,7 @@ class RText {
   static TextStyle fraunces({
     required double size,
     FontWeight weight = FontWeight.w600,
-    Color color = RColors.ink,
+    Color? color,
     double? letterSpacing,
     FontStyle style = FontStyle.normal,
     double? height,
@@ -19,7 +19,7 @@ class RText {
       GoogleFonts.fraunces(
         fontSize: size,
         fontWeight: weight,
-        color: color,
+        color: color ?? RColors.ink,
         letterSpacing: letterSpacing,
         fontStyle: style,
         height: height,
@@ -28,22 +28,22 @@ class RText {
   static TextStyle sans({
     required double size,
     FontWeight weight = FontWeight.w400,
-    Color color = RColors.ink,
+    Color? color,
     double? letterSpacing,
     double? height,
   }) =>
       GoogleFonts.publicSans(
         fontSize: size,
         fontWeight: weight,
-        color: color,
+        color: color ?? RColors.ink,
         letterSpacing: letterSpacing,
         height: height,
       );
 
-  static TextStyle eyebrow({Color color = RColors.goldSoft}) => sans(
+  static TextStyle eyebrow({Color? color}) => sans(
         size: 11,
         weight: FontWeight.w700,
-        color: color,
+        color: color ?? RColors.goldSoft,
         letterSpacing: 1.5,
       );
 
@@ -53,9 +53,9 @@ class RText {
         color: color,
       );
 
-  static TextStyle sectionTitle({Color color = RColors.ink}) => fraunces(
+  static TextStyle sectionTitle({Color? color}) => fraunces(
         size: 17,
         weight: FontWeight.w600,
-        color: color,
+        color: color ?? RColors.ink,
       );
 }

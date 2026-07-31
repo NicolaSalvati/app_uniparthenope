@@ -40,7 +40,7 @@ class AreaDropdown extends StatelessWidget {
               AppLocalizations.of(context).translate('select_menu_classroom')),
           onChanged: onChanged,
           alignment: AlignmentDirectional.center,
-          style: const TextStyle(color: AppColors.primaryColor),
+          style: TextStyle(color: AppColors.primaryColor),
           items: [
             '...seleziona Ateneo...',
             'Via Acton',

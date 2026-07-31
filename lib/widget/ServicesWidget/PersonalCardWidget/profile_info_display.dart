@@ -62,7 +62,7 @@ class ProfileInfoDisplay extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                     color: AppColors.primaryDarkColor,
@@ -80,7 +80,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                   if (userAnagrafe != null && authenticatedUser != null) ...[
                     if (index == 0) ...[
                       ProfileSingleInfoRow(
-                        icon: const FaIcon(
+                        icon: FaIcon(
                           FontAwesomeIcons.fingerprint,
                           color: AppColors.primaryColor,
                           size: 18,
@@ -89,7 +89,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                         value: userAnagrafe.codFis.toString(),
                       ),
                       ProfileSingleInfoRow(
-                        icon: const FaIcon(
+                        icon: FaIcon(
                           FontAwesomeIcons.calendarDay,
                           color: AppColors.primaryColor,
                           size: 18,
@@ -98,7 +98,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                         value: userAnagrafe.dataNascita!.split(" ")[0],
                       ),
                       ProfileSingleInfoRow(
-                        icon: const FaIcon(
+                        icon: FaIcon(
                           FontAwesomeIcons.flag,
                           color: AppColors.primaryColor,
                           size: 18,
@@ -107,7 +107,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                         value: toCamelCase(userAnagrafe.desCittadinanza ?? ''),
                       ),
                       ProfileSingleInfoRow(
-                        icon: const FaIcon(
+                        icon: FaIcon(
                           FontAwesomeIcons.phone,
                           color: AppColors.primaryColor,
                           size: 18,
@@ -118,7 +118,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                     ],
                     if (index == 1) ...[
                       ProfileSingleInfoRow(
-                        icon: const FaIcon(
+                        icon: FaIcon(
                           FontAwesomeIcons.user,
                           color: AppColors.primaryColor,
                           size: 18,
@@ -127,7 +127,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                         value: authenticatedUser.user.userId ?? '',
                       ),
                       ProfileSingleInfoRow(
-                        icon: const FaIcon(
+                        icon: FaIcon(
                           FontAwesomeIcons.userTag,
                           color: AppColors.primaryColor,
                           size: 18,
@@ -139,7 +139,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                       ),
                       if (role == 'Studenti' && selectedCareer != null) ...[
                         ProfileSingleInfoRow(
-                          icon: const FaIcon(
+                          icon: FaIcon(
                             FontAwesomeIcons.hashtag,
                             color: AppColors.primaryColor,
                             size: 18,
@@ -148,7 +148,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                           value: selectedCareer['cdsId'].toString(),
                         ),
                         ProfileSingleInfoRow(
-                          icon: const FaIcon(
+                          icon: FaIcon(
                             FontAwesomeIcons.bookOpen,
                             color: AppColors.primaryColor,
                             size: 18,
@@ -157,7 +157,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                           value: toCamelCase(selectedCareer['cdsDes']),
                         ),
                         ProfileSingleInfoRow(
-                          icon: const FaIcon(
+                          icon: FaIcon(
                             FontAwesomeIcons.envelope,
                             color: AppColors.primaryColor,
                             size: 18,
@@ -170,7 +170,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                       ],
                       if (role == 'Docenti') ...[
                         ProfileSingleInfoRow(
-                          icon: const FaIcon(
+                          icon: FaIcon(
                             FontAwesomeIcons.chalkboardUser,
                             color: AppColors.primaryColor,
                             size: 18,
@@ -179,7 +179,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                           value: authenticatedUser.user.docenteId.toString(),
                         ),
                         ProfileSingleInfoRow(
-                          icon: const FaIcon(
+                          icon: FaIcon(
                             FontAwesomeIcons.layerGroup,
                             color: AppColors.primaryColor,
                             size: 18,
@@ -188,7 +188,7 @@ class ProfileInfoDisplay extends StatelessWidget {
                           value: toCamelCase(userAnagrafe.settore.toString()),
                         ),
                         ProfileSingleInfoRow(
-                          icon: const FaIcon(
+                          icon: FaIcon(
                             FontAwesomeIcons.envelope,
                             color: AppColors.primaryColor,
                             size: 18,

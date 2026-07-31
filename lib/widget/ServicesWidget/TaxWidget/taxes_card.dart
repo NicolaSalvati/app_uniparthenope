@@ -69,7 +69,7 @@ class TaxStudentCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 17,
                             color: AppColors.primaryDarkColor,
                             fontWeight: FontWeight.w800,
@@ -96,7 +96,7 @@ class TaxStudentCard extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.info_outline,
                       color: AppColors.primaryColor,
                       size: 20,
@@ -176,7 +176,7 @@ class TaxStudentCard extends StatelessWidget {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: AppColors.blueGradient,
                     borderRadius: BorderRadius.only(
                       topLeft: Radius.circular(28),
@@ -342,7 +342,7 @@ class TaxStudentCard extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.lightGray,
@@ -394,7 +394,7 @@ class _TaxInfoChip extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.primaryDarkColor,
                 fontWeight: FontWeight.w600,
                 fontSize: 12,

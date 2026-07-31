@@ -22,7 +22,7 @@ class AppelloSearchBar extends StatelessWidget {
         onChanged: onChanged,
         decoration: InputDecoration(
           hintText: 'Cerca per nome esame...',
-          prefixIcon: const Icon(Icons.search, color: AppColors.primaryColor),
+          prefixIcon: Icon(Icons.search, color: AppColors.primaryColor),
           suffixIcon: controller.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear),
@@ -32,17 +32,17 @@ class AppelloSearchBar extends StatelessWidget {
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide:
-                const BorderSide(color: AppColors.primaryColor, width: 1.5),
+                BorderSide(color: AppColors.primaryColor, width: 1.5),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide:
-                const BorderSide(color: AppColors.primaryColor, width: 1),
+                BorderSide(color: AppColors.primaryColor, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide:
-                const BorderSide(color: AppColors.primaryColor, width: 2),
+                BorderSide(color: AppColors.primaryColor, width: 2),
           ),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

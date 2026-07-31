@@ -112,7 +112,7 @@ class _CustomLoadingIndicatorState extends State<CustomLoadingIndicator>
                   height: 58,
                   padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.canvasColor,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
@@ -134,7 +134,7 @@ class _CustomLoadingIndicatorState extends State<CustomLoadingIndicator>
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 height: 1.25,
                 color: AppColors.primaryDarkColor,

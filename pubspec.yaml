@@ -23,6 +23,7 @@ dependencies:
   http: ^1.6.0
   table_calendar: ^3.2.0
   path_provider: ^2.1.6
+  share_plus: ^13.3.0
   flutter_svg: ^2.3.0
   intl: ^0.20.2
   url_launcher: ^6.3.2
@@ -49,10 +50,31 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_native_splash: ^2.4.8
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  image_path: "assets/icon/launcher/icon_light.png"
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  adaptive_icon_background: "#1B4D72"
+  adaptive_icon_foreground: "assets/icon/launcher/icon_foreground.png"
+  image_path_ios_dark_transparent: "assets/icon/launcher/icon_dark.png"
+  image_path_ios_tinted_grayscale: "assets/icon/launcher/icon_tinted.png"
 
 flutter_native_splash:
-  color: "#458bb1" # colore di sfondo blu
-  image: assets/logo.png # immagine da mostrare al centro
+  color: "#1B4D72" # blu profondo del brand (era il vecchio teal #458bb1)
+  color_dark: "#0A1A26"
+  image: assets/logoWhite.png # sigillo bianco, leggibile sia in chiaro che in scuro
+  image_dark: assets/logoWhite.png
+  branding: assets/splash_branding.png # "Università degli Studi di Napoli Parthenope"
+  branding_dark: assets/splash_branding.png
+  branding_mode: bottom
+  android_12:
+    color: "#1B4D72"
+    color_dark: "#0A1A26"
+    image: assets/logoWhite.png
+    image_dark: assets/logoWhite.png
 
 
 # For information on the generic Dart part of this file, see the

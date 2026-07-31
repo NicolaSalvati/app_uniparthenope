@@ -4,9 +4,11 @@ import 'package:appuniparthenope/core/secure_credentials_store.dart';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
+import '../app_localizations.dart';
 import '../main.dart';
 import '../provider/auth_provider.dart';
 import '../widget/alert_dialog.dart';
+import '../widget/student_design.dart';
 
 /// Classe di utility per le operazioni di autenticazione e gestione dell'utente.
 class AuthUtilsFunction {
@@ -55,11 +57,12 @@ class AuthUtilsFunction {
         showDialog(
           context: context,
           builder: (BuildContext context) {
-            return const CustomAlertDialog(
-              title: 'Area Riservata Non Disponibile',
-              content:
-                  'Gentile utente, attualmente non puoi ancora accedere alla tua area personale. Non preoccuparti, non appena la tua immatricolazione sarà completata, avrai accesso completo ai servizi. Grazie per la tua pazienza!',
-              buttonText: 'OK',
+            return CustomAlertDialog(
+              title: AppLocalizations.of(context)
+                  .translate('reserved_area_unavailable_title'),
+              content: AppLocalizations.of(context)
+                  .translate('reserved_area_unavailable_message'),
+              buttonText: AppLocalizations.of(context).translate('ok'),
               color: Colors.orange,
               icon: Icons.info_outline,
             );
@@ -67,7 +70,21 @@ class AuthUtilsFunction {
         );
         throw Exception('Utente non ancora immatricolato');
       } else {
-        Navigator.pushReplacementNamed(context, '/homePage');
+        // Gate branded invece del salto diretto: la Home non compare piu'
+        // per un istante a meta' popolata mentre piano/appelli/tasse
+        // arrivano ancora (fetch "unawaited" in home.dart).
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => StudentLoadingGate(
+              title: AppLocalizations.of(context)
+                  .translate('preparing_student_area_title'),
+              subtitle:
+                  AppLocalizations.of(context).translate('loading_your_data'),
+              nextRoute: '/homePage',
+            ),
+          ),
+        );
       }
     } catch (_) {
       return;
@@ -114,19 +131,20 @@ class AuthUtilsFunction {
           color: AppColors.primaryDarkColor,
           size: 32,
         ),
-        title: Text('Attiva $nomeBiometria'),
+        title: Text(
+            '${AppLocalizations.of(context).translate('enable_biometric_prefix')} $nomeBiometria'),
         content: Text(
-          'Vuoi usare $nomeBiometria per accedere più velocemente la '
-          'prossima volta, senza reinserire la password?',
+          '${AppLocalizations.of(context).translate('enable_biometric_message_prefix')} $nomeBiometria'
+          '${AppLocalizations.of(context).translate('enable_biometric_message_suffix')}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Non ora'),
+            child: Text(AppLocalizations.of(context).translate('not_now_button')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Attiva'),
+            child: Text(AppLocalizations.of(context).translate('enable_action')),
           ),
         ],
       ),

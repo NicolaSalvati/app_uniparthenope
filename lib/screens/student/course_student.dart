@@ -1,9 +1,11 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/studentService/exam_data.dart';
 import 'package:appuniparthenope/model/studentService/student_course_data.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
 import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
+import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -54,21 +56,33 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
   }
 
   /// Scarica piano di studi, esami (per i semestri) e stato dei corsi.
+  ///
+  /// Il piano di studi e le statistiche esami sono richieste indipendenti
+  /// (nessuna delle due usa il risultato dell'altra): partivano in serie,
+  /// una dopo l'altra, raddoppiando l'attesa percepita all'apertura della
+  /// pagina. Ora partono insieme; solo lo stato dei corsi deve aspettare
+  /// il piano di studi, perché gli serve l'elenco appena scaricato.
   Future<void> _carica() async {
     final user = context.read<AuthProvider>().authenticatedUser?.user;
     if (user == null) return;
 
-    await StudentUtils.allCourseStudent(context, user);
+    final servonoStatistiche =
+        context.read<ExamDataProvider>().allExamStudent == null;
+
+    final corsiFuture = StudentUtils.allCourseStudent(context, user);
+    final statsFuture = servonoStatistiche
+        ? StudentUtils.fetchDataAndUpdateStats(context, user)
+        : Future<void>.value();
+
+    await corsiFuture;
     if (!mounted) return;
 
-    if (context.read<ExamDataProvider>().allExamStudent == null) {
-      await StudentUtils.fetchDataAndUpdateStats(context, user);
-      if (!mounted) return;
-    }
-
     final corsi = context.read<ExamDataProvider>().allCourseStudent ?? [];
-    if (corsi.isEmpty) return;
-    await StudentUtils.allStatusCourse(context, user, corsi);
+    final statoFuture = corsi.isEmpty
+        ? Future<void>.value()
+        : StudentUtils.allStatusCourse(context, user, corsi);
+
+    await Future.wait([statsFuture, statoFuture]);
   }
 
   String _chiave(String? codice, String? nome) {
@@ -189,12 +203,13 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
       // Header fisso e solo il resto scorre sotto: stesso schema di
       // Libretto/Tasse, altrimenti l'header scompare scrollando e il
       // contenuto ci finisce sopra.
+      bottomNavigationBar: const BottomNavBarComponent(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           StudentHero(
-            eyebrow: 'Percorso di studi',
-            title: 'Piano dei corsi',
+            eyebrow: AppLocalizations.of(context).translate('academic_path_title'),
+            title: AppLocalizations.of(context).translate('menu_course_plan'),
             bottomSpace: 40,
             // La freccia torna alla home (sezione raggiunta direttamente).
           ),
@@ -208,7 +223,7 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
                 StudentRing(
                   percent: pct.toDouble(),
                   value: cfuAnno.toInt().toString(),
-                  label: 'CFU',
+                  label: AppLocalizations.of(context).translate('cfu_label'),
                   color: AppColors.primaryColor,
                   size: 92,
                 ),
@@ -218,7 +233,7 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '$_annoScelto\u00b0 anno accademico',
+                        '$_annoScelto\u00b0 ${AppLocalizations.of(context).translate('academic_year_ordinal_suffix')}',
                         style: displayStyle(
                           size: 17,
                           weight: FontWeight.w700,
@@ -227,10 +242,10 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${(career['cdsDes'] ?? 'Corso di laurea')} \u00b7 $aa',
+                        '${(career['cdsDes'] ?? AppLocalizations.of(context).translate('home_degree_fallback'))} \u00b7 $aa',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           height: 1.3,
                           fontWeight: FontWeight.w600,
@@ -240,11 +255,18 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
                       const SizedBox(height: 14),
                       Row(
                         children: [
-                          _metrica('${dellAnno.length}', 'Corsi'),
+                          _metrica('${dellAnno.length}',
+                              AppLocalizations.of(context).translate('courses')),
                           const SizedBox(width: 16),
-                          _metrica('$superati', 'Superati'),
+                          _metrica(
+                              '$superati',
+                              AppLocalizations.of(context)
+                                  .translate('passed_count_label')),
                           const SizedBox(width: 16),
-                          _metrica('$inCorso', 'In corso'),
+                          _metrica(
+                              '$inCorso',
+                              AppLocalizations.of(context)
+                                  .translate('exam_pending_state')),
                         ],
                       ),
                     ],
@@ -257,23 +279,32 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
           Expanded(
             child: SingleChildScrollView(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 140),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // ------------- tab anno dinamiche 1..N -------------
                     StudentTabs(
-                      items: [for (final a in anni) '$a\u00b0 anno'],
+                      items: [
+                        for (final a in anni)
+                          '$a\u00b0 ${AppLocalizations.of(context).translate('year_ordinal_suffix')}'
+                      ],
                       selected: (_annoScelto - 1).clamp(0, anni.length - 1),
                       onChanged: (i) => setState(() => _annoScelto = anni[i]),
                     ),
                     const SizedBox(height: 20),
 
-                    if (corsi == null)
+                    if (corsi == null && provider.courseLoadError != null)
+                      StudentErrorState(
+                        AppLocalizations.of(context)
+                            .translate('course_plan_load_error'),
+                        onRetry: _carica,
+                      )
+                    else if (corsi == null)
                       const SizedBox(height: 300, child: StudentLoading())
                     else if (dellAnno.isEmpty)
-                      const StudentEmpty(
-                          'Nessun insegnamento previsto per questo anno')
+                      StudentEmpty(AppLocalizations.of(context)
+                          .translate('no_courses_this_year'))
                     else
                       ..._sezioni(dellAnno),
                   ],
@@ -302,7 +333,7 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
           const SizedBox(height: 3),
           Text(
             etichetta.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 8.5,
               letterSpacing: .8,
               fontWeight: FontWeight.w800,
@@ -328,8 +359,10 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
       blocchi.add(const SizedBox(height: 10));
     }
 
-    aggiungi('1\u00b0 semestre', voci.where((v) => v.semestre == 1).toList());
-    aggiungi('2\u00b0 semestre', voci.where((v) => v.semestre == 2).toList());
+    aggiungi(AppLocalizations.of(context).translate('semester_1_label'),
+        voci.where((v) => v.semestre == 1).toList());
+    aggiungi(AppLocalizations.of(context).translate('semester_2_label'),
+        voci.where((v) => v.semestre == 2).toList());
 
     final altri =
         voci.where((v) => v.semestre != 1 && v.semestre != 2).toList();
@@ -342,7 +375,9 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
         ));
       }
     } else {
-      aggiungi('Annuali', altri);
+      aggiungi(
+          AppLocalizations.of(context).translate('annual_courses_label'),
+          altri);
     }
 
     return blocchi;
@@ -355,7 +390,7 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
           children: [
             Text(
               titolo.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 letterSpacing: 1.4,
                 fontWeight: FontWeight.w800,
@@ -363,7 +398,7 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
               ),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child:
                   Divider(height: 1, thickness: 1, color: AppColors.lineColor),
             ),
@@ -374,114 +409,138 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
   /// Card corso: quadrato CFU colorato, titolo serif, codice e chip di stato.
   Widget _cardCorso(VoceCorso v) {
     final superata = v.superata;
+    final accento = superata ? kLodeGreen : AppColors.primaryColor;
     final chip = superata
         ? (v.voto != null
-            ? 'Superata \u00b7 ${v.lode ? '30L' : v.voto!.toInt()}'
-            : 'Superata')
-        : 'Frequentata';
+            ? (v.lode
+                ? '30L \u00b7 ${AppLocalizations.of(context).translate('with_honors_short_label')}'
+                : '${AppLocalizations.of(context).translate('course_passed_label')} \u00b7 ${v.voto!.toInt()}')
+            : AppLocalizations.of(context).translate('course_passed_label'))
+        : AppLocalizations.of(context).translate('course_attended_label');
 
+    // Sfondo della card sempre neutro: la striscia laterale + il badge CFU +
+    // il chip portano il colore di stato, cosi non "spariscono" fusi con uno
+    // sfondo verde identico (come accadeva quando l'intera card diventava
+    // verde pallido sugli esami superati).
     return Container(
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: superata ? const Color(0xFFF4F9F6) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        color: AppColors.canvasColor,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.lineColor),
         boxShadow: studentShadowSm,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 58,
-            height: 58,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: superata ? kLodeGreen : AppColors.primaryColor,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  v.cfu.toInt().toString(),
-                  style: displayStyle(
-                    size: 20,
-                    weight: FontWeight.w700,
-                    color: Colors.white,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'CFU',
-                  style: TextStyle(
-                    fontSize: 8,
-                    letterSpacing: .8,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  v.nome,
-                  style: displayStyle(
-                    size: 15,
-                    weight: FontWeight.w700,
-                    color: AppColors.primaryDarkColor,
-                    height: 1.25,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 4, color: accento),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    if (v.codice.isNotEmpty) ...[
-                      Flexible(
-                        child: Text(
-                          v.codice,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.inkFaint,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 11, vertical: 6),
+                      width: 52,
+                      height: 52,
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: superata
-                            ? AppColors.greenPale
-                            : AppColors.primaryPaleColor,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        chip,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: superata
-                              ? kLodeGreen
-                              : AppColors.primaryDarkColor,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [accento, accento.withValues(alpha: .78)],
                         ),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            v.cfu.toInt().toString(),
+                            style: displayStyle(
+                              size: 18,
+                              weight: FontWeight.w700,
+                              color: Colors.white,
+                              height: 1,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            AppLocalizations.of(context)
+                                .translate('cfu_label'),
+                            style: TextStyle(
+                              fontSize: 7.5,
+                              letterSpacing: .7,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            v.nome,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: displayStyle(
+                              size: 14.5,
+                              weight: FontWeight.w700,
+                              color: AppColors.inkColor,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              if (v.codice.isNotEmpty) ...[
+                                Flexible(
+                                  child: Text(
+                                    v.codice,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.inkFaint,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: accento.withValues(alpha: .14),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  chip,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: accento,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

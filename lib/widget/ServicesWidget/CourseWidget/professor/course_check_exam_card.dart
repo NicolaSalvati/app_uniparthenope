@@ -5,6 +5,7 @@ import 'package:appuniparthenope/utilityFunctions/professor_utils_function.dart'
 import 'package:appuniparthenope/widget/custom_loading_indicator.dart';
 import 'package:appuniparthenope/widget/ServicesWidget/CourseWidget/professor/list_student_exam.dart';
 import 'package:appuniparthenope/widget/alert_dialog.dart';
+import 'package:appuniparthenope/app_localizations.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -44,15 +45,17 @@ class SingleCheckExamCard extends StatelessWidget {
                 builder: (context) => const StudentsOverlay(),
               );
             } catch (e) {
-              const CustomAlertDialog(
-                  title: 'Errore',
-                  content: 'content',
-                  buttonText: 'Chiudi',
+              CustomAlertDialog(
+                  title: AppLocalizations.of(context).translate('error'),
+                  content: AppLocalizations.of(context)
+                      .translate('error_dialog_content_placeholder'),
+                  buttonText: AppLocalizations.of(context).translate('close'),
                   color: AppColors.errorColor);
             }
           } else {
-            const CustomLoadingIndicator(
-                text: 'Caricamento lista studenti...',
+            CustomLoadingIndicator(
+                text: AppLocalizations.of(context)
+                    .translate('loading_student_list'),
                 myColor: AppColors.detailsColor);
           }
         },
@@ -82,7 +85,7 @@ class SingleCheckExamCard extends StatelessWidget {
                       toCamelCase(course.descrizione),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                         color: AppColors.primaryColor,
@@ -91,28 +94,28 @@ class SingleCheckExamCard extends StatelessWidget {
                     const SizedBox(height: 5),
                     Text(
                       course.docenteCompleto.toString(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         color: AppColors.lightGray,
                       ),
                     ),
                     Text(
                       course.statoDes.toString(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         color: AppColors.successColor,
                       ),
                     ),
                     Text(
                       '${course.dataInizio.toString()}-${course.dataFine.toString()}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         color: AppColors.lightGray,
                       ),
                     ),
                     Text(
                       'Prenotati: ${course.numIscritti.toString()}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         color: AppColors.detailsColor,
                         fontWeight: FontWeight.bold,
@@ -124,7 +127,7 @@ class SingleCheckExamCard extends StatelessWidget {
               const SizedBox(width: 16),
               Text(
                 course.dataEsame.toString(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: AppColors.lightGray,

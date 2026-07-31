@@ -94,7 +94,7 @@ class SingleAppointmentCard extends StatelessWidget {
                       examTitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primaryDarkColor,
@@ -154,7 +154,7 @@ class SingleAppointmentCard extends StatelessWidget {
                       color: AppColors.primaryColor.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.chevron_right_rounded,
                       color: AppColors.primaryColor,
                     ),
@@ -220,7 +220,7 @@ class SingleAppointmentCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         localizations.translate('cancel_reservation_title'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.errorColor,
                           fontWeight: FontWeight.w800,
                           fontSize: 18,
@@ -233,7 +233,7 @@ class SingleAppointmentCard extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 localizations.translate('cancel_reservation_message'),
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.primaryDarkColor,
                   fontWeight: FontWeight.w600,
                   height: 1.35,
@@ -462,7 +462,7 @@ class SingleAppointmentCard extends StatelessWidget {
                       child: Text(
                         localizations
                             .translate('cancel_reservation_unavailable_title'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.errorColor,
                           fontWeight: FontWeight.w800,
                           fontSize: 18,
@@ -591,7 +591,7 @@ class SingleAppointmentCard extends StatelessWidget {
                   ? _ScrollableDialogMessage(message)
                   : Text(
                       message,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.primaryDarkColor,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -649,7 +649,7 @@ class _AppointmentChip extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.primaryDarkColor,
                 fontWeight: FontWeight.w600,
                 fontSize: 12,

@@ -24,8 +24,13 @@ class HomeGuestPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StudentFrame(
+      // Torna a scorrere tutta insieme (testata e footer inclusi): non più
+      // fissi come nel tentativo precedente. Clamping invece del bounce
+      // elastico di iOS: lo scroll si ferma esattamente all'inizio della
+      // testata e alla fine del footer, senza sforare oltre.
       child: ListView(
         padding: EdgeInsets.zero,
+        physics: const ClampingScrollPhysics(),
         children: [
           SizedBox(
             height: 230,
@@ -66,13 +71,19 @@ class HomeGuestPage extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 20),
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.canvasColor,
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: studentShadow,
               ),
               child: Column(
                 children: [
-                  const StudentSeal(size: 52, color: kGold),
+                  Image.asset(
+                    AppTheme.isDark
+                        ? 'assets/logoWhite.png'
+                        : 'assets/logo.png',
+                    height: 52,
+                    fit: BoxFit.contain,
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     'Universita degli Studi\ndi Napoli Parthenope',
@@ -81,7 +92,7 @@ class HomeGuestPage extends StatelessWidget {
                         size: 17, weight: FontWeight.w700, height: 1.3),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Ateneo pubblico - dal 1919',
                     style: TextStyle(
                       fontSize: 10.5,
@@ -92,7 +103,7 @@ class HomeGuestPage extends StatelessWidget {
                   const SizedBox(height: 14),
                   Container(width: 36, height: 2, color: kGold),
                   const SizedBox(height: 14),
-                  const Text(
+                  Text(
                     'Fondata nel 1919, accoglie oltre 15.000 studenti, 320 docenti e 250 membri dello staff tecnico-amministrativo.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -103,7 +114,7 @@ class HomeGuestPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Divider(height: 1, color: AppColors.lineColor),
+                  Divider(height: 1, color: AppColors.lineColor),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -125,7 +136,7 @@ class HomeGuestPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const StudentSectionTitle('I nostri campus'),
+                const StudentSectionTitle('Le nostre sedi'),
                 const SizedBox(height: 12),
                 GridView.builder(
                   padding: EdgeInsets.zero,
@@ -165,10 +176,10 @@ class HomeGuestPage extends StatelessWidget {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 24),
-            decoration: const BoxDecoration(gradient: studentHeroGradient),
+            decoration: BoxDecoration(gradient: studentHeroGradient),
             child: Column(
               children: [
-                const StudentSeal(size: 44, color: kGoldSoft),
+                StudentSeal(size: 44, color: kGoldSoft),
                 const SizedBox(height: 12),
                 Text(
                   'Universita degli Studi di Napoli Parthenope',
@@ -177,7 +188,7 @@ class HomeGuestPage extends StatelessWidget {
                       size: 13, weight: FontWeight.w600, color: Colors.white),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'app@Uniparthenope',
                   style: TextStyle(
                     fontSize: 10.5,
@@ -205,7 +216,7 @@ class HomeGuestPage extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 8.5,
               letterSpacing: .6,
               fontWeight: FontWeight.w700,
@@ -237,7 +248,7 @@ class HomeGuestPage extends StatelessWidget {
               Expanded(
                 child: Text(
                   text,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.inkColor,
@@ -245,7 +256,7 @@ class HomeGuestPage extends StatelessWidget {
                 ),
               ),
               if (url != null)
-                const Icon(Icons.chevron_right_rounded,
+                Icon(Icons.chevron_right_rounded,
                     size: 20, color: AppColors.inkSoft),
             ],
           ),
@@ -267,52 +278,53 @@ class _CampusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.canvasColor,
           borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.lineColor),
           boxShadow: studentShadowSm,
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 96,
+              height: 88,
               width: double.infinity,
               child: Image.asset(campus.image, fit: BoxFit.cover),
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      campus.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: displayStyle(size: 12.5, weight: FontWeight.w700),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    campus.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: displayStyle(size: 12.5, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    campus.address,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.inkSoft,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      campus.address,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.inkSoft,
-                      ),
-                    ),
-                    const Spacer(),
-                    GestureDetector(
+                  ),
+                  const SizedBox(height: 8),
+                  GestureDetector(
                       onTap: () => launchUrl(
-                        Uri.parse('https://maps.google.com/?q=' +
-                            Uri.encodeComponent(
-                                campus.name + ' ' + campus.address)),
+                        Uri.parse('https://maps.google.com/?q='
+                            '${Uri.encodeComponent('${campus.name} ${campus.address}')}'),
                         mode: LaunchMode.externalApplication,
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           Icon(Icons.place_rounded, size: 13, color: kGold),
                           SizedBox(width: 4),
@@ -330,8 +342,8 @@ class _CampusCard extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
           ],
         ),
       );
 }
+

@@ -23,20 +23,20 @@ class _CoursesTeachersPageState extends State<CoursesTeachersPage> {
     return Scaffold(
       appBar: const NavbarComponent(),
       body: Container(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         child: Column(
           children: [
             const SizedBox(height: 20),
             Center(
               child: Text(
                 AppLocalizations.of(context).translate('courses_prof_label'),
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.primaryColor,
                     fontSize: 25,
                     fontWeight: FontWeight.bold),
               ),
             ),
-            const Center(
+            Center(
               child: Divider(
                 color: AppColors.primaryColor,
                 height: 10,
@@ -52,14 +52,14 @@ class _CoursesTeachersPageState extends State<CoursesTeachersPage> {
                   children: [
                     Text(
                       session.semDes.toString(),
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: AppColors.primaryColor,
                           fontSize: 18,
                           fontWeight: FontWeight.bold),
                     ),
                     Text(
                       session.aaCurr.toString(),
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: AppColors.primaryColor,
                           fontSize: 16,
                           fontWeight: FontWeight.bold),

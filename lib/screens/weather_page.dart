@@ -2,6 +2,7 @@ import 'package:appuniparthenope/main.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../app_localizations.dart';
 import '../model/weather_time_series_data.dart';
 import '../provider/auth_provider.dart';
 import '../provider/bottom_nav_bar_provider.dart';
@@ -45,7 +46,16 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
     final giorno = int.tryParse(testo.substring(6, 8));
     final ora = testo.length >= 10 ? testo.substring(8, 10) : null;
     if (anno == null || mese == null || giorno == null) return '';
-    const giorni = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
+    final loc = AppLocalizations.of(context);
+    final giorni = [
+      loc.translate('weekday_mon_abbr'),
+      loc.translate('weekday_tue_abbr'),
+      loc.translate('weekday_wed_abbr'),
+      loc.translate('weekday_thu_abbr'),
+      loc.translate('weekday_fri_abbr'),
+      loc.translate('weekday_sat_abbr'),
+      loc.translate('weekday_sun_abbr'),
+    ];
     final data = DateTime(anno, mese, giorno);
     final etichetta = giorni[data.weekday - 1];
     return ora == null ? etichetta : '$etichetta $ora:00';
@@ -83,16 +93,17 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
                     const SizedBox(height: 40),
                     const StudentLoading(),
                     const SizedBox(height: 22),
-                    const StudentNote(
-                      'attiva la posizione per vedere le previsioni del centro '
-                      'meteo dell\u2019ateneo.',
-                      bold: 'Meteo Parthenope',
+                    StudentNote(
+                      AppLocalizations.of(context).translate('weather_note_text'),
+                      bold: AppLocalizations.of(context).translate('weather_note_bold'),
                     ),
                   ] else ...[
-                    const StudentSectionTitle('Dettagli attuali'),
+                    StudentSectionTitle(
+                        AppLocalizations.of(context).translate('weather_current_details_title')),
                     _griglia(corrente!),
                     const SizedBox(height: 22),
-                    const StudentSectionTitle('Prossime ore'),
+                    StudentSectionTitle(
+                        AppLocalizations.of(context).translate('weather_next_hours_title')),
                     SizedBox(
                       height: 138,
                       child: ListView.separated(
@@ -104,7 +115,8 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const StudentSectionTitle('Servizio meteo'),
+                    StudentSectionTitle(
+                        AppLocalizations.of(context).translate('weather_service_title')),
                     const Center(child: DownloadCard()),
                   ],
                 ],
@@ -119,13 +131,14 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
   /// Testata blu con temperatura grande e descrizione del cielo.
   Widget _testata(String luogo, Timesery? corrente) {
     final temperatura = corrente?.t2C;
-    final descrizione = corrente?.text?.it ?? 'Previsioni in aggiornamento';
+    final descrizione = corrente?.text?.it ??
+        AppLocalizations.of(context).translate('weather_forecast_updating');
     final icona =
         WeatherFunctions.getIconAssetPath((corrente?.icon ?? '').toString());
 
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment(-0.7, -1),
           end: Alignment(0.7, 1),
@@ -165,9 +178,9 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
                 ],
               ),
               const SizedBox(height: 14),
-              const Text(
-                'METEO PARTHENOPE',
-                style: TextStyle(
+              Text(
+                AppLocalizations.of(context).translate('weather_header_label'),
+                style: const TextStyle(
                   fontSize: 9,
                   letterSpacing: 1.8,
                   fontWeight: FontWeight.w800,
@@ -244,18 +257,20 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
     final vento = t.ws10;
     final pressione = t.slp;
     final nuvole = t.clf;
+    final loc = AppLocalizations.of(context);
 
     return Column(
       children: [
         Row(
           children: [
             Expanded(
-              child: _tessera(Icons.water_drop_outlined, 'Umidit\u00e0',
+              child: _tessera(Icons.water_drop_outlined,
+                  loc.translate('weather_humidity_label'),
                   '${umidita.toStringAsFixed(0)}%'),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _tessera(Icons.air_rounded, 'Vento',
+              child: _tessera(Icons.air_rounded, loc.translate('weather_wind_label'),
                   vento == null ? '\u2013' : '${vento.toStringAsFixed(1)} m/s'),
             ),
           ],
@@ -264,12 +279,14 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
         Row(
           children: [
             Expanded(
-              child: _tessera(Icons.speed_rounded, 'Pressione',
+              child: _tessera(Icons.speed_rounded,
+                  loc.translate('weather_pressure_label'),
                   pressione == null ? '\u2013' : '${pressione.round()} hPa'),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _tessera(Icons.filter_drama_outlined, 'Nuvolosit\u00e0',
+              child: _tessera(Icons.filter_drama_outlined,
+                  loc.translate('weather_cloudiness_label'),
                   nuvole == null ? '\u2013' : '${nuvole.round()}%'),
             ),
           ],
@@ -281,7 +298,7 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
   Widget _tessera(IconData icona, String etichetta, String valore) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.canvasColor,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: AppColors.lineColor),
           boxShadow: studentShadowSm,
@@ -302,7 +319,7 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
             const SizedBox(height: 12),
             Text(
               etichetta.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 9,
                 letterSpacing: 1.2,
                 fontWeight: FontWeight.w800,
@@ -334,7 +351,7 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
         decoration: BoxDecoration(
           gradient: scelto
-              ? const LinearGradient(
+              ? LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
@@ -343,7 +360,7 @@ class _WeatherUniPageState extends State<WeatherUniPage> {
                   ],
                 )
               : null,
-          color: scelto ? null : Colors.white,
+          color: scelto ? null : AppColors.canvasColor,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
               color: scelto ? Colors.transparent : AppColors.lineColor),

@@ -102,7 +102,7 @@ class _AuleProfessorPageState extends State<AuleProfessorPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.lineColor),
         boxShadow: studentShadowSm,
@@ -162,7 +162,7 @@ class _AuleProfessorPageState extends State<AuleProfessorPage> {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded,
+              Icon(Icons.chevron_right_rounded,
                   size: 20, color: AppColors.inkFaint),
             ],
           ),

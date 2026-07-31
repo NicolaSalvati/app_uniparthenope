@@ -2,18 +2,15 @@ import 'dart:async';
 import 'dart:math';
 import 'package:appuniparthenope/core/secure_credentials_store.dart';
 import 'package:appuniparthenope/utilityFunctions/auth_utils_function.dart';
-import 'package:appuniparthenope/widget/custom_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../app_localizations.dart';
 import '../main.dart';
 import '../widget/student_design.dart';
-import '../widget/wave_widget.dart';
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
@@ -289,7 +286,6 @@ class _LoginFormState extends State<LoginForm> {
   // Larghezza di riferimento del mockup HTML: 390px di frame meno i 22px di
   // margine per lato della login-card. Su schermi piu grandi il contenuto
   // resta di questa larghezza e viene centrato, come nel mockup.
-  static const double _larghezzaContenuto = 346;
 
   @override
   Widget build(BuildContext context) {
@@ -311,21 +307,20 @@ class _LoginFormState extends State<LoginForm> {
         min(272.0, max(214.0, altezzaSchermo * 0.28));
 
     return StudentFrame(
-      backgroundColor: Colors.white,
       child: Stack(
         children: [
           Column(
             children: [
               _IntestazioneLogin(altezza: altezzaIntestazione),
-              // Foglio bianco: nessun margine laterale (come nel mockup) e
+              // Foglio: nessun margine laterale (come nel mockup) e
               // risalita di 20px per incastrarsi sotto l'intestazione.
               Expanded(
                 child: Transform.translate(
                   offset: const Offset(0, -20),
                   child: Container(
                     width: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
+                    decoration: BoxDecoration(
+                      color: AppColors.canvasColor,
                       borderRadius:
                           BorderRadius.vertical(top: Radius.circular(26)),
                     ),
@@ -362,7 +357,7 @@ class _LoginFormState extends State<LoginForm> {
                           ),
                         ),
                         // Firma applicazione ancorata in fondo al foglio.
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(top: 2, bottom: 0),
                           child: Text(
                             'app@Uniparthenope',
@@ -405,12 +400,12 @@ class _LoginFormState extends State<LoginForm> {
       height: 62,
       padding: const EdgeInsets.symmetric(horizontal: 11),
       decoration: BoxDecoration(
-        color: evidenziato ? Colors.white : const Color(0xFFF4F7FA),
+        color: evidenziato ? AppColors.canvasColor : AppColors.primaryPaleColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: evidenziato
               ? AppColors.primaryColor.withValues(alpha: .5)
-              : const Color(0xFFEDF1F5),
+              : AppColors.lineColor,
           width: 1.3,
         ),
       ),
@@ -436,7 +431,7 @@ class _LoginFormState extends State<LoginForm> {
                   : TextCapitalization.characters,
               autocorrect: false,
               enableSuggestions: false,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w600,
                 color: AppColors.inkColor,
@@ -446,7 +441,7 @@ class _LoginFormState extends State<LoginForm> {
                 contentPadding: EdgeInsets.zero,
                 border: InputBorder.none,
                 hintText: segnaposto,
-                hintStyle: const TextStyle(
+                hintStyle: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w500,
                   color: AppColors.inkFaint,
@@ -500,7 +495,7 @@ class _LoginFormState extends State<LoginForm> {
           ),
         ),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Text(
             'Ricorda credenziali',
             style: TextStyle(
@@ -515,7 +510,7 @@ class _LoginFormState extends State<LoginForm> {
             Uri.parse('https://passwordreset.microsoftonline.com'),
             mode: LaunchMode.externalApplication,
           ),
-          child: const Text(
+          child: Text(
             'Password?',
             style: TextStyle(
               fontSize: 13.5,
@@ -542,7 +537,7 @@ class _LoginFormState extends State<LoginForm> {
         height: 62,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
             colors: [AppColors.primaryDarkColor, AppColors.primaryColor],
@@ -592,7 +587,7 @@ class _LoginFormState extends State<LoginForm> {
           onTap: _loading
               ? null
               : () => setState(() => _bypassBiometricOnce = true),
-          child: const Text(
+          child: Text(
             'Accedi con la password',
             style: TextStyle(
               fontSize: 12.5,
@@ -609,7 +604,7 @@ class _LoginFormState extends State<LoginForm> {
   /// Separatore tra area riservata e area pubblica.
   Widget _divisoreOspite() {
     return Row(
-      children: const [
+      children: [
         Expanded(child: Divider(height: 1, color: AppColors.lineColor)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 10),
@@ -648,10 +643,10 @@ class _LoginFormState extends State<LoginForm> {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.canvasColor,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: const Icon(Icons.account_balance_outlined,
+                  child: Icon(Icons.account_balance_outlined,
                       size: 19, color: AppColors.sageColor),
                 ),
                 const SizedBox(width: 11),
@@ -668,7 +663,7 @@ class _LoginFormState extends State<LoginForm> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
+                      Text(
                         'Sedi, contatti e info · senza login',
                         style: TextStyle(
                           fontSize: 11,
@@ -680,7 +675,7 @@ class _LoginFormState extends State<LoginForm> {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded,
+                Icon(Icons.chevron_right_rounded,
                     size: 19, color: AppColors.sageColor),
               ],
             ),
@@ -711,7 +706,7 @@ class _LoginFormState extends State<LoginForm> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.canvasColor,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -719,7 +714,7 @@ class _LoginFormState extends State<LoginForm> {
               Container(
                 width: 32,
                 height: 32,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.primaryPaleColor,
                   shape: BoxShape.circle,
                 ),
@@ -731,7 +726,7 @@ class _LoginFormState extends State<LoginForm> {
                 child: Text(
                   etichetta,
                   maxLines: 1,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primaryDarkColor,
@@ -747,47 +742,10 @@ class _LoginFormState extends State<LoginForm> {
 
   /// Velo scuro con finestrella centrale mostrato durante il login.
   Widget _overlayCaricamento() {
-    return Positioned.fill(
-      child: Container(
-        color: const Color(0xCC1C2B45),
-        alignment: Alignment.center,
-        child: Container(
-          width: 210,
-          padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: studentShadow,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(
-                width: 34,
-                height: 34,
-                child: CircularProgressIndicator(
-                  strokeWidth: 3,
-                  valueColor:
-                      AlwaysStoppedAnimation<Color>(AppColors.primaryColor),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Accesso in corso…',
-                style: displayStyle(size: 14, weight: FontWeight.w600),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Attendi qualche istante',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.inkSoft,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return const Positioned.fill(
+      child: StudentBrandedLoading(
+        title: 'Accesso in corso…',
+        subtitle: 'Stiamo verificando le tue credenziali',
       ),
     );
   }
@@ -807,7 +765,7 @@ class _IntestazioneLogin extends StatelessWidget {
       width: double.infinity,
       child: Stack(
         children: [
-          const Positioned.fill(
+          Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

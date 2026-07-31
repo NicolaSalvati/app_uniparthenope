@@ -29,7 +29,7 @@ class LibraryPage extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       AppLocalizations.of(context).translate('library'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
                         color: AppColors.primaryColor,

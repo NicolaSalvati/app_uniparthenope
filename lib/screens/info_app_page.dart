@@ -172,7 +172,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.canvasColor,
                         borderRadius: BorderRadius.circular(28),
                         border: Border.all(
                           color: AppColors.primaryColor.withValues(alpha: 0.10),
@@ -188,7 +188,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
                               Icon(
                                 Icons.groups_rounded,
@@ -218,14 +218,15 @@ class _InfoAppPageState extends State<InfoAppPage> {
                         vertical: 22, horizontal: 22),
                     margin: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FBFF),
+                      color: AppColors.canvasColor,
                       borderRadius: BorderRadius.circular(26),
                       border: Border.all(
                         color: AppColors.primaryColor.withValues(alpha: 0.10),
                       ),
-                      boxShadow: const [
+                      boxShadow: [
                         BoxShadow(
-                          color: Colors.black12,
+                          color: Colors.black.withValues(
+                              alpha: AppTheme.isDark ? 0.28 : 0.08),
                           blurRadius: 16,
                           offset: Offset(0, 8),
                         ),
@@ -255,7 +256,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
                         Text(
                           AppLocalizations.of(context).translate('contact'),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             color: AppColors.primaryDarkColor,
                             fontWeight: FontWeight.w700,
@@ -400,7 +401,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
                 constraints: const BoxConstraints(maxWidth: 640),
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.canvasColor,
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
@@ -624,7 +625,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
   }) {
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: AppColors.primaryColor),
+      labelStyle: TextStyle(color: AppColors.primaryColor),
       prefixIcon:
           icon == null ? null : Icon(icon, color: AppColors.primaryColor),
       filled: true,
@@ -639,7 +640,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
         borderSide:
             BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
       ),
-      focusedBorder: const OutlineInputBorder(
+      focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),
         borderSide: BorderSide(color: AppColors.primaryColor, width: 1.4),
       ),
@@ -842,7 +843,7 @@ class DeveloperInfo extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FBFF),
+        color: AppColors.canvasColor,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: AppColors.primaryColor.withValues(alpha: 0.08),
@@ -853,7 +854,7 @@ class DeveloperInfo extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(3),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: AppColors.blueGradient,
               shape: BoxShape.circle,
             ),
@@ -869,10 +870,10 @@ class DeveloperInfo extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.primaryDarkColor,
+                    color: AppColors.inkColor,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -887,7 +888,7 @@ class DeveloperInfo extends StatelessWidget {
                   ),
                   child: Text(
                     role,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.primaryColor,
                       fontWeight: FontWeight.w700,

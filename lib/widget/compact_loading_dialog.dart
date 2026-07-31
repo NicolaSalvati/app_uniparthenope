@@ -6,7 +6,7 @@ Future<void> showCompactLoadingDialog(
   BuildContext context, {
   required String message,
   String? slowMessage,
-  Color color = AppColors.primaryColor,
+  Color? color,
 }) {
   return showDialog<void>(
     context: context,
@@ -28,7 +28,7 @@ Future<void> showCompactLoadingDialog(
           child: CustomLoadingIndicator(
             text: message,
             slowText: slowMessage,
-            myColor: color,
+            myColor: color ?? AppColors.primaryColor,
           ),
         ),
       ),

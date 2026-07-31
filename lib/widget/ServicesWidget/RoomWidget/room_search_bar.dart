@@ -20,11 +20,11 @@ class RoomSearchBar extends StatelessWidget {
         onChanged: onChanged,
         decoration: InputDecoration(
           labelText: 'Cerca aula...',
-          labelStyle: const TextStyle(
+          labelStyle: TextStyle(
             color: AppColors.primaryColor,
           ),
           focusedBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: AppColors.primaryColor),
+            borderSide: BorderSide(color: AppColors.primaryColor),
             borderRadius: BorderRadius.circular(10.0),
           ),
           prefixIcon: const Icon(Icons.search),

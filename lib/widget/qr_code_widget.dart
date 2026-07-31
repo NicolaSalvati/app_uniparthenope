@@ -39,7 +39,7 @@ class QRCodeWidget extends StatelessWidget {
               : FileImage(File(qrCode!)),
           fit: fit,
           gaplessPlayback: false,
-          errorBuilder: (_, __, ___) => const Center(
+          errorBuilder: (_, __, ___) => Center(
             child: Icon(Icons.qr_code_2_rounded,
                 color: AppColors.primaryDarkColor, size: 56),
           ),
@@ -79,11 +79,11 @@ class QRCodeWidget extends StatelessWidget {
           child: disponibile
               ? immagine(fit: BoxFit.cover)
               : hasQrValue
-                  ? const Center(
+                  ? Center(
                       child: Icon(Icons.qr_code_2_rounded,
                           color: AppColors.primaryDarkColor, size: 56),
                     )
-                  : const CustomLoadingIndicator(
+                  : CustomLoadingIndicator(
                       text: 'Caricamento QR-Code',
                       myColor: AppColors.primaryDarkColor,
                     ),

@@ -1,3 +1,5 @@
+import 'package:appuniparthenope/app_localizations.dart';
+import 'package:appuniparthenope/main.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -35,11 +37,11 @@ class UpdateDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.system_update, color: Colors.blue),
-          SizedBox(width: 8),
-          Text('Aggiornamento disponibile'),
+          const Icon(Icons.system_update, color: Colors.blue),
+          const SizedBox(width: 8),
+          Text(AppLocalizations.of(context).translate('update_available_title')),
         ],
       ),
       content: Column(
@@ -47,26 +49,26 @@ class UpdateDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Hai un aggiornamento da fare. Aggiorna l\'app.',
+            AppLocalizations.of(context).translate('update_available_message'),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.grey[100],
+              color: AppColors.primaryPaleColor,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Versione attuale: $currentVersion',
+                  '${AppLocalizations.of(context).translate('current_version_label')} $currentVersion',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Nuova versione: $newVersion',
+                  '${AppLocalizations.of(context).translate('new_version_label')} $newVersion',
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
@@ -78,7 +80,7 @@ class UpdateDialog extends StatelessWidget {
           const SizedBox(height: 12),
           if (releaseNotes.isNotEmpty) ...[
             Text(
-              'Note di rilascio:',
+              AppLocalizations.of(context).translate('release_notes_label'),
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
@@ -103,12 +105,13 @@ class UpdateDialog extends StatelessWidget {
             Navigator.of(context).pop();
             onDismiss?.call();
           },
-          child: const Text('Più tardi'),
+          child: Text(AppLocalizations.of(context).translate('later_button')),
         ),
         ElevatedButton.icon(
           onPressed: _launchUpdate,
           icon: const Icon(Icons.download),
-          label: const Text('Aggiorna ora'),
+          label:
+              Text(AppLocalizations.of(context).translate('update_now_button')),
         ),
       ],
     );
@@ -142,9 +145,10 @@ void showUpdateSnackBar(BuildContext context,
     {required String newVersion, VoidCallback? onTap}) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text('Nuova versione disponibile: $newVersion'),
+      content: Text(
+          '${AppLocalizations.of(context).translate('new_version_available_prefix')} $newVersion'),
       action: SnackBarAction(
-        label: 'Aggiorna',
+        label: AppLocalizations.of(context).translate('update_button'),
         onPressed: onTap ?? () {},
       ),
       duration: const Duration(seconds: 5),

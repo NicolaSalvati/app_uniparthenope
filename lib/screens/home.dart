@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/studentService/exam_data.dart';
 import 'package:appuniparthenope/model/studentService/reservation_data.dart';
@@ -52,11 +53,12 @@ class _HomePageState extends State<HomePage> {
     unawaited(CheckExamUtils.allAppelliStudent(context, user));
   }
 
-  String get _greeting {
+  String _greeting(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final hour = DateTime.now().hour;
-    if (hour < 13) return 'Buongiorno,';
-    if (hour < 18) return 'Buon pomeriggio,';
-    return 'Buonasera,';
+    if (hour < 13) return t.translate('home_greeting_morning');
+    if (hour < 18) return t.translate('home_greeting_afternoon');
+    return t.translate('home_greeting_evening');
   }
 
   @override
@@ -80,8 +82,6 @@ class _HomePageState extends State<HomePage> {
     final tuttiSuperati = grades
         .where((e) => (e.status.esito ?? '').toUpperCase() == 'S')
         .toList();
-    // "Ultimi voti" mostra un voto: le idoneita' senza voto non ci stanno.
-    final passed = tuttiSuperati.where((e) => e.status.voto != null).toList();
     final cfu = stats?.cfuPar ??
         tuttiSuperati.fold<double>(0, (sum, e) => sum + (e.cfu ?? 0));
     final totaleGrezzo =
@@ -151,8 +151,10 @@ class _HomePageState extends State<HomePage> {
         children: [
           // ---------------- hero ----------------
           StudentHero(
-            eyebrow: _greeting,
-            title: name.isEmpty ? 'Studente' : name,
+            eyebrow: _greeting(context),
+            title: name.isEmpty
+                ? AppLocalizations.of(context).translate('home_student_fallback')
+                : name,
             back: false,
             height: 168,
             // Il dock bianco sotto (matricola/anno) risale di 24px sopra
@@ -192,7 +194,10 @@ class _HomePageState extends State<HomePage> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  (career['cdsDes'] ?? 'Corso di laurea').toString(),
+                  (career['cdsDes'] ??
+                          AppLocalizations.of(context)
+                              .translate('home_degree_fallback'))
+                      .toString(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -210,9 +215,19 @@ class _HomePageState extends State<HomePage> {
           // non deve scomparire scorrendo (l'utente lo vuole "bloccato").
           StudentDock(
             child: StudentIdStrip(cells: [
-              ['Matricola', (career['matricola'] ?? '—').toString()],
-              ['Anno acc.', aa],
-              ['Anno', anno == null ? '—' : '$anno°'],
+              [
+                AppLocalizations.of(context).translate('home_id_label'),
+                (career['matricola'] ?? '—').toString(),
+              ],
+              [
+                AppLocalizations.of(context)
+                    .translate('home_year_enrolled_label'),
+                aa,
+              ],
+              [
+                AppLocalizations.of(context).translate('home_year_label'),
+                anno == null ? '—' : '$anno°',
+              ],
             ]),
           ),
 
@@ -236,7 +251,8 @@ class _HomePageState extends State<HomePage> {
                             Expanded(
                               child: StudentQuickAction(
                                 icon: Icons.contact_page_outlined,
-                                label: 'Tessera',
+                                label: AppLocalizations.of(context)
+                                    .translate('qa_card'),
                                 onTap: () =>
                                     Navigator.pushNamed(context, '/qrCodePage'),
                               ),
@@ -245,7 +261,8 @@ class _HomePageState extends State<HomePage> {
                             Expanded(
                               child: StudentQuickAction(
                                 icon: Icons.calendar_today_outlined,
-                                label: 'Appelli',
+                                label: AppLocalizations.of(context)
+                                    .translate('qa_exams'),
                                 onTap: () => Navigator.pushNamed(
                                     context, '/listaAppelliStudent'),
                               ),
@@ -254,7 +271,8 @@ class _HomePageState extends State<HomePage> {
                             Expanded(
                               child: StudentQuickAction(
                                 icon: Icons.attach_money_rounded,
-                                label: 'Tasse',
+                                label: AppLocalizations.of(context)
+                                    .translate('qa_fees'),
                                 green: true,
                                 onTap: () => Navigator.pushNamed(
                                     context, '/feesStudent'),
@@ -264,7 +282,8 @@ class _HomePageState extends State<HomePage> {
                             Expanded(
                               child: StudentQuickAction(
                                 icon: Icons.chat_bubble_outline_rounded,
-                                label: 'Corsi',
+                                label: AppLocalizations.of(context)
+                                    .translate('qa_courses'),
                                 onTap: () => Navigator.pushNamed(
                                     context, '/courseStudent'),
                               ),
@@ -273,21 +292,48 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(height: 20),
 
+                        // ---------------- prossimo appello ----------------
+                        StudentSectionTitle(
+                          AppLocalizations.of(context)
+                              .translate('next_exam_title'),
+                          action:
+                              AppLocalizations.of(context).translate('action_all'),
+                          onAction: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ListaAppelliPage(
+                                  filtroIniziale: FiltroAppelli.prenotati),
+                            ),
+                          ),
+                        ),
+                        if (prossimi.isEmpty)
+                          StudentEmpty(AppLocalizations.of(context)
+                              .translate('empty_no_booked_exam'))
+                        else
+                          _nextCard(prossimi.first),
+                        const SizedBox(height: 20),
+
                         // ---------------- percorso accademico ----------------
                         StudentSectionTitle(
-                          'Percorso accademico',
-                          action: 'Libretto →',
+                          AppLocalizations.of(context)
+                              .translate('academic_path_title'),
+                          action: AppLocalizations.of(context)
+                              .translate('action_transcript'),
                           onAction: () =>
                               Navigator.pushNamed(context, '/carrerStudent'),
                         ),
                         StudentCard(
                           padding: const EdgeInsets.all(17),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Row(
                             children: [
                               StudentRing(
                                 percent: pct,
                                 value: '${(pct * 100).round()}%',
-                                label: 'CFU',
+                                label: AppLocalizations.of(context)
+                                    .translate('cfu_label'),
                                 size: 86,
                               ),
                               const SizedBox(width: 16),
@@ -304,8 +350,9 @@ class _HomePageState extends State<HomePage> {
                                               weight: FontWeight.w700),
                                         ),
                                         TextSpan(
-                                          text: ' / ${total.toInt()} CFU',
-                                          style: const TextStyle(
+                                          text: ' / ${total.toInt()} '
+                                              '${AppLocalizations.of(context).translate('cfu_label')}',
+                                          style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
                                             color: AppColors.inkSoft,
@@ -326,7 +373,7 @@ class _HomePageState extends State<HomePage> {
                                             widthFactor: pct,
                                             child: Container(
                                               height: 8,
-                                              decoration: const BoxDecoration(
+                                              decoration: BoxDecoration(
                                                 gradient:
                                                     LinearGradient(colors: [
                                                   AppColors.primaryColor,
@@ -341,12 +388,16 @@ class _HomePageState extends State<HomePage> {
                                     const SizedBox(height: 9),
                                     Row(
                                       children: [
-                                        _legend(AppColors.greenColor,
-                                            '$superati superati'),
+                                        _legend(
+                                          AppColors.greenColor,
+                                          '$superati '
+                                          '${AppLocalizations.of(context).translate('passed_suffix')}',
+                                        ),
                                         const SizedBox(width: 14),
                                         _legend(
                                           AppColors.primaryPaleColor,
-                                          '$mancanti da sostenere',
+                                          '$mancanti '
+                                          '${AppLocalizations.of(context).translate('remaining_suffix')}',
                                         ),
                                       ],
                                     ),
@@ -355,38 +406,43 @@ class _HomePageState extends State<HomePage> {
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // ---------------- prossimo appello ----------------
-                        StudentSectionTitle(
-                          'Prossimo appello',
-                          action: 'Tutti →',
-                          onAction: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ListaAppelliPage(
-                                  filtroIniziale: FiltroAppelli.prenotati),
+                          // Media ponderata fusa in questa stessa card
+                          // (invece di una sezione "Ultimi voti" a parte):
+                          // fanno riferimento allo stesso libretto, tenerle
+                          // separate era una duplicazione, non due dati
+                          // diversi.
+                          if (avg != null) ...[
+                            const SizedBox(height: 16),
+                            Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: AppColors.lineColor),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _statoMini(
+                                    AppLocalizations.of(context)
+                                        .translate('weighted_average_label'),
+                                    '${_formatMedia(avg.trenta)}/30',
+                                  ),
+                                ),
+                                if (avg.centodieci > 0) ...[
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _statoMini(
+                                      AppLocalizations.of(context)
+                                          .translate('estimated_grade_label'),
+                                      '${avg.centodieci.round()}/110',
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
+                          ],
+                            ],
                           ),
                         ),
-                        if (prossimi.isEmpty)
-                          const StudentEmpty('Nessun appello prenotato')
-                        else
-                          _nextCard(prossimi.first),
-                        const SizedBox(height: 20),
-
-                        // ---------------- ultimi voti ----------------
-                        StudentSectionTitle(
-                          'Ultimi voti',
-                          action: avg == null
-                              ? null
-                              : 'Media ${_formatMedia(avg.trenta)}',
-                        ),
-                        if (passed.isEmpty)
-                          const StudentEmpty('Il libretto verrà mostrato qui')
-                        else
-                          _ultimiVoti(passed, avg?.trenta),
                       ],
                     ),
                   ),
@@ -409,7 +465,7 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(width: 5),
           Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,
               color: AppColors.inkSoft,
@@ -457,14 +513,18 @@ class _HomePageState extends State<HomePage> {
         ? '${data.hour.toString().padLeft(2, '0')}:'
             '${data.minute.toString().padLeft(2, '0')}'
         : '';
-    final String tipo =
-        _arabo((r.desApp ?? '').trim().isEmpty ? 'Appello' : r.desApp!.trim());
+    final String appelloFallback =
+        AppLocalizations.of(context).translate('exam_fallback');
+    final String tipo = _arabo(
+        (r.desApp ?? '').trim().isEmpty ? appelloFallback : r.desApp!.trim());
     // Se l'orario non arriva nella data, viene cercato nei campi testuali.
     final String oraTesto = ora.isNotEmpty
         ? ora
         : _orarioDaTesto('${r.note ?? ''} ${r.desApp ?? ''} '
             '${r.nomeAppello ?? ''} $raw');
-    final String line1 = oraTesto.isEmpty ? tipo : '$tipo \u00b7 ore $oraTesto';
+    final String oraLabel = AppLocalizations.of(context).translate('at_time_prefix');
+    final String line1 =
+        oraTesto.isEmpty ? tipo : '$tipo \u00b7 $oraLabel $oraTesto';
 
     final String docente = '${r.nomePres ?? ''} ${r.cognomePres ?? ''}'.trim();
     final String aula = (r.aulaDes ?? '').trim();
@@ -492,18 +552,19 @@ class _HomePageState extends State<HomePage> {
             ? ''
             : '${data.day} ${mesiLunghi[data.month - 1]} ${data.year}';
 
+    final loc = AppLocalizations.of(context);
     return StudentNextCard(
       eyebrow: [
-        'Prenotato',
-        if (oraTesto.isNotEmpty) 'ore $oraTesto',
-        if (aula.isNotEmpty) 'aula $aula',
+        loc.translate('booked_status'),
+        if (oraTesto.isNotEmpty) '${loc.translate('at_time_prefix')} $oraTesto',
+        if (aula.isNotEmpty) '${loc.translate('room_label')} $aula',
       ].join(' \u00b7 '),
-      title: _arabo(r.nomeAppello ?? 'Appello'),
+      title: _arabo(r.nomeAppello ?? appelloFallback),
       day: day,
       month: month,
       line1: line1,
       line2: line2,
-      action: 'Dettagli',
+      action: loc.translate('details_action'),
       // Porta alla bacheca appelli, scheda "Prenotati" — non alla vecchia
       // pagina dedicata alle prenotazioni.
       onAction: () => Navigator.push(
@@ -546,203 +607,28 @@ class _HomePageState extends State<HomePage> {
     return '$ore:${match.group(2)}';
   }
 
-  /// Card "Ultimi voti": intestazione, mini grafico a barre e righe con
-  /// accento colorato a sinistra (stesso linguaggio visivo delle card Tasse).
-  Widget _ultimiVoti(List<ExamData> passed, double? media) {
-    final ordinati = [...passed]..sort((a, b) {
-        final da = DateTime.tryParse((a.status.data ?? '').toString());
-        final db = DateTime.tryParse((b.status.data ?? '').toString());
-        if (da == null || db == null) return 0;
-        return db.compareTo(da);
-      });
-    final ultimi = ordinati.take(4).toList();
-    final cfuTotali =
-        ultimi.fold<double>(0, (s, e) => s + (e.cfu ?? 0)).toInt();
-
-    return StudentCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-      radius: 22,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'MEDIA PONDERATA',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        letterSpacing: 1.3,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.inkFaint,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          media == null ? '—' : _formatMedia(media),
-                          style:
-                              displayStyle(size: 30, weight: FontWeight.w700),
-                        ),
-                        if (media != null) ...[
-                          const SizedBox(width: 3),
-                          const Text('/30',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.inkFaint)),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryPaleColor,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('$cfuTotali CFU',
-                        style: displayStyle(
-                            size: 15,
-                            weight: FontWeight.w700,
-                            color: AppColors.primaryDarkColor)),
-                    const SizedBox(height: 2),
-                    Text('ultimi ${ultimi.length} esami',
-                        style: const TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.inkSoft)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          // Il mini grafico a barre mostrava di nuovo, in un altro formato,
-          // gli stessi 4 esami elencati subito sotto (con le etichette
-          // spesso tagliate a meta'): ripetizione inutile, tolto.
-          const SizedBox(height: 16),
-          for (final e in ultimi) _rigaVoto(e),
-        ],
-      ),
-    );
-  }
-
-  /// Riga della card "Ultimi voti": card compatta con accento a sinistra,
-  /// stesso linguaggio visivo delle card Tasse invece di righe con divisori.
-  Widget _rigaVoto(ExamData e) {
-    final lode = (e.status.lode ?? 0) >= 1;
-    final voto = e.status.voto;
-    final etichetta = lode ? '30L' : (voto?.toInt().toString() ?? 'OK');
-    final eccellente = lode || (voto != null && voto >= 28);
-    final accento =
-        eccellente ? AppColors.greenColor : AppColors.primaryDarkColor;
-    final sfondo =
-        eccellente ? AppColors.greenPale : AppColors.primaryPaleColor;
-    final data = DateTime.tryParse((e.status.data ?? '').toString());
-    final dataTesto = data == null
-        ? ''
-        : '${data.day.toString().padLeft(2, '0')}/'
-            '${data.month.toString().padLeft(2, '0')}/${data.year}';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: AppColors.canvasColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.lineColor),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// Mini-statistica (etichetta + valore) usata nella card "Percorso
+  /// accademico" per la media ponderata / voto stimato.
+  Widget _statoMini(String etichetta, String valore) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.primaryPaleColor,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(width: 4, color: accento),
-            Expanded(
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: sfondo,
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: lode
-                          ? Icon(Icons.emoji_events_rounded,
-                              size: 19, color: accento)
-                          : Text(
-                              etichetta,
-                              style: displayStyle(
-                                size: 13,
-                                weight: FontWeight.w700,
-                                color: accento,
-                              ),
-                            ),
-                    ),
-                    const SizedBox(width: 13),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _arabo(e.nome ?? 'Insegnamento'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.inkColor,
-                            ),
-                          ),
-                          if (dataTesto.isNotEmpty || e.cfu != null) ...[
-                            const SizedBox(height: 3),
-                            Text(
-                              [
-                                if (dataTesto.isNotEmpty) dataTesto,
-                                if (e.cfu != null) '${e.cfu!.toInt()} CFU',
-                              ].join('  ·  '),
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.inkSoft,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (lode) ...[
-                      const SizedBox(width: 8),
-                      Text('30L',
-                          style: displayStyle(
-                              size: 13,
-                              weight: FontWeight.w700,
-                              color: accento)),
-                    ],
-                  ],
-                ),
-              ),
-            ),
+            Text(etichetta.toUpperCase(),
+                style: TextStyle(
+                    fontSize: 9,
+                    letterSpacing: .8,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.inkSoft)),
+            const SizedBox(height: 3),
+            Text(valore,
+                style: displayStyle(size: 15, weight: FontWeight.w700)),
           ],
         ),
-      ),
-    );
-  }
+      );
 }
+

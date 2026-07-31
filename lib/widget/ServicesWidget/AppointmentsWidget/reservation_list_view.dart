@@ -111,7 +111,7 @@ class ReservationListWidget extends StatelessWidget {
                         const SizedBox(height: 12),
                         Text(
                           emptyMessage,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: AppColors.primaryDarkColor,
@@ -184,7 +184,7 @@ class ReservationListWidget extends StatelessWidget {
     IconData emptyIcon,
   ) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: AppColors.blueGradient,
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(30),
@@ -213,7 +213,7 @@ class ReservationListWidget extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(
                     emptyMessage,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: AppColors.backgroundColor,
@@ -289,7 +289,7 @@ class _PastReservationsNote extends StatelessWidget {
               color: AppColors.primaryColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.info_outline_rounded,
               size: 18,
               color: AppColors.primaryColor,
@@ -299,7 +299,7 @@ class _PastReservationsNote extends StatelessWidget {
           Expanded(
             child: Text(
               localizations.translate('past_reservations_note'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 height: 1.3,
                 color: AppColors.primaryDarkColor,

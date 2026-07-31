@@ -264,7 +264,7 @@ class BottomNavBarProfComponent extends StatelessWidget {
                           Expanded(
                             child: Text(
                               AppLocalizations.of(context).translate('menu'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 21,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDarkColor,

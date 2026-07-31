@@ -26,7 +26,7 @@ class AccessLogsTable extends StatelessWidget {
           children: [
             Text(
               AppLocalizations.of(context).translate('access_logs_title'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: AppColors.primaryColor,
@@ -37,19 +37,19 @@ class AccessLogsTable extends StatelessWidget {
               headingTextStyle: const TextStyle(
                 fontWeight: FontWeight.bold,
               ),
-              dataRowColor:
-                  WidgetStateColor.resolveWith((states) => Colors.grey[200]!),
+              dataRowColor: WidgetStateColor.resolveWith(
+                  (states) => AppColors.primaryPaleColor),
               columns: [
                 DataColumn(
                   label: Text(
                     AppLocalizations.of(context).translate('name_column'),
-                    style: const TextStyle(color: AppColors.primaryColor),
+                    style: TextStyle(color: AppColors.primaryColor),
                   ),
                 ),
                 DataColumn(
                   label: Text(
                     AppLocalizations.of(context).translate('time_colum'),
-                    style: const TextStyle(color: AppColors.primaryColor),
+                    style: TextStyle(color: AppColors.primaryColor),
                   ),
                 ),
               ],

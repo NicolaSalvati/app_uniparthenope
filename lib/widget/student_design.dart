@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' show pi;
 import 'dart:ui' as ui;
 
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -18,48 +19,78 @@ import 'package:flutter_svg/flutter_svg.dart';
 const double studentFrameWidth = 390;
 const double studentFrameHeight = 844;
 
-const Color kGreenMid = Color(0xFFA8D6C1);
-const Color kCoralPale = Color(0xFFF5E1DC);
+// Come AppColors in main.dart: getter invece di `static const`, cosi'
+// dipendono da AppTheme.isDark. Stessa sintassi di chiamata di prima
+// (`kGreenMid`, non `kGreenMid()`), nessun punto d'uso da toccare.
+Color get kGreenMid =>
+    AppTheme.isDark ? const Color(0xFF2E5C46) : const Color(0xFFA8D6C1);
+Color get kCoralPale =>
+    AppTheme.isDark ? const Color(0xFF3A241F) : const Color(0xFFF5E1DC);
 
 // Token del mockup "pergamena e oro" (all-screen.html)
-const Color kGold = Color(0xFF1B4D72);
-const Color kGoldSoft = Color(0xFFC9DCEA);
-const Color kGoldPale = Color(0xFFE4EEF6);
-const Color kSage = Color(0xFF3F7A5C);
-const Color kSageSoft = Color(0xFFDFEAE3);
-const Color kCoral = Color(0xFFC2564B);
-const Color kCoralSoft = Color(0xFFF5E1DC);
-const Color kParchment = Color(0xFFFFFFFF);
-const Color kLodeGreen = Color(0xFF2E5F45);
+Color get kGold => AppColors.primaryDarkColor;
+Color get kGoldSoft => AppColors.primaryMidColor;
+Color get kGoldPale => AppColors.primaryPaleColor;
+Color get kSage => AppColors.greenColor;
+Color get kSageSoft => AppColors.greenPale;
+Color get kCoral => AppColors.errorColor;
+Color get kCoralSoft => kCoralPale;
+Color get kParchment => AppColors.canvasColor;
+Color get kLodeGreen =>
+    AppTheme.isDark ? const Color(0xFF7FCB9E) : const Color(0xFF2E5F45);
 
 /// `--shadow: 0 1px 2px rgba(22,40,61,.05), 0 14px 30px -16px rgba(22,40,61,.30)`
-const List<BoxShadow> studentShadow = [
-  BoxShadow(color: Color(0x0D173F60), blurRadius: 2, offset: Offset(0, 1)),
-  BoxShadow(
-    color: Color(0x4D173F60),
-    blurRadius: 30,
-    spreadRadius: -16,
-    offset: Offset(0, 14),
-  ),
-];
+/// In dark mode un'ombra scura sotto una card scura e' invisibile: la
+/// variante scura e' un glow chiaro molto tenue, l'elevazione percepita si
+/// affida di piu' al bordo (`AppColors.lineColor`, gia' presente sulle
+/// `StudentCard`).
+List<BoxShadow> get studentShadow => AppTheme.isDark
+    ? const [
+        BoxShadow(color: Color(0x14FFFFFF), blurRadius: 2, offset: Offset(0, 1)),
+        BoxShadow(
+          color: Color(0x1FFFFFFF),
+          blurRadius: 30,
+          spreadRadius: -18,
+          offset: Offset(0, 14),
+        ),
+      ]
+    : const [
+        BoxShadow(color: Color(0x0D173F60), blurRadius: 2, offset: Offset(0, 1)),
+        BoxShadow(
+          color: Color(0x4D173F60),
+          blurRadius: 30,
+          spreadRadius: -16,
+          offset: Offset(0, 14),
+        ),
+      ];
 
 /// `--shadow-sm: 0 1px 2px rgba(22,40,61,.04), 0 6px 14px -10px rgba(22,40,61,.22)`
-const List<BoxShadow> studentShadowSm = [
-  BoxShadow(color: Color(0x0A173F60), blurRadius: 2, offset: Offset(0, 1)),
-  BoxShadow(
-    color: Color(0x38173F60),
-    blurRadius: 14,
-    spreadRadius: -10,
-    offset: Offset(0, 6),
-  ),
-];
+List<BoxShadow> get studentShadowSm => AppTheme.isDark
+    ? const [
+        BoxShadow(color: Color(0x0FFFFFFF), blurRadius: 2, offset: Offset(0, 1)),
+        BoxShadow(
+          color: Color(0x17FFFFFF),
+          blurRadius: 14,
+          spreadRadius: -11,
+          offset: Offset(0, 6),
+        ),
+      ]
+    : const [
+        BoxShadow(color: Color(0x0A173F60), blurRadius: 2, offset: Offset(0, 1)),
+        BoxShadow(
+          color: Color(0x38173F60),
+          blurRadius: 14,
+          spreadRadius: -10,
+          offset: Offset(0, 6),
+        ),
+      ];
 
 /// `linear-gradient(168deg, #12405F 0%, var(--blue-deep) 45%, var(--blue) 100%)`
-const LinearGradient studentHeroGradient = LinearGradient(
-  begin: Alignment(-0.14, -1),
-  end: Alignment(0.14, 1),
-  colors: [AppColors.primaryDarkColor, AppColors.primaryColor],
-);
+LinearGradient get studentHeroGradient => LinearGradient(
+      begin: const Alignment(-0.14, -1),
+      end: const Alignment(0.14, 1),
+      colors: [AppColors.primaryDarkColor, AppColors.primaryColor],
+    );
 
 /// Font "Fraunces" del prototipo: serif per i numeri e i titoli.
 const String kDisplayFont = 'serif';
@@ -67,7 +98,7 @@ const String kDisplayFont = 'serif';
 TextStyle displayStyle({
   double size = 16.5,
   FontWeight weight = FontWeight.w700,
-  Color color = AppColors.inkColor,
+  Color? color,
   double? height,
   double? letterSpacing,
 }) =>
@@ -75,7 +106,7 @@ TextStyle displayStyle({
       fontFamily: kDisplayFont,
       fontSize: size,
       fontWeight: weight,
-      color: color,
+      color: color ?? AppColors.inkColor,
       height: height,
       letterSpacing: letterSpacing,
     );
@@ -121,13 +152,13 @@ DateTime? parseStudentDate(Object? valore) {
 class StudentFrame extends StatefulWidget {
   final Widget child;
   final Widget? bottomNavigationBar;
-  final Color backgroundColor;
+  final Color? backgroundColor;
 
   const StudentFrame({
     super.key,
     required this.child,
     this.bottomNavigationBar,
-    this.backgroundColor = AppColors.canvasColor,
+    this.backgroundColor,
   });
 
   @override
@@ -169,7 +200,7 @@ class _StudentFrameState extends State<StudentFrame> {
     );
 
     return Scaffold(
-      backgroundColor: widget.backgroundColor,
+      backgroundColor: widget.backgroundColor ?? AppColors.canvasColor,
       extendBody: true,
       body: widget.bottomNavigationBar == null
           ? contenuto
@@ -257,7 +288,7 @@ class StudentHero extends StatelessWidget {
     return Container(
       width: double.infinity,
       constraints: BoxConstraints(minHeight: height),
-      decoration: const BoxDecoration(gradient: studentHeroGradient),
+      decoration: BoxDecoration(gradient: studentHeroGradient),
       child: Stack(
         children: [
           const Positioned(right: -60, top: -100, child: _HeroGlow()),
@@ -300,7 +331,7 @@ class StudentHero extends StatelessWidget {
                       eyebrow.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         letterSpacing: 1.7,
                         fontWeight: FontWeight.w700,
@@ -470,15 +501,17 @@ class StudentSkylinePainter extends CustomPainter {
 
 /// Onda della Student Card (`.t-wave`): curve identiche all'SVG del prototipo.
 class StudentWavePainter extends CustomPainter {
-  final Color fill;
-  final Color stroke;
+  final Color? fill;
+  final Color? stroke;
   const StudentWavePainter({
-    this.fill = AppColors.canvasColor,
-    this.stroke = AppColors.primaryMidColor,
+    this.fill,
+    this.stroke,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
+    final fillColor = fill ?? AppColors.canvasColor;
+    final strokeColor = stroke ?? AppColors.primaryMidColor;
     final sx = size.width / 390.0;
     final sy = size.height / 62.0;
     Offset p(double x, double y) => Offset(x * sx, y * sy);
@@ -497,14 +530,14 @@ class StudentWavePainter extends CustomPainter {
       ..lineTo(p(0, 62).dx, p(0, 62).dy)
       ..close();
 
-    canvas.drawPath(filled, Paint()..color = fill);
+    canvas.drawPath(filled, Paint()..color = fillColor);
     canvas.drawPath(
       wave,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeCap = StrokeCap.round
-        ..color = stroke,
+        ..color = strokeColor,
     );
   }
 
@@ -564,8 +597,9 @@ class StudentDock extends StatelessWidget {
             width: double.infinity,
             padding: padding,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.canvasColor,
               borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.lineColor),
               boxShadow: studentShadow,
             ),
             child: child,
@@ -578,19 +612,19 @@ class StudentDock extends StatelessWidget {
 class StudentCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
-  final Color color;
+  final Color? color;
   final double radius;
   final Color? borderColor;
-  final List<BoxShadow> shadow;
+  final List<BoxShadow>? shadow;
 
   const StudentCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.color = Colors.white,
+    this.color,
     this.radius = 18,
     this.borderColor,
-    this.shadow = studentShadowSm,
+    this.shadow,
   });
 
   @override
@@ -598,10 +632,10 @@ class StudentCard extends StatelessWidget {
         width: double.infinity,
         padding: padding,
         decoration: BoxDecoration(
-          color: color,
+          color: color ?? AppColors.canvasColor,
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(color: borderColor ?? AppColors.lineColor),
-          boxShadow: shadow,
+          boxShadow: shadow ?? studentShadowSm,
         ),
         child: child,
       );
@@ -618,13 +652,13 @@ class StudentListCard extends StatelessWidget {
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
         rows.add(
-            const Divider(height: 1, thickness: 1, color: AppColors.lineColor));
+            Divider(height: 1, thickness: 1, color: AppColors.lineColor));
       }
       rows.add(children[i]);
     }
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.lineColor),
         boxShadow: studentShadowSm,
@@ -667,7 +701,7 @@ class StudentRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         height: 1.3,
                         fontWeight: FontWeight.w700,
@@ -677,7 +711,7 @@ class StudentRow extends StatelessWidget {
                     if (subtitle != null && subtitle!.isNotEmpty)
                       Text(
                         subtitle!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w500,
                           color: AppColors.inkSoft,
@@ -696,28 +730,28 @@ class StudentRow extends StatelessWidget {
 /// `.badge` — quadrato 38px con voto/idoneità.
 class StudentBadge extends StatelessWidget {
   final String text;
-  final Color background;
-  final Color foreground;
+  final Color? background;
+  final Color? foreground;
   final bool dashed;
   final double fontSize;
 
   const StudentBadge(
     this.text, {
     super.key,
-    this.background = AppColors.greenColor,
-    this.foreground = Colors.white,
+    this.background,
+    this.foreground,
     this.dashed = false,
     this.fontSize = 13,
   });
 
   factory StudentBadge.grade(double? voto, {bool lode = false}) {
     if (lode) {
-      return const StudentBadge('30L',
-          background: Color(0xFF22543D), fontSize: 11);
+      return StudentBadge('30L',
+          background: const Color(0xFF22543D), fontSize: 11);
     }
     if (voto == null) {
-      return const StudentBadge('—',
-          background: Colors.white,
+      return StudentBadge('—',
+          background: AppColors.canvasColor,
           foreground: AppColors.primaryDarkColor,
           dashed: true,
           fontSize: 9);
@@ -726,7 +760,7 @@ class StudentBadge extends StatelessWidget {
   }
 
   /// Badge per gli esami con sola idoneita'.
-  factory StudentBadge.idoneita() => const StudentBadge('\u2013',
+  factory StudentBadge.idoneita() => StudentBadge('–',
       background: AppColors.lineColor,
       foreground: AppColors.inkFaint,
       fontSize: 15);
@@ -737,7 +771,7 @@ class StudentBadge extends StatelessWidget {
         height: 38,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: background,
+          color: background ?? AppColors.greenColor,
           borderRadius: BorderRadius.circular(12),
           border: dashed
               ? Border.all(color: AppColors.primaryMidColor, width: 1.5)
@@ -746,7 +780,9 @@ class StudentBadge extends StatelessWidget {
         child: Text(
           text,
           style: displayStyle(
-              size: fontSize, weight: FontWeight.w700, color: foreground),
+              size: fontSize,
+              weight: FontWeight.w700,
+              color: foreground ?? Colors.white),
         ),
       );
 }
@@ -772,7 +808,7 @@ class StudentPill extends StatelessWidget {
         ? AppColors.errorColor
         : green
             ? AppColors.greenColor
-            : AppColors.primaryDarkColor;
+            : AppColors.primaryColor;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration:
@@ -816,7 +852,7 @@ class StudentSectionTitle extends StatelessWidget {
                 onTap: onAction,
                 child: Text(
                   action!.toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     letterSpacing: .55,
                     fontWeight: FontWeight.w700,
@@ -834,7 +870,7 @@ class StudentRing extends StatelessWidget {
   final double percent; // 0..1
   final String value;
   final String label;
-  final Color color;
+  final Color? color;
   final double size;
 
   /// Es. "/108": mostrato più piccolo, in coda a [value], invece di
@@ -846,7 +882,7 @@ class StudentRing extends StatelessWidget {
     required this.percent,
     required this.value,
     required this.label,
-    this.color = AppColors.greenColor,
+    this.color,
     this.size = 78,
     this.suffix,
   });
@@ -856,14 +892,15 @@ class StudentRing extends StatelessWidget {
         width: size,
         height: size,
         child: CustomPaint(
-          painter: _RingPainter(percent.clamp(0.0, 1.0), color),
+          painter: _RingPainter(
+              percent.clamp(0.0, 1.0), color ?? AppColors.greenColor),
           child: Center(
             child: Container(
               width: size * .77,
               height: size * .77,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                  color: Colors.white, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                  color: AppColors.canvasColor, shape: BoxShape.circle),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -878,7 +915,7 @@ class StudentRing extends StatelessWidget {
                       if (suffix != null) ...[
                         const SizedBox(width: 1),
                         Text(suffix!,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.inkFaint)),
@@ -888,7 +925,7 @@ class StudentRing extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     label.toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 8,
                       letterSpacing: .7,
                       fontWeight: FontWeight.w700,
@@ -960,7 +997,7 @@ class StudentKv extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
           border: divider
-              ? const Border(bottom: BorderSide(color: AppColors.lineColor))
+              ? Border(bottom: BorderSide(color: AppColors.lineColor))
               : null,
         ),
         child: Row(
@@ -968,7 +1005,7 @@ class StudentKv extends StatelessWidget {
           children: [
             Expanded(
               child: Text(label,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.inkSoft)),
@@ -998,7 +1035,7 @@ class StudentSegmented extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.canvasColor,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppColors.lineColor),
           boxShadow: studentShadowSm,
@@ -1058,7 +1095,9 @@ class StudentTabs extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                   decoration: BoxDecoration(
-                    color: active ? AppColors.primaryDarkColor : Colors.white,
+                    color: active
+                        ? AppColors.primaryDarkColor
+                        : AppColors.canvasColor,
                     borderRadius: BorderRadius.circular(11),
                     border: Border.all(
                         color: active
@@ -1163,7 +1202,7 @@ class StudentNote extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 16, color: AppColors.primaryDarkColor),
+            Icon(icon, size: 16, color: AppColors.primaryColor),
             const SizedBox(width: 10),
             Expanded(
               child: Text.rich(
@@ -1172,14 +1211,14 @@ class StudentNote extends StatelessWidget {
                     if (bold != null)
                       TextSpan(
                         text: '$bold ',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontWeight: FontWeight.w800,
                             color: AppColors.inkColor),
                       ),
                     TextSpan(text: text),
                   ],
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 11, height: 1.5, color: AppColors.inkSoft),
               ),
             ),
@@ -1208,7 +1247,7 @@ class StudentQuickAction extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.canvasColor,
             borderRadius: BorderRadius.circular(15),
             border: Border.all(color: AppColors.lineColor),
             boxShadow: studentShadowSm,
@@ -1236,7 +1275,7 @@ class StudentQuickAction extends StatelessWidget {
                 label,
                 textAlign: TextAlign.center,
                 maxLines: 2,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9.5,
                     height: 1.2,
                     fontWeight: FontWeight.w700,
@@ -1264,7 +1303,7 @@ class StudentIdStrip extends StatelessWidget {
                   children: [
                     Text(
                       cells[i][0].toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 9.5,
                         letterSpacing: .8,
                         fontWeight: FontWeight.w700,
@@ -1329,11 +1368,17 @@ class StudentNextCard extends StatelessWidget {
           children: [
             Text(
               eyebrow.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 9.5,
                 letterSpacing: 1.3,
                 fontWeight: FontWeight.w700,
-                color: AppColors.primaryMidColor,
+                // Fissa, non da AppColors: questa card resta blu scura in
+                // entrambi i temi, quindi il colore del testo non deve
+                // invertirsi con essa (AppColors.primaryMidColor in dark
+                // diventa scuro anch'esso e sparisce sullo sfondo).
+                color: Color(0xFFBEE2F6),
               ),
             ),
             const SizedBox(height: 5),
@@ -1380,6 +1425,8 @@ class StudentNextCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(line1,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -1387,6 +1434,7 @@ class StudentNextCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(line2,
                           maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 11,
                               height: 1.5,
@@ -1405,7 +1453,7 @@ class StudentNextCard extends StatelessWidget {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(11)),
                       child: Text(action!,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: AppColors.primaryDarkColor)),
@@ -1499,19 +1547,84 @@ class StudentProfileAvatar extends StatelessWidget {
       );
 }
 
+/// Cerchio icona con sfondo sfumato e ombra colorata coerente (badge voti,
+/// stati vuoti/errore, dialog): stessa identità visiva ovunque compaia
+/// un'icona rotonda, invece di icone piatte isolate.
+class StudentIconBadge extends StatelessWidget {
+  final IconData icon;
+  final Color base;
+  final Color dark;
+  final double size;
+  final double iconSize;
+  const StudentIconBadge({
+    super.key,
+    required this.icon,
+    required this.base,
+    required this.dark,
+    this.size = 44,
+    this.iconSize = 22,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [base, dark],
+          ),
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+                color: dark.withValues(alpha: .32),
+                blurRadius: 10,
+                offset: const Offset(0, 4)),
+          ],
+        ),
+        child: Icon(icon, size: iconSize, color: Colors.white),
+      );
+}
+
 class StudentEmpty extends StatelessWidget {
   final String text;
-  const StudentEmpty(this.text, {super.key});
+  final String? title;
+  final IconData icon;
+  const StudentEmpty(this.text,
+      {super.key, this.title, this.icon = Icons.calendar_today_rounded});
 
   @override
   Widget build(BuildContext context) => StudentCard(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 22),
+          padding: const EdgeInsets.symmetric(vertical: 18),
           child: Center(
-            child: Text(text,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 12, height: 1.4, color: AppColors.inkSoft)),
+            child: Column(
+              children: [
+                StudentIconBadge(
+                  icon: icon,
+                  base: AppColors.primaryColor,
+                  dark: AppColors.primaryDarkColor,
+                  size: 46,
+                  iconSize: 22,
+                ),
+                const SizedBox(height: 12),
+                if (title != null) ...[
+                  Text(title!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.inkColor)),
+                  const SizedBox(height: 4),
+                ],
+                Text(text,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 12, height: 1.4, color: AppColors.inkSoft)),
+              ],
+            ),
           ),
         ),
       );
@@ -1532,12 +1645,17 @@ class StudentErrorState extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 18),
           child: Column(
             children: [
-              const Icon(Icons.error_outline_rounded,
-                  size: 28, color: AppColors.errorColor),
-              const SizedBox(height: 10),
+              StudentIconBadge(
+                icon: Icons.cloud_off_rounded,
+                base: const Color(0xFFE07A6C),
+                dark: AppColors.errorColor,
+                size: 44,
+                iconSize: 21,
+              ),
+              const SizedBox(height: 12),
               Text(text,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12,
                       height: 1.4,
                       fontWeight: FontWeight.w600,
@@ -1553,7 +1671,7 @@ class StudentErrorState extends StatelessWidget {
                       color: AppColors.primaryPaleColor,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text('Riprova',
+                    child: Text(AppLocalizations.of(context).translate('retry'),
                         style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
@@ -1567,9 +1685,206 @@ class StudentErrorState extends StatelessWidget {
       );
 }
 
+/// Dialog di errore per un'azione fallita (prenotazione, cancellazione...):
+/// icona rotonda sfumata, messaggio, azione primaria + secondaria testuale.
+/// Diverso da [CustomAlertDialog] (piu' generico/legacy): questo e' pensato
+/// per azioni con un retry sensato, non solo un "OK" di presa visione.
+class StudentErrorDialog extends StatelessWidget {
+  final String title;
+  final String message;
+  final String primaryLabel;
+  final VoidCallback? onPrimary;
+  final String secondaryLabel;
+
+  const StudentErrorDialog({
+    super.key,
+    required this.title,
+    required this.message,
+    this.primaryLabel = 'Riprova',
+    this.onPrimary,
+    this.secondaryLabel = 'Chiudi',
+  });
+
+  static Future<void> show(
+    BuildContext context, {
+    required String title,
+    required String message,
+    String primaryLabel = 'Riprova',
+    VoidCallback? onPrimary,
+    String secondaryLabel = 'Chiudi',
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => StudentErrorDialog(
+        title: title,
+        message: message,
+        primaryLabel: primaryLabel,
+        onPrimary: onPrimary,
+        secondaryLabel: secondaryLabel,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 18),
+          decoration: BoxDecoration(
+            color: AppColors.canvasColor,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: studentShadow,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              StudentIconBadge(
+                icon: Icons.close_rounded,
+                base: const Color(0xFFE07A6C),
+                dark: AppColors.errorColor,
+                size: 52,
+                iconSize: 26,
+              ),
+              const SizedBox(height: 14),
+              Text(title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.inkColor)),
+              const SizedBox(height: 6),
+              Text(message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 13, height: 1.45, color: AppColors.inkSoft)),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryDarkColor,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    onPrimary?.call();
+                  },
+                  child: Text(primaryLabel,
+                      style: const TextStyle(
+                          fontSize: 14.5, fontWeight: FontWeight.w700)),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(secondaryLabel,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkSoft)),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 /// Loader marcato Uniparthenope: sigillo dell'ateneo fermo al centro, anello
 /// con gradiente del brand che ruota attorno — non il cerchietto Material
 /// generico di prima.
+/// Schermata di caricamento a pieno schermo con il loader marcato
+/// dell'ateneo: sostituisce i popup generici "spinner + due righe di testo"
+/// nei punti di attesa lunga (login, cambio carriera, logout) con qualcosa
+/// di coerente col resto dell'app invece di un dialog Material anonimo.
+class StudentBrandedLoading extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Color? background;
+  const StudentBrandedLoading({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.background,
+  });
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOut,
+        builder: (context, t, child) => Opacity(
+          opacity: t,
+          child: Transform.scale(scale: .96 + .04 * t, child: child),
+        ),
+        child: Container(
+          color: background ?? AppColors.canvasColor,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const StudentLoading(size: 88),
+              const SizedBox(height: 26),
+              Text(title,
+                  textAlign: TextAlign.center,
+                  style: displayStyle(
+                      size: 17,
+                      weight: FontWeight.w700,
+                      color: AppColors.primaryDarkColor)),
+              if ((subtitle ?? '').isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(subtitle!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.inkSoft)),
+              ],
+            ],
+          ),
+        ),
+      );
+}
+
+/// Gate di caricamento tra due schermate: mostra [StudentBrandedLoading]
+/// per almeno [minDuration] poi sostituisce se stesso con [nextRoute].
+/// Usato dopo il login/la scelta della carriera, cosi' la Home non appare
+/// mai a meta' popolata mentre i dati arrivano ancora.
+class StudentLoadingGate extends StatefulWidget {
+  final String title;
+  final String? subtitle;
+  final String nextRoute;
+  final Duration minDuration;
+  const StudentLoadingGate({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.nextRoute,
+    this.minDuration = const Duration(milliseconds: 650),
+  });
+
+  @override
+  State<StudentLoadingGate> createState() => _StudentLoadingGateState();
+}
+
+class _StudentLoadingGateState extends State<StudentLoadingGate> {
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(widget.minDuration, () {
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, widget.nextRoute);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: AppColors.canvasColor,
+        body: StudentBrandedLoading(title: widget.title, subtitle: widget.subtitle),
+      );
+}
+
 class StudentLoading extends StatefulWidget {
   final double size;
   const StudentLoading({super.key, this.size = 56});
@@ -1608,7 +1923,9 @@ class _StudentLoadingState extends State<StudentLoading>
               ),
               Padding(
                 padding: EdgeInsets.all(widget.size * .22),
-                child: Image.asset('assets/logo.png', fit: BoxFit.contain),
+                child: Image.asset(
+                    AppTheme.isDark ? 'assets/logoWhite.png' : 'assets/logo.png',
+                    fit: BoxFit.contain),
               ),
             ],
           ),

@@ -78,7 +78,7 @@ class SingleCourseCard extends StatelessWidget {
                       children: [
                         Text(
                           cfuExam,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 16,
                             color: AppColors.primaryDarkColor,
@@ -104,7 +104,7 @@ class SingleCourseCard extends StatelessWidget {
                       children: [
                         Text(
                           cleanTitle,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.primaryDarkColor,
                             fontSize: 17,
                             fontWeight: FontWeight.w800,

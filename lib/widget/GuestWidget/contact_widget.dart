@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -24,8 +25,8 @@ class ContactSection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Contatti',
+            Text(
+              AppLocalizations.of(context).translate('contact_section_title'),
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -63,7 +64,7 @@ class ContactSection extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
-            const Row(
+            Row(
               children: [
                 Icon(
                   Icons.phone_outlined,
@@ -72,13 +73,13 @@ class ContactSection extends StatelessWidget {
                 ),
                 SizedBox(width: 4),
                 Text(
-                  '+39 081 1234567',
+                  AppLocalizations.of(context).translate('contact_phone_number'),
                   style: TextStyle(fontSize: 12, color: AppColors.primaryColor),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            const Row(
+            Row(
               children: [
                 Icon(
                   Icons.place,
@@ -87,13 +88,13 @@ class ContactSection extends StatelessWidget {
                 ),
                 SizedBox(width: 4),
                 Text(
-                  'Indirizzo: Via Università, 1, Napoli',
+                  AppLocalizations.of(context).translate('contact_address_line'),
                   style: TextStyle(fontSize: 12, color: AppColors.primaryColor),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            const Row(
+            Row(
               children: [
                 Icon(
                   Icons.maps_home_work_outlined,
@@ -102,13 +103,13 @@ class ContactSection extends StatelessWidget {
                 ),
                 SizedBox(width: 4),
                 Text(
-                  'Sede centrale: Via Amm. F. Acton, 38\n80133 Napoli, ITALY',
+                  AppLocalizations.of(context).translate('contact_headquarters_line'),
                   style: TextStyle(fontSize: 12, color: AppColors.primaryColor),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            const Row(
+            Row(
               children: [
                 FaIcon(
                   FontAwesomeIcons.fileInvoice,
@@ -117,7 +118,7 @@ class ContactSection extends StatelessWidget {
                 ),
                 SizedBox(width: 4),
                 Text(
-                  'P.IVA 01877320638 - C.F. 80018240632',
+                  AppLocalizations.of(context).translate('contact_vat_line'),
                   style: TextStyle(fontSize: 12, color: AppColors.primaryColor),
                 ),
               ],

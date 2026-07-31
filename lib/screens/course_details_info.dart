@@ -47,7 +47,7 @@ class _CourseDetailsPageState extends State<CourseDetailsPage> {
     if (detailsCourse != null) {
       bodyContent = _buildTabContent(selectedTab ?? "Contenuti", detailsCourse);
     } else {
-      bodyContent = const CustomAlertDialog(
+      bodyContent = CustomAlertDialog(
         title: 'Errore caricamento info del corso',
         content:
             'Si è verificato un errore durante il caricamento dei dettagli del corso, ci scusiamo. ',
@@ -77,14 +77,14 @@ class _CourseDetailsPageState extends State<CourseDetailsPage> {
             child: Text(
               toCamelCase(widget.adDes.split('CFU')[0]),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.primaryColor,
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
-          const Divider(
+          Divider(
             color: AppColors.primaryColor,
             thickness: 2,
             indent: 50,
@@ -123,7 +123,7 @@ class _CourseDetailsPageState extends State<CourseDetailsPage> {
             const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.all(20),
-              child: const Text(
+              child: Text(
                 'Seleziona un\'opzione per visualizzare i dettagli del corso',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -157,7 +157,7 @@ class _CourseDetailsPageState extends State<CourseDetailsPage> {
 
     return SingleChildScrollView(
       child: Container(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,7 +165,7 @@ class _CourseDetailsPageState extends State<CourseDetailsPage> {
             if (label != '...seleziona...')
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: AppColors.primaryColor,
@@ -174,7 +174,7 @@ class _CourseDetailsPageState extends State<CourseDetailsPage> {
             const SizedBox(height: 10),
             Text(
               content,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: AppColors.textColor,
               ),
@@ -208,7 +208,7 @@ DropdownButtonHideUnderline customDropdownButton({
           value: value,
           items: items,
           onChanged: onChanged,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             color: AppColors.primaryColor,
           ),

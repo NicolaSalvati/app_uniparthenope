@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/service/api_professor_exam_service.dart';
@@ -7,7 +9,9 @@ import 'package:appuniparthenope/widget/professor_nav_bar.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:appuniparthenope/widget/student_pickers.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// Appelli d'esame del docente: legge ed edita gli appelli del Calendario
 /// Esami di ESSE3 tramite `/v3/professors/me/{teachings,exam-sessions}`.
@@ -73,7 +77,7 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
     if (userId == null || password == null) {
       setState(() {
         _caricamentoInsegnamenti = false;
-        _errore = 'Accedi di nuovo per continuare.';
+        _errore = AppLocalizations.of(context).translate('login_again_message');
       });
       return;
     }
@@ -143,7 +147,8 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
   Future<void> _nuovoAppello() async {
     final corso = _corso;
     if (corso == null) {
-      showStudentToast(context, 'Seleziona un insegnamento prima di continuare',
+      showStudentToast(context,
+          AppLocalizations.of(context).translate('select_teaching_first'),
           icon: Icons.error_outline_rounded, warning: true);
       return;
     }
@@ -182,14 +187,15 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
       showStudentToast(
         context,
         dryRun
-            ? 'Validato (dry-run): non è stato scritto nulla su ESSE3'
-            : 'Appello creato su ESSE3',
+            ? AppLocalizations.of(context).translate('dry_run_validated_no_write')
+            : AppLocalizations.of(context).translate('exam_created_success'),
         icon: Icons.check_circle_outline_rounded,
       );
       await _elenco();
     } else {
       setState(() => _caricamentoAppelli = false);
-      showStudentToast(context, result.errorMessage ?? 'Errore sconosciuto',
+      showStudentToast(context,
+          result.errorMessage ?? AppLocalizations.of(context).translate('unknown_error'),
           icon: Icons.error_outline_rounded, warning: true);
     }
   }
@@ -235,14 +241,15 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
       showStudentToast(
         context,
         dryRun
-            ? 'Validato (dry-run): non è stato scritto nulla su ESSE3'
-            : 'Appello aggiornato su ESSE3',
+            ? AppLocalizations.of(context).translate('dry_run_validated_no_write')
+            : AppLocalizations.of(context).translate('exam_updated_success'),
         icon: Icons.check_circle_outline_rounded,
       );
       await _elenco();
     } else {
       setState(() => _caricamentoAppelli = false);
-      showStudentToast(context, result.errorMessage ?? 'Errore sconosciuto',
+      showStudentToast(context,
+          result.errorMessage ?? AppLocalizations.of(context).translate('unknown_error'),
           icon: Icons.error_outline_rounded, warning: true);
     }
   }
@@ -266,28 +273,54 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
       showStudentToast(
         context,
         dryRun
-            ? 'Validato (dry-run): non è stato cancellato nulla da ESSE3'
-            : 'Appello cancellato da ESSE3',
+            ? AppLocalizations.of(context).translate('dry_run_validated_no_delete')
+            : AppLocalizations.of(context).translate('exam_deleted_success'),
         icon: Icons.check_circle_outline_rounded,
       );
       await _elenco();
     } else {
-      showStudentToast(context, result.errorMessage ?? 'Errore sconosciuto',
+      showStudentToast(context,
+          result.errorMessage ?? AppLocalizations.of(context).translate('unknown_error'),
           icon: Icons.error_outline_rounded, warning: true);
     }
   }
 
+  Future<void> _visualizzaIscritti(Map<String, dynamic> appello) async {
+    final corso = _corso;
+    final userId = _userId;
+    final password = _password;
+    if (corso == null || userId == null || password == null) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _PaginaIscritti(
+          service: _service,
+          userId: userId,
+          password: password,
+          appId: appello['appId'] as int,
+          cdsId: corso['cdsId'] as int,
+          adId: corso['adId'] as int,
+          aaId: corso['aaId'] as int,
+          descrizione: appello['descrizione'] as String? ??
+              AppLocalizations.of(context).translate('exam_fallback'),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final corso = _corso;
     return StudentFrame(
       bottomNavigationBar: const ProfessorNavBarComponent(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const StudentHero(
-            eyebrow: 'Servizi docente',
-            title: 'Appelli d\'esame',
+          StudentHero(
+            eyebrow: loc.translate('teacher_services_label'),
+            title: loc.translate('exam_sessions_title_short'),
             bottomSpace: 32,
           ),
           StudentDock(
@@ -309,7 +342,7 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
                             children: [
                               Text(
                                 corso?['adDes'] as String? ??
-                                    'Seleziona insegnamento',
+                                    loc.translate('select_teaching'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: displayStyle(
@@ -337,9 +370,9 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
                 if (corso != null && _appelli.isNotEmpty) ...[
                   Divider(height: 1, thickness: 1, color: AppColors.lineColor),
                   StudentIdStrip(cells: [
-                    ['Appelli', '${_appelli.length}'],
-                    ['Aperti', '$_numAperti'],
-                    ['Iscritti', '$_numIscrittiTot'],
+                    [loc.translate('appelli_label'), '${_appelli.length}'],
+                    [loc.translate('open_label'), '$_numAperti'],
+                    [loc.translate('enrolled_count'), '$_numIscrittiTot'],
                   ]),
                 ],
               ],
@@ -355,8 +388,9 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      StudentSectionTitle('Appelli',
-                          action: 'Nuovo +', onAction: _nuovoAppello),
+                      StudentSectionTitle(loc.translate('appelli_label'),
+                          action: loc.translate('new_action_label'),
+                          onAction: _nuovoAppello),
                       if (_caricamentoInsegnamenti || _caricamentoAppelli)
                         const SizedBox(height: 200, child: StudentLoading())
                       else if (_errore != null)
@@ -365,10 +399,10 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
                                 ? _caricaInsegnamenti
                                 : _elenco)
                       else if (corso == null)
-                        const StudentEmpty('Nessun insegnamento disponibile')
+                        StudentEmpty(loc.translate('no_teaching_available'))
                       else if (_appelli.isEmpty)
-                        const StudentEmpty(
-                            'Nessun appello per questo insegnamento',
+                        StudentEmpty(
+                            loc.translate('no_exam_sessions_this_teaching'),
                             icon: Icons.event_busy_rounded)
                       else
                         for (final appello in _appelli) _appelloCard(appello),
@@ -406,10 +440,19 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
     );
   }
 
-  static const _mesi = [
-    'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU',
-    'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC',
-  ];
+  /// Mesi abbreviati (3 lettere maiuscole): non puo' essere una `const`
+  /// perche' la traduzione richiede il [BuildContext].
+  List<String> _mesi(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return [
+      loc.translate('month_abbr_jan'), loc.translate('month_abbr_feb'),
+      loc.translate('month_abbr_mar'), loc.translate('month_abbr_apr'),
+      loc.translate('month_abbr_may'), loc.translate('month_abbr_jun'),
+      loc.translate('month_abbr_jul'), loc.translate('month_abbr_aug'),
+      loc.translate('month_abbr_sep'), loc.translate('month_abbr_oct'),
+      loc.translate('month_abbr_nov'), loc.translate('month_abbr_dec'),
+    ];
+  }
 
   Widget _appelloCard(Map<String, dynamic> appello) {
     final data = appello['data'] as String?;
@@ -419,6 +462,7 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
         dt = DateTime.parse(data);
       } catch (_) {}
     }
+    final loc = AppLocalizations.of(context);
     final stato = _statoIscrizioni(appello);
     final statoColore = switch (stato) {
       'in_corso' => AppColors.greenColor,
@@ -426,10 +470,10 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
       _ => AppColors.primaryDarkColor,
     };
     final statoLabel = switch (stato) {
-      'in_corso' => 'Iscrizioni in corso',
-      'chiuso' => 'Iscrizioni chiuse',
-      'non_aperto' => 'Non ancora aperto',
-      _ => 'Non previsto',
+      'in_corso' => loc.translate('registration_in_progress_status'),
+      'chiuso' => loc.translate('registration_closed_status'),
+      'non_aperto' => loc.translate('not_yet_open_status'),
+      _ => loc.translate('not_planned_status'),
     };
     final iscritti = _campo(appello, ['iscrizioni', 'iscritti']) as int? ?? 0;
     final tipoProva = appello['tipoProva'] as String? ?? 'PF';
@@ -468,7 +512,7 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
                                     weight: FontWeight.w700,
                                     color: AppColors.primaryDarkColor,
                                     height: 1)),
-                            Text(_mesi[dt.month - 1],
+                            Text(_mesi(context)[dt.month - 1],
                                 style: TextStyle(
                                     fontSize: 8,
                                     fontWeight: FontWeight.w800,
@@ -485,14 +529,18 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
                         children: [
                           Expanded(
                             child: Text(
-                                appello['descrizione'] as String? ?? 'Appello',
+                                appello['descrizione'] as String? ??
+                                    loc.translate('exam_fallback'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style:
                                     displayStyle(size: 13.5, weight: FontWeight.w700)),
                           ),
                           const SizedBox(width: 6),
-                          StudentPill(tipoProva == 'PP' ? 'Parziale' : 'Appello',
+                          StudentPill(
+                              tipoProva == 'PP'
+                                  ? loc.translate('partial_exam_label')
+                                  : loc.translate('exam_fallback'),
                               green: tipoProva == 'PP'),
                         ],
                       ),
@@ -544,17 +592,47 @@ class _AppelliProfessorTestPageState extends State<AppelliProfessorTestPage> {
                                   fontWeight: FontWeight.w700,
                                   color: statoColore)),
                           const SizedBox(width: 8),
-                          Text('· $iscritti iscritti',
+                          Text('· $iscritti ${loc.translate('enrolled_students_suffix')}',
                               style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.inkFaint)),
                         ],
                       ),
+                      if (iscritti > 0) ...[
+                        const SizedBox(height: 10),
+                        GestureDetector(
+                          onTap: () => _visualizzaIscritti(appello),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryPaleColor,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.people_alt_rounded,
+                                    size: 14, color: AppColors.primaryDarkColor),
+                                const SizedBox(width: 6),
+                                Text(loc.translate('view_enrolled_list_action'),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primaryDarkColor)),
+                                const SizedBox(width: 4),
+                                Icon(Icons.chevron_right_rounded,
+                                    size: 15, color: AppColors.primaryDarkColor),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                if (modificabile) ...[
+                if (modificabile && iscritti == 0) ...[
                   const SizedBox(width: 6),
                   Icon(Icons.chevron_right_rounded,
                       size: 18, color: AppColors.inkFaint),
@@ -630,6 +708,7 @@ class _SheetSelezionaCorsoState extends State<_SheetSelezionaCorso> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final filtrati = widget.insegnamenti.where((c) {
       if (_query.isEmpty) return true;
       final testo =
@@ -666,10 +745,11 @@ class _SheetSelezionaCorsoState extends State<_SheetSelezionaCorso> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Cambia insegnamento',
+                  Text(loc.translate('change_teaching_title'),
                       style: displayStyle(size: 18, weight: FontWeight.w800)),
                   const SizedBox(height: 3),
-                  Text('${widget.insegnamenti.length} insegnamenti',
+                  Text(
+                      '${widget.insegnamenti.length} ${loc.translate('teachings_suffix')}',
                       style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -678,7 +758,7 @@ class _SheetSelezionaCorsoState extends State<_SheetSelezionaCorso> {
                   TextField(
                     controller: _searchController,
                     decoration: InputDecoration(
-                      hintText: 'Cerca per nome o codice…',
+                      hintText: loc.translate('search_by_name_or_code_hint'),
                       prefixIcon: Icon(Icons.search_rounded,
                           size: 19, color: AppColors.inkFaint),
                       filled: true,
@@ -702,7 +782,8 @@ class _SheetSelezionaCorsoState extends State<_SheetSelezionaCorso> {
                   for (final anno in anni) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text('A.A. $anno/${anno + 1}',
+                      child: Text(
+                          '${loc.translate('academic_year_short_prefix')} $anno/${anno + 1}',
                           style: TextStyle(
                               fontSize: 10,
                               letterSpacing: 1,
@@ -713,7 +794,7 @@ class _SheetSelezionaCorsoState extends State<_SheetSelezionaCorso> {
                       for (final c in perAnno[anno]!)
                         StudentRow(
                           leading: _badge(c['adDes'] as String?),
-                          title: c['adDes'] as String? ?? 'Corso',
+                          title: c['adDes'] as String? ?? loc.translate('course_fallback'),
                           subtitle: c['cdsDes'] as String?,
                           trailing: _stesso(c, widget.selezionato)
                               ? Icon(Icons.check_circle_rounded,
@@ -725,7 +806,7 @@ class _SheetSelezionaCorsoState extends State<_SheetSelezionaCorso> {
                     const SizedBox(height: 6),
                   ],
                   if (anni.isEmpty)
-                    const StudentEmpty('Nessun insegnamento corrisponde alla ricerca'),
+                    StudentEmpty(loc.translate('no_teaching_matches_search')),
                 ],
               ),
             ),
@@ -832,10 +913,25 @@ class _FormAppelloState extends State<_FormAppello> {
         ? TimeOfDay(hour: int.parse(oraStr.split(':')[0]),
             minute: int.parse(oraStr.split(':')[1]))
         : const TimeOfDay(hour: 9, minute: 0);
+    // Il valore di default localizzato si imposta in didChangeDependencies:
+    // AppLocalizations.of(context) non e' disponibile ancora qui (richiede
+    // un InheritedWidget non garantito prima del completamento di initState).
     _descrizioneController =
-        TextEditingController(text: e?['descrizione'] as String? ?? 'Appello di esame');
+        TextEditingController(text: e?['descrizione'] as String? ?? '');
     _noteController = TextEditingController();
     unawaited(_caricaOpzioniAvanzate());
+  }
+
+  bool _descrizioneDiDefaultImpostata = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_descrizioneDiDefaultImpostata && _descrizioneController.text.isEmpty) {
+      _descrizioneController.text =
+          AppLocalizations.of(context).translate('default_exam_description');
+    }
+    _descrizioneDiDefaultImpostata = true;
   }
 
   Future<void> _caricaOpzioniAvanzate() async {
@@ -904,12 +1000,26 @@ class _FormAppelloState extends State<_FormAppello> {
   String _iso(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  static const _giorniSettimana = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
-  static const _mesiAbbr = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu',
-      'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-
-  String _leggibile(DateTime d) =>
-      '${_giorniSettimana[d.weekday - 1]} ${d.day} ${_mesiAbbr[d.month - 1]} ${d.year}';
+  /// Giorno/mese abbreviati in minuscolo (es. "lun 3 giu 2026"): stessi
+  /// valori delle chiavi ALL-CAPS gia' tradotte altrove, solo minuscoli —
+  /// "GEN".toLowerCase() e' "gen" in italiano e "jan" in inglese, quindi
+  /// resta corretto in entrambe le lingue senza una chiave dedicata.
+  String _leggibile(DateTime d) {
+    final loc = AppLocalizations.of(context);
+    const weekdayKeys = [
+      'weekday_abbr_mon', 'weekday_abbr_tue', 'weekday_abbr_wed',
+      'weekday_abbr_thu', 'weekday_abbr_fri', 'weekday_abbr_sat',
+      'weekday_abbr_sun',
+    ];
+    const monthKeys = [
+      'month_abbr_jan', 'month_abbr_feb', 'month_abbr_mar', 'month_abbr_apr',
+      'month_abbr_may', 'month_abbr_jun', 'month_abbr_jul', 'month_abbr_aug',
+      'month_abbr_sep', 'month_abbr_oct', 'month_abbr_nov', 'month_abbr_dec',
+    ];
+    final giorno = loc.translate(weekdayKeys[d.weekday - 1]).toLowerCase();
+    final mese = loc.translate(monthKeys[d.month - 1]).toLowerCase();
+    return '$giorno ${d.day} $mese ${d.year}';
+  }
 
   Future<void> _scegliDataAppello() async {
     final scelta = await showStudentDatePicker(
@@ -919,7 +1029,7 @@ class _FormAppelloState extends State<_FormAppello> {
       lastDate: DateTime.now().add(const Duration(days: 730)),
       selectableDayPredicate: (d) =>
           d.weekday != DateTime.saturday && d.weekday != DateTime.sunday,
-      helpText: 'Data appello (niente weekend)',
+      helpText: AppLocalizations.of(context).translate('exam_date_no_weekend_hint'),
     );
     if (scelta == null) return;
     setState(() {
@@ -934,7 +1044,7 @@ class _FormAppelloState extends State<_FormAppello> {
       initialDate: iniziale,
       firstDate: DateTime.now().subtract(const Duration(days: 365)),
       lastDate: DateTime.now().add(const Duration(days: 730)),
-      helpText: 'Seleziona una data',
+      helpText: AppLocalizations.of(context).translate('select_date_label'),
     );
     if (scelta != null) setState(() => onScelta(scelta));
   }
@@ -990,13 +1100,12 @@ class _FormAppelloState extends State<_FormAppello> {
                     size: 26, color: AppColors.errorColor),
               ),
               const SizedBox(height: 16),
-              Text('Eliminare l\'appello?',
+              Text(AppLocalizations.of(context).translate('delete_exam_confirm_title'),
                   textAlign: TextAlign.center,
                   style: displayStyle(size: 17, weight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text(
-                'L\'appello verrà cancellato da ESSE3. '
-                'L\'operazione non è reversibile.',
+                AppLocalizations.of(context).translate('delete_exam_confirm_message'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 13,
@@ -1017,7 +1126,7 @@ class _FormAppelloState extends State<_FormAppello> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Text('Elimina definitivamente'),
+                  child: Text(AppLocalizations.of(context).translate('delete_permanently_action')),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1032,7 +1141,7 @@ class _FormAppelloState extends State<_FormAppello> {
                         borderRadius: BorderRadius.circular(14)),
                     backgroundColor: AppColors.primaryPaleColor,
                   ),
-                  child: const Text('Annulla',
+                  child: Text(AppLocalizations.of(context).translate('annulla_button'),
                       style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
@@ -1073,7 +1182,10 @@ class _FormAppelloState extends State<_FormAppello> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(_modifica ? 'Modifica appello' : 'Nuovo appello',
+                    child: Text(
+                        _modifica
+                            ? AppLocalizations.of(context).translate('edit_exam_title')
+                            : AppLocalizations.of(context).translate('new_exam_title'),
                         style: displayStyle(size: 18, weight: FontWeight.w800)),
                   ),
                   if (_modifica)
@@ -1095,20 +1207,24 @@ class _FormAppelloState extends State<_FormAppello> {
               const SizedBox(height: 18),
               if (!_modifica) ...[
                 StudentSegmented(
-                  items: const ['Appello', 'Prova parziale'],
+                  items: [
+                    AppLocalizations.of(context).translate('exam_fallback'),
+                    AppLocalizations.of(context).translate('partial_exam_label'),
+                  ],
                   selected: _tipoProva == 'PP' ? 1 : 0,
                   onChanged: (i) => setState(() => _tipoProva = i == 1 ? 'PP' : 'PF'),
                 ),
                 const SizedBox(height: 16),
               ],
-              _etichettaSezione('Quando', Icons.event_rounded),
+              _etichettaSezione(
+                  AppLocalizations.of(context).translate('when_label'), Icons.event_rounded),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: _cardCampo(
                       icon: Icons.calendar_today_rounded,
-                      etichetta: 'Data appello',
+                      etichetta: AppLocalizations.of(context).translate('exam_date_label'),
                       valore: _leggibile(_dataAppello),
                       onTap: _scegliDataAppello,
                     ),
@@ -1117,7 +1233,7 @@ class _FormAppelloState extends State<_FormAppello> {
                   Expanded(
                     child: _cardCampo(
                       icon: Icons.schedule_rounded,
-                      etichetta: 'Ora',
+                      etichetta: AppLocalizations.of(context).translate('time_label'),
                       valore:
                           '${_ora.hour.toString().padLeft(2, '0')}:${_ora.minute.toString().padLeft(2, '0')}',
                       onTap: _scegliOra,
@@ -1126,14 +1242,16 @@ class _FormAppelloState extends State<_FormAppello> {
                 ],
               ),
               const SizedBox(height: 16),
-              _etichettaSezione('Finestra iscrizioni', Icons.how_to_reg_rounded),
+              _etichettaSezione(
+                  AppLocalizations.of(context).translate('registration_window_label'),
+                  Icons.how_to_reg_rounded),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: _cardCampo(
                       icon: Icons.play_circle_outline_rounded,
-                      etichetta: 'Dal',
+                      etichetta: AppLocalizations.of(context).translate('from_label'),
                       valore: _leggibile(_iscrizioniDal),
                       onTap: () =>
                           _scegliData(_iscrizioniDal, (d) => _iscrizioniDal = d),
@@ -1143,7 +1261,7 @@ class _FormAppelloState extends State<_FormAppello> {
                   Expanded(
                     child: _cardCampo(
                       icon: Icons.stop_circle_outlined,
-                      etichetta: 'Al',
+                      etichetta: AppLocalizations.of(context).translate('to_label'),
                       valore: _leggibile(_iscrizioniAl),
                       onTap: () =>
                           _scegliData(_iscrizioniAl, (d) => _iscrizioniAl = d),
@@ -1156,7 +1274,7 @@ class _FormAppelloState extends State<_FormAppello> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(
-                    'Le iscrizioni si aprono oggi e chiudono automaticamente 2 giorni prima dell\'appello (mai di sabato o domenica) — puoi comunque cambiarle a mano.',
+                    AppLocalizations.of(context).translate('registration_window_auto_hint'),
                     style: TextStyle(
                         fontSize: 10.5,
                         height: 1.4,
@@ -1166,11 +1284,14 @@ class _FormAppelloState extends State<_FormAppello> {
                 ),
               ],
               const SizedBox(height: 20),
-              _etichettaSezione('Dettagli', Icons.notes_rounded),
+              _etichettaSezione(
+                  AppLocalizations.of(context).translate('details_label'), Icons.notes_rounded),
               const SizedBox(height: 8),
-              _campoTesto('Descrizione', _descrizioneController),
+              _campoTesto(AppLocalizations.of(context).translate('description_label'),
+                  _descrizioneController),
               const SizedBox(height: 10),
-              _campoTesto('Note (facoltativo)', _noteController),
+              _campoTesto(AppLocalizations.of(context).translate('notes_optional_label'),
+                  _noteController),
               const SizedBox(height: 16),
               _sezioneAvanzate(),
               const SizedBox(height: 22),
@@ -1186,7 +1307,9 @@ class _FormAppelloState extends State<_FormAppello> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                   ),
-                  child: Text(_modifica ? 'Salva modifiche' : 'Crea appello'),
+                  child: Text(_modifica
+                      ? AppLocalizations.of(context).translate('save_changes_action')
+                      : AppLocalizations.of(context).translate('create_exam_action')),
                 ),
               ),
             ],
@@ -1300,7 +1423,7 @@ class _FormAppelloState extends State<_FormAppello> {
                   Icon(Icons.tune_rounded, size: 16, color: AppColors.inkFaint),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text('Opzioni avanzate',
+                    child: Text(AppLocalizations.of(context).translate('advanced_options_label'),
                         style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
@@ -1333,7 +1456,7 @@ class _FormAppelloState extends State<_FormAppello> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text('Riservato al docente',
+                        child: Text(AppLocalizations.of(context).translate('reserved_for_teacher_label'),
                             style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
@@ -1349,7 +1472,7 @@ class _FormAppelloState extends State<_FormAppello> {
                   if (_opzioniTipoEsame.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     _dropdownAvanzato(
-                      etichetta: 'Tipo esame',
+                      etichetta: AppLocalizations.of(context).translate('exam_type_label'),
                       valore: _tipoEsame,
                       opzioni: _opzioniTipoEsame,
                       onChanged: (v) => setState(() => _tipoEsame = v),
@@ -1358,7 +1481,7 @@ class _FormAppelloState extends State<_FormAppello> {
                   if (_opzioniPartizionamento.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     _dropdownAvanzato(
-                      etichetta: 'Partizionamento',
+                      etichetta: AppLocalizations.of(context).translate('partitioning_label'),
                       valore: _partizionamento,
                       opzioni: _opzioniPartizionamento,
                       onChanged: (v) => setState(() => _partizionamento = v),
@@ -1367,7 +1490,7 @@ class _FormAppelloState extends State<_FormAppello> {
                   if (!_caricandoAvanzate && !haOpzioni) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Nessuna suddivisione o partizionamento disponibile per questo insegnamento.',
+                      AppLocalizations.of(context).translate('no_partitioning_available'),
                       style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
@@ -1423,4 +1546,316 @@ class _FormAppelloState extends State<_FormAppello> {
           ),
         ],
       );
+}
+
+/// Elenco degli studenti iscritti a un appello: matricola, nominativo,
+/// anno di frequenza, CFU ed esito eventuale.
+class _PaginaIscritti extends StatefulWidget {
+  final ProfessorExamSessionsService service;
+  final String userId;
+  final String password;
+  final int appId;
+  final int cdsId;
+  final int adId;
+  final int aaId;
+  final String descrizione;
+
+  const _PaginaIscritti({
+    required this.service,
+    required this.userId,
+    required this.password,
+    required this.appId,
+    required this.cdsId,
+    required this.adId,
+    required this.aaId,
+    required this.descrizione,
+  });
+
+  @override
+  State<_PaginaIscritti> createState() => _PaginaIscrittiState();
+}
+
+class _PaginaIscrittiState extends State<_PaginaIscritti> {
+  bool _caricamento = true;
+  String? _errore;
+  List<Map<String, dynamic>> _studenti = [];
+  String? _dateAppello;
+  bool _esportazione = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _carica());
+  }
+
+  Future<void> _carica() async {
+    setState(() {
+      _caricamento = true;
+      _errore = null;
+    });
+    final result = await widget.service.enrollments(
+      userId: widget.userId,
+      password: widget.password,
+      appId: widget.appId,
+      cdsId: widget.cdsId,
+      adId: widget.adId,
+      aaId: widget.aaId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _caricamento = false;
+      if (result.isSuccess) {
+        _studenti = (result.data!['items'] as List<dynamic>? ?? [])
+            .cast<Map<String, dynamic>>();
+        _dateAppello = result.data!['dateAppello'] as String?;
+      } else {
+        _errore = result.errorMessage;
+      }
+    });
+  }
+
+  /// Scarica il PDF ufficiale (stessa intestazione Ateneo delle stampe
+  /// ESSE3) e apre il foglio di condivisione del sistema: da lì il docente
+  /// può salvarlo, stamparlo o inviarlo, esattamente come farebbe da
+  /// ESSE3 stesso — non è un documento ricostruito lato app.
+  Future<void> _esportaPdf() async {
+    setState(() => _esportazione = true);
+    final result = await widget.service.enrollmentsPdf(
+      userId: widget.userId,
+      password: widget.password,
+      appId: widget.appId,
+      cdsId: widget.cdsId,
+      adId: widget.adId,
+      aaId: widget.aaId,
+    );
+    if (!mounted) return;
+    setState(() => _esportazione = false);
+    if (!result.isSuccess) {
+      showStudentToast(context,
+          result.errorMessage ?? AppLocalizations.of(context).translate('export_error'),
+          icon: Icons.error_outline_rounded, warning: true);
+      return;
+    }
+    final cartella = await getTemporaryDirectory();
+    final file = File('${cartella.path}/iscritti_appello_${widget.appId}.pdf');
+    await file.writeAsBytes(result.data!);
+    if (!mounted) return;
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(file.path)],
+      subject:
+          '${AppLocalizations.of(context).translate('enrolled_students_share_subject_prefix')} ${widget.descrizione}',
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) => StudentFrame(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            StudentHero(
+              eyebrow: AppLocalizations.of(context).translate('teacher_services_label'),
+              title: AppLocalizations.of(context).translate('enrolled_list_title'),
+              bottomSpace: 28,
+            ),
+            StudentDock(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryPaleColor,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(Icons.groups_rounded,
+                        size: 18, color: AppColors.primaryDarkColor),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.descrizione,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: displayStyle(size: 14, weight: FontWeight.w700)),
+                        if (_dateAppello != null)
+                          Text(_dateAppello!,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.inkFaint)),
+                      ],
+                    ),
+                  ),
+                  if (!_caricamento && _errore == null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryDarkColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text('${_studenti.length}',
+                          style: displayStyle(
+                              size: 13, weight: FontWeight.w800, color: Colors.white)),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _carica,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_caricamento)
+                          const SizedBox(height: 240, child: StudentLoading())
+                        else if (_errore != null)
+                          StudentErrorState(_errore!, onRetry: _carica)
+                        else if (_studenti.isEmpty)
+                          StudentEmpty(
+                              AppLocalizations.of(context).translate('no_enrolled_students'),
+                              icon: Icons.people_outline_rounded)
+                        else ...[
+                          StudentCard(
+                            padding: EdgeInsets.zero,
+                            child: Column(
+                              children: [
+                                _intestazioneTabella(),
+                                for (var i = 0; i < _studenti.length; i++)
+                                  _rigaStudente(_studenti[i], i + 1,
+                                      divider: i < _studenti.length - 1),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _esportazione ? null : _esportaPdf,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primaryDarkColor,
+                                side: BorderSide(color: AppColors.primaryDarkColor),
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16)),
+                              ),
+                              icon: _esportazione
+                                  ? SizedBox(
+                                      width: 16, height: 16,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.primaryDarkColor))
+                                  : const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                              label: Text(_esportazione
+                                  ? AppLocalizations.of(context)
+                                      .translate('preparing_pdf_label')
+                                  : AppLocalizations.of(context)
+                                      .translate('export_official_pdf_action')),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            AppLocalizations.of(context).translate('official_pdf_hint'),
+                            style: TextStyle(
+                                fontSize: 10, height: 1.3, color: AppColors.inkFaint),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _intestazioneTabella() => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+        child: Row(
+          children: [
+            SizedBox(
+                width: 22,
+                child: Text('#',
+                    style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.inkFaint))),
+            Expanded(
+              child: Text(
+                  AppLocalizations.of(context).translate('student_column_label'),
+                  style: TextStyle(
+                      fontSize: 9.5,
+                      letterSpacing: 0.6,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.inkFaint)),
+            ),
+            Text(AppLocalizations.of(context).translate('outcome_column_label'),
+                style: TextStyle(
+                    fontSize: 9.5,
+                    letterSpacing: 0.6,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.inkFaint)),
+          ],
+        ),
+      );
+
+  Widget _rigaStudente(Map<String, dynamic> s, int numero, {bool divider = true}) {
+    final nominativo = (s['nominativo'] as String? ?? '').trim();
+    final esito = (s['esito'] as String? ?? '').trim();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        border: divider
+            ? Border(bottom: BorderSide(color: AppColors.lineColor))
+            : null,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 22,
+            child: Text('$numero',
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkFaint)),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(toCamelCase(nominativo),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: displayStyle(size: 13, weight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                    '${s['matricola'] ?? ''} · ${s['annoFrequenza'] ?? ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.inkSoft)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (esito.isNotEmpty)
+            StudentPill(esito, green: true)
+          else
+            Text('—', style: TextStyle(color: AppColors.inkFaint)),
+        ],
+      ),
+    );
+  }
 }

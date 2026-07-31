@@ -1,12 +1,12 @@
 {
-    "name": "appuniparthenope",
-    "short_name": "appuniparthenope",
+    "name": "Uniparthenope",
+    "short_name": "Uniparthenope",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#1B4D72",
+    "theme_color": "#1B4D72",
+    "description": "Servizi digitali dell'Università degli Studi di Napoli Parthenope: carriera, esami, appelli, aule e servizi di ateneo.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

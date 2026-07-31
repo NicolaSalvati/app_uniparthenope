@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -40,7 +41,7 @@ class PersonalCardUser extends StatelessWidget {
           child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Text('BUONASERA,',style:TextStyle(fontSize:9,letterSpacing:1.5,fontWeight:FontWeight.w800,color:AppColors.primaryMidColor)),
+                Text(AppLocalizations.of(context).translate('home_greeting_evening').toUpperCase(),style:TextStyle(fontSize:9,letterSpacing:1.5,fontWeight:FontWeight.w800,color:AppColors.primaryMidColor)),
                 const SizedBox(height:4),
                 Text('$firstName $lastName',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontFamily:'serif',fontSize:24,fontWeight:FontWeight.w700,color:Colors.white)),
               ])),
@@ -48,7 +49,7 @@ class PersonalCardUser extends StatelessWidget {
             ]),
             const Spacer(),
             Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.13),borderRadius:BorderRadius.circular(18),border:Border.all(color:Colors.white.withValues(alpha:.18))),child:Row(children:[
-              Expanded(child:Text('${identificativoLabel ?? 'Matricola'} ${id ?? ''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:Colors.white))),
+              Expanded(child:Text('${identificativoLabel ?? AppLocalizations.of(context).translate('home_id_label')} ${id ?? ''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:Colors.white))),
               const Icon(Icons.chevron_right_rounded,color:Colors.white,size:18),
             ])),
           ]),

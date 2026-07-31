@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
@@ -19,12 +20,12 @@ class BottomNavBarPTAComponent extends StatelessWidget {
     final items = [
       {
         'icon': Icons.home_rounded,
-        'label': 'Home',
+        'label': AppLocalizations.of(context).translate('nav_home'),
         'color': AppColors.primaryColor
       },
       {
         'icon': Icons.logout_rounded,
-        'label': 'Logout',
+        'label': AppLocalizations.of(context).translate('logout'),
         'color': AppColors.errorColor
       },
     ];

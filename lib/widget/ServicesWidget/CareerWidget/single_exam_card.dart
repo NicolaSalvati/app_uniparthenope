@@ -59,7 +59,7 @@ class SingleExamCard extends StatelessWidget {
                             'assets/icon/coccarda.svg', // Percorso dell'icona SVG
                             width: 50, // Larghezza dell'icona
                             height: 50, // Altezza dell'icona
-                            colorFilter: const ColorFilter.mode(
+                            colorFilter: ColorFilter.mode(
                               AppColors.successColor,
                               BlendMode.srcIn,
                             ),
@@ -90,7 +90,7 @@ class SingleExamCard extends StatelessWidget {
                   children: [
                     Text(
                       titleExam.split(' CFU')[0],
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.backgroundColor,
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -133,7 +133,7 @@ class SingleExamCard extends StatelessWidget {
                   child: Text(
                     '$cfuExam\nCFU',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Poppins',
                       fontStyle: FontStyle.italic,
                       fontWeight: FontWeight.w800,

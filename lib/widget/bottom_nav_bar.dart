@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
@@ -16,13 +17,28 @@ class BottomNavBarComponent extends StatelessWidget {
 
   static const double barHeight = 88;
 
-  static const _items = <_StudentNavItem>[
-    _StudentNavItem(Icons.home_rounded, 'Home'),
-    _StudentNavItem(Icons.calendar_month_outlined, 'Appelli'),
-    _StudentNavItem(Icons.school_outlined, 'Libretto'),
-    _StudentNavItem(Icons.contact_page_outlined, 'Tessera'),
-    _StudentNavItem(Icons.menu_rounded, 'Menu'),
+  static const _icons = [
+    Icons.home_rounded,
+    Icons.calendar_month_outlined,
+    Icons.school_outlined,
+    Icons.contact_page_outlined,
+    Icons.menu_rounded,
   ];
+  static const _labelKeys = [
+    'nav_home',
+    'nav_exams',
+    'nav_transcript',
+    'nav_card',
+    'nav_menu',
+  ];
+
+  List<_StudentNavItem> _items(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return List.generate(
+      _icons.length,
+      (i) => _StudentNavItem(_icons[i], loc.translate(_labelKeys[i])),
+    );
+  }
 
   /// Rotte associate a ciascuna tab (le stesse di [_open]): usate per capire
   /// quale icona evidenziare guardando la rotta VERA in cui ci si trova,
@@ -55,9 +71,14 @@ class BottomNavBarComponent extends StatelessWidget {
           // aggiunge la luce; un bordo quasi invisibile chiude il "blocco di
           // vetro" invece di un contorno bianco pieno.
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .30),
+            // Vetro chiaro in light, vetro scuro in dark: un vetro *bianco*
+            // sopra contenuto scuro schiarisce tutto e affossa il contrasto
+            // di icone/etichette inattive (grigio chiaro su vetro chiaro).
+            color: (AppTheme.isDark ? Colors.black : Colors.white)
+                .withValues(alpha: .30),
             borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: Colors.white.withValues(alpha: .45)),
+            border: Border.all(
+                color: Colors.white.withValues(alpha: AppTheme.isDark ? .14 : .45)),
             boxShadow: [
               BoxShadow(
                 color: AppColors.primaryDarkColor.withValues(alpha: .18),
@@ -68,9 +89,9 @@ class BottomNavBarComponent extends StatelessWidget {
             ],
           ),
           child: Row(
-            children: List.generate(_items.length, (index) {
+            children: List.generate(_items(context).length, (index) {
               final selected = indiceAttivo == index;
-              final item = _items[index];
+              final item = _items(context)[index];
               return Expanded(
                 child: Semantics(
                   button: true,
@@ -89,7 +110,7 @@ class BottomNavBarComponent extends StatelessWidget {
                           height: 42,
                           decoration: BoxDecoration(
                             gradient: selected
-                                ? const LinearGradient(
+                                ? LinearGradient(
                                     begin: Alignment(-0.4, -1),
                                     end: Alignment(0.4, 1),
                                     colors: [
@@ -192,6 +213,7 @@ void studentBackToMenu(BuildContext context) {
 void showStudentMenu(BuildContext context) {
   {
     final pageContext = context;
+    final loc = AppLocalizations.of(context);
     final auth = context.read<AuthProvider>();
     final user = auth.authenticatedUser?.user;
     final career = auth.selectedCareer;
@@ -210,7 +232,7 @@ void showStudentMenu(BuildContext context) {
         child: Container(
           // Pannello piu' piccolo e con tutto il contenuto piu' in basso.
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.canvasColor,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
@@ -257,7 +279,9 @@ void showStudentMenu(BuildContext context) {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                fullName.isEmpty ? 'Studente' : fullName,
+                                fullName.isEmpty
+                                    ? loc.translate('home_student_fallback')
+                                    : fullName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: displayStyle(
@@ -268,7 +292,7 @@ void showStudentMenu(BuildContext context) {
                                 '$matricola${course.isEmpty ? '' : ' · $course'}',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   height: 1.3,
                                   color: AppColors.inkSoft,
@@ -287,47 +311,50 @@ void showStudentMenu(BuildContext context) {
                                   '/careerSelector',
                                   ModalRoute.withName('/homePage'));
                             },
-                            child: const StudentPill('Cambia'),
+                            child: StudentPill(loc.translate('menu_change')),
                           ),
                       ],
                     ),
                   ),
-                  const _MenuLabel('CARRIERA'),
+                  _MenuLabel(loc.translate('menu_career_section')),
                   _MenuGroup(children: [
                     // Voce piu' richiesta di questo gruppo: in cima, subito
                     // dopo l'eventuale cambio carriera.
-                    _MenuEntry(
-                        Icons.person_outline_rounded, 'Profilo personale', () {
+                    _MenuEntry(Icons.person_outline_rounded,
+                        loc.translate('menu_personal_profile'), () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamedAndRemoveUntil(pageContext,
                           '/profileStudent', ModalRoute.withName('/homePage'));
                     }),
                     if (careers.length > 1)
-                      _MenuEntry(Icons.school_outlined, 'Cambia carriera', () {
+                      _MenuEntry(Icons.school_outlined,
+                          loc.translate('menu_change_career'), () {
                         Navigator.pop(sheetContext);
                         Navigator.pushNamedAndRemoveUntil(
                             pageContext,
                             '/careerSelector',
                             ModalRoute.withName('/homePage'));
                       }),
-                    _MenuEntry(Icons.badge_outlined, 'Student Card', () {
+                    _MenuEntry(
+                        Icons.badge_outlined, loc.translate('menu_student_card'), () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamedAndRemoveUntil(pageContext,
                           '/qrCodePage', ModalRoute.withName('/homePage'));
                     }),
-                    _MenuEntry(Icons.menu_book_outlined, 'Piano dei corsi', () {
+                    _MenuEntry(Icons.menu_book_outlined,
+                        loc.translate('menu_course_plan'), () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamedAndRemoveUntil(pageContext,
                           '/courseStudent', ModalRoute.withName('/homePage'));
                     }),
                     // Icona tasse nello stesso blu delle altre voci.
-                    _MenuEntry(Icons.euro_rounded, 'Tasse e contributi', () {
+                    _MenuEntry(Icons.euro_rounded, loc.translate('menu_fees'), () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamedAndRemoveUntil(pageContext,
                           '/feesStudent', ModalRoute.withName('/homePage'));
                     }),
-                    _MenuEntry(Icons.calendar_month_outlined, 'Prenotazioni',
-                        () {
+                    _MenuEntry(Icons.calendar_month_outlined,
+                        loc.translate('menu_reservations'), () {
                       Navigator.pop(sheetContext);
                       // Porta alla bacheca appelli nuova, scheda "Prenotati"
                       // — non alla vecchia pagina dedicata. pushAndRemoveUntil
@@ -343,20 +370,22 @@ void showStudentMenu(BuildContext context) {
                       );
                     }),
                   ]),
-                  const _MenuLabel('ATENEO E APP'),
+                  _MenuLabel(loc.translate('menu_university_section')),
                   _MenuGroup(children: [
-                    _MenuEntry(Icons.location_on_outlined, 'Sedi e servizi',
-                        () {
+                    _MenuEntry(Icons.location_on_outlined,
+                        loc.translate('menu_campus_services'), () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamedAndRemoveUntil(pageContext,
                           '/campusServices', ModalRoute.withName('/homePage'));
                     }),
-                    _MenuEntry(Icons.cloud_outlined, 'Meteo Parthenope', () {
+                    _MenuEntry(Icons.cloud_outlined, loc.translate('menu_weather'),
+                        () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamedAndRemoveUntil(pageContext,
                           '/watherPage', ModalRoute.withName('/homePage'));
                     }),
-                    _MenuEntry(Icons.info_outline_rounded, 'Informazioni', () {
+                    _MenuEntry(Icons.info_outline_rounded,
+                        loc.translate('menu_info'), () {
                       Navigator.pop(sheetContext);
                       Navigator.pushNamedAndRemoveUntil(pageContext,
                           '/infoAppPage', ModalRoute.withName('/homePage'));
@@ -383,8 +412,8 @@ void showStudentMenu(BuildContext context) {
                         );
                       },
                       icon: const Icon(Icons.logout_rounded, size: 17),
-                      label: const Text("Esci dall'account",
-                          style: TextStyle(
+                      label: Text(loc.translate('menu_logout'),
+                          style: const TextStyle(
                               fontSize: 13, fontWeight: FontWeight.w800)),
                     ),
                   ),
@@ -413,7 +442,7 @@ class _MenuLabel extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
         child: Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
             letterSpacing: 1.2,
             fontWeight: FontWeight.w800,
@@ -435,8 +464,7 @@ class _MenuEntry extends StatelessWidget {
   final IconData icon;
   final String title;
   final VoidCallback onTap;
-  final bool green;
-  const _MenuEntry(this.icon, this.title, this.onTap, {this.green = false});
+  const _MenuEntry(this.icon, this.title, this.onTap);
 
   @override
   Widget build(BuildContext context) => StudentRow(
@@ -447,15 +475,13 @@ class _MenuEntry extends StatelessWidget {
           height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: green ? AppColors.greenPale : AppColors.primaryPaleColor,
+            color: AppColors.primaryPaleColor,
             borderRadius: BorderRadius.circular(9),
           ),
-          child: Icon(icon,
-              size: 16,
-              color: green ? AppColors.greenColor : AppColors.primaryDarkColor),
+          child: Icon(icon, size: 16, color: AppColors.primaryDarkColor),
         ),
         title: title,
-        trailing: const Icon(Icons.chevron_right_rounded,
+        trailing: Icon(Icons.chevron_right_rounded,
             size: 17, color: AppColors.inkFaint),
       );
 }

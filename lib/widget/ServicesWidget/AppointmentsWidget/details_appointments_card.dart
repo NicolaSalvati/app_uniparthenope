@@ -73,7 +73,7 @@ class DetailsAppointmentCard extends StatelessWidget {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(22),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: AppColors.blueGradient,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(28),
@@ -230,7 +230,7 @@ class _DetailLine extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.primaryDarkColor,
                 fontWeight: FontWeight.w600,
                 height: 1.3,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app_localizations.dart';
+import '../main.dart';
 import '../theme/redesign_colors.dart';
 import '../theme/redesign_text.dart';
 
@@ -108,7 +110,9 @@ class UniversityServicesPage extends StatelessWidget {
                             shape: BoxShape.circle,
                             border: Border.all(color: RColors.gold, width: 1.5),
                           ),
-                          child: Image.asset('assets/logo.png'),
+                          child: Image.asset(AppTheme.isDark
+                              ? 'assets/logoWhite.png'
+                              : 'assets/logo.png'),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -116,11 +120,14 @@ class UniversityServicesPage extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Università degli Studi\ndi Napoli "Parthenope"',
+                                AppLocalizations.of(context).translate(
+                                    'university_full_name_multiline'),
                                 style: RText.fraunces(size: 16, height: 1.25),
                               ),
                               const SizedBox(height: 2),
-                              Text('Ateneo pubblico · dal 1919',
+                              Text(
+                                  AppLocalizations.of(context).translate(
+                                      'public_university_since'),
                                   style: RText.sans(
                                       size: 10.5,
                                       weight: FontWeight.w600,
@@ -141,34 +148,46 @@ class UniversityServicesPage extends StatelessWidget {
                         style: RText.sans(
                             size: 11.5, color: RColors.inkSoft, height: 1.55),
                         children: [
-                          const TextSpan(text: 'Dal '),
+                          TextSpan(
+                              text: AppLocalizations.of(context)
+                                  .translate('since_word')),
                           TextSpan(
                               text: '1919',
                               style: RText.sans(
                                   size: 11.5,
                                   weight: FontWeight.w700,
                                   color: RColors.ink)),
-                          const TextSpan(
-                              text:
-                                  ' il nostro Ateneo accompagna le nuove generazioni verso il successo. Con oltre '),
                           TextSpan(
-                              text: '15.000 studenti',
+                              text: AppLocalizations.of(context)
+                                  .translate('uni_history_lead_text')),
+                          TextSpan(
+                              text: AppLocalizations.of(context)
+                                  .translate('stat_students_15000'),
                               style: RText.sans(
                                   size: 11.5,
                                   weight: FontWeight.w700,
                                   color: RColors.ink)),
-                          const TextSpan(
-                              text:
-                                  ', offriamo una formazione solida e flessibile, con respiro internazionale.'),
+                          TextSpan(
+                              text: AppLocalizations.of(context)
+                                  .translate('uni_history_trail_text')),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
                     Row(
-                      children: const [
-                        _StatCol(n: '1919', l: 'FONDAZIONE'),
-                        _StatCol(n: '100+', l: 'ANNI DI STORIA'),
-                        _StatCol(n: '6', l: 'SEDI'),
+                      children: [
+                        _StatCol(
+                            n: '1919',
+                            l: AppLocalizations.of(context)
+                                .translate('stat_foundation_label')),
+                        _StatCol(
+                            n: '100+',
+                            l: AppLocalizations.of(context)
+                                .translate('stat_years_history_label')),
+                        _StatCol(
+                            n: '6',
+                            l: AppLocalizations.of(context)
+                                .translate('stat_locations_label')),
                       ],
                     ),
                   ],
@@ -176,7 +195,10 @@ class UniversityServicesPage extends StatelessWidget {
               ),
             ),
 
-            const _SectionEyebrowTitle(eyebrow: 'Le Sedi', title: 'I nostri campus'),
+            _SectionEyebrowTitle(
+                eyebrow: AppLocalizations.of(context)
+                    .translate('campuses_eyebrow'),
+                title: AppLocalizations.of(context).translate('our_uni_label')),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: GridView.builder(
@@ -199,8 +221,11 @@ class UniversityServicesPage extends StatelessWidget {
               ),
             ),
 
-            const _SectionEyebrowTitle(
-                eyebrow: 'Contatti', title: 'Siamo a tua disposizione'),
+            _SectionEyebrowTitle(
+                eyebrow:
+                    AppLocalizations.of(context).translate('contacts_eyebrow'),
+                title: AppLocalizations.of(context)
+                    .translate('contacts_title')),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Container(
@@ -275,7 +300,7 @@ class UniversityServicesPage extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 20),
               margin: const EdgeInsets.only(top: 12),
-              decoration: const BoxDecoration(gradient: RColors.heroGradient),
+              decoration: BoxDecoration(gradient: RColors.heroGradient),
               child: Column(
                 children: [
                   Container(
@@ -290,7 +315,9 @@ class UniversityServicesPage extends StatelessWidget {
                     child: Image.asset('assets/logoWhite.png'),
                   ),
                   const SizedBox(height: 10),
-                  Text('Università degli Studi di Napoli "Parthenope"',
+                  Text(
+                      AppLocalizations.of(context)
+                          .translate('university_full_name'),
                       textAlign: TextAlign.center,
                       style: RText.sans(
                           size: 11.5, weight: FontWeight.w600, color: Colors.white)),
@@ -325,7 +352,7 @@ class _CircleBackButton extends StatelessWidget {
           color: Colors.white.withValues(alpha: 0.9),
           boxShadow: RColors.shadow,
         ),
-        child: const Icon(Icons.arrow_back_ios_new_rounded,
+        child: Icon(Icons.arrow_back_ios_new_rounded,
             size: 15, color: RColors.azzurroDeep),
       ),
     );
@@ -437,9 +464,9 @@ class _CampusCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.place_outlined, size: 12, color: RColors.azzurroDeep),
+                Icon(Icons.place_outlined, size: 12, color: RColors.azzurroDeep),
                 const SizedBox(width: 3),
-                Text('Maps',
+                Text(AppLocalizations.of(context).translate('maps_label'),
                     style: RText.sans(
                         size: 10.5,
                         weight: FontWeight.w700,
@@ -470,7 +497,7 @@ class _ContactRow extends StatelessWidget {
         decoration: BoxDecoration(
           border: last
               ? null
-              : const Border(bottom: BorderSide(color: RColors.line)),
+              : Border(bottom: BorderSide(color: RColors.line)),
         ),
         child: Row(
           children: [
@@ -481,7 +508,7 @@ class _ContactRow extends StatelessWidget {
                 color: RColors.azzurroPale,
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: Icon(icon, size: 15, color: RColors.azzurroDeep),
+              child: Icon(icon, size: 15, color: RColors.azzurro),
             ),
             const SizedBox(width: 12),
             Text(text,

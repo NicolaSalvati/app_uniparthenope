@@ -34,7 +34,7 @@ class RHeroHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: padding,
-      decoration: const BoxDecoration(gradient: RColors.heroGradient),
+      decoration: BoxDecoration(gradient: RColors.heroGradient),
       child: Stack(
         children: [
           const Positioned(

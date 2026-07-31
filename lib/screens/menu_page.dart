@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_localizations.dart';
 import '../app_routes.dart';
 import '../theme/redesign_colors.dart';
 import '../theme/redesign_text.dart';
@@ -22,55 +23,71 @@ class MenuPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const RHeroHeader(eyebrow: 'Area studente', title: 'Menu'),
+            RHeroHeader(
+                eyebrow: AppLocalizations.of(context)
+                    .translate('menu_eyebrow_student_area'),
+                title: AppLocalizations.of(context).translate('menu')),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _SectionLabel('Il tuo percorso'),
+                  _SectionLabel(AppLocalizations.of(context)
+                      .translate('menu_section_your_path')),
                   _MenuItem(
                     icon: Icons.menu_book_rounded,
-                    label: 'Piano di studi',
-                    subtitle: 'I corsi per anno accademico',
+                    label: AppLocalizations.of(context)
+                        .translate('menu_course_plan'),
+                    subtitle: AppLocalizations.of(context)
+                        .translate('menu_course_plan_subtitle'),
                     onTap: () => Navigator.pushNamed(
                         context, AppRoutes.courseStudent),
                   ),
                   _MenuItem(
                     icon: Icons.receipt_long_rounded,
-                    label: 'Tasse',
-                    subtitle: 'Pagamenti e scadenze',
+                    label: AppLocalizations.of(context).translate('fees'),
+                    subtitle: AppLocalizations.of(context)
+                        .translate('fees_subtitle_payments_deadlines'),
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.feesStudent),
                   ),
                   const SizedBox(height: 22),
-                  const _SectionLabel('Account'),
+                  _SectionLabel(AppLocalizations.of(context)
+                      .translate('account_section_label')),
                   _MenuItem(
                     icon: Icons.person_outline_rounded,
-                    label: 'Il tuo profilo',
-                    subtitle: 'Dati personali e accademici',
+                    label: AppLocalizations.of(context)
+                        .translate('menu_personal_profile'),
+                    subtitle: AppLocalizations.of(context)
+                        .translate('personal_profile_subtitle'),
                     onTap: () => Navigator.pushNamed(
                         context, AppRoutes.profileStudent),
                   ),
                   _MenuItem(
                     icon: Icons.apartment_outlined,
-                    label: 'Sedi e Servizi',
-                    subtitle: 'Campus, contatti, informazioni sull\'Ateneo',
+                    label: AppLocalizations.of(context)
+                        .translate('menu_campus_services'),
+                    subtitle: AppLocalizations.of(context)
+                        .translate('campus_services_subtitle'),
                     onTap: () => Navigator.pushNamed(
                         context, AppRoutes.campusServices),
                   ),
                   _MenuItem(
                     icon: Icons.info_outline_rounded,
-                    label: 'Informazioni App',
-                    subtitle: 'Versione e note di rilascio',
+                    label:
+                        AppLocalizations.of(context).translate('info_app'),
+                    subtitle: AppLocalizations.of(context)
+                        .translate('info_app_subtitle'),
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.infoAppPage),
                   ),
                   const SizedBox(height: 22),
                   _MenuItem(
                     icon: Icons.logout_rounded,
-                    label: 'Esci',
-                    subtitle: 'Termina la sessione corrente',
+                    label:
+                        AppLocalizations.of(context).translate('menu_logout'),
+                    subtitle: AppLocalizations.of(context)
+                        .translate('logout_subtitle'),
                     danger: true,
                     onTap: () => showDialog(
                       context: context,

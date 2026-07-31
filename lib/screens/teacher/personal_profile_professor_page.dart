@@ -177,7 +177,7 @@ class _PersonalProfileProfessorPageState
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.white,
+                    color: AppColors.canvasColor,
                     border:
                         Border.all(color: AppColors.primaryPaleColor, width: 3),
                     boxShadow: studentShadowSm,
@@ -205,7 +205,7 @@ class _PersonalProfileProfessorPageState
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'ID DOCENTE',
                         style: TextStyle(
                           fontSize: 9,
@@ -235,8 +235,8 @@ class _PersonalProfileProfessorPageState
                       color: AppColors.primaryPaleColor,
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: const Icon(Icons.qr_code_2_rounded,
-                        size: 24, color: AppColors.primaryDarkColor),
+                    child: Icon(Icons.qr_code_2_rounded,
+                        size: 24, color: AppColors.primaryColor),
                   ),
                 ),
               ],
@@ -301,7 +301,7 @@ class _PersonalProfileProfessorPageState
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.canvasColor,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.lineColor),
             boxShadow: studentShadowSm,
@@ -314,7 +314,7 @@ class _PersonalProfileProfessorPageState
                 etichetta,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   color: AppColors.inkSoft,
@@ -331,7 +331,7 @@ class _PersonalProfileProfessorPageState
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.canvasColor,
           borderRadius: BorderRadius.circular(22),
           border: Border.all(color: AppColors.lineColor),
           boxShadow: studentShadowSm,
@@ -347,7 +347,7 @@ class _PersonalProfileProfessorPageState
                 color: AppColors.primaryPaleColor,
                 borderRadius: BorderRadius.circular(13),
               ),
-              child: Icon(icona, size: 20, color: AppColors.primaryDarkColor),
+              child: Icon(icona, size: 20, color: AppColors.primaryColor),
             ),
             const SizedBox(height: 16),
             Row(
@@ -357,7 +357,7 @@ class _PersonalProfileProfessorPageState
                     etichetta.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 9.5,
                       letterSpacing: 1.2,
                       fontWeight: FontWeight.w800,
@@ -377,7 +377,7 @@ class _PersonalProfileProfessorPageState
               style: displayStyle(
                 size: 16,
                 weight: FontWeight.w700,
-                color: AppColors.primaryDarkColor,
+                color: AppColors.inkColor,
                 height: 1.3,
               ),
             ),
