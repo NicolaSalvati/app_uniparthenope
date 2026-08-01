@@ -143,7 +143,33 @@ class ApiService {
   }
   */
 
-  Future<String> userProfileImage(User user, BuildContext context) async {
+  /// Percorso dell'immagine di profilo gia' scaricata in precedenza.
+  ///
+  /// La foto tessera non cambia praticamente mai: se il file e' gia' sul
+  /// dispositivo lo mostriamo subito, senza aspettare la rete. Serve a
+  /// evitare che l'avatar blocchi il primo frame utile dell'app.
+  Future<String?> cachedProfileImagePath(User user) async {
+    if (kIsWeb) return null;
+    try {
+      final dir = await _resolveWritableDir();
+      final file = File('${dir.path}/profile_image_${user.userId}.jpg');
+      if (await file.exists() && await file.length() > 0) {
+        return file.path;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Oltre questo tempo l'immagine non vale piu' l'attesa: esse3 a volte
+  /// impiega 7-8 s (o va in read timeout lato proxy) per una foto che non
+  /// serve a mostrare la Home.
+  static const Duration _imageTimeout = Duration(seconds: 6);
+
+  Future<String> userProfileImage(
+    User user,
+    BuildContext context, {
+    String? passwordOverride,
+  }) async {
     // RIMOSSO: Non servono permessi per scaricare l'immagine via HTTP
     // if (Platform.isAndroid || Platform.isIOS) {
     //   await requestPermissions();
@@ -153,7 +179,10 @@ class ApiService {
       final String role = user.grpDes.toString();
       final String persId = user.persId.toString();
       final String idAb = user.idAb.toString();
-      final String password =
+      // Con passwordOverride NON tocchiamo il context: cosi' la richiesta
+      // puo' continuare in background anche se la pagina che l'ha avviata
+      // (es. il login) e' gia' stata sostituita.
+      final String password = passwordOverride ??
           Provider.of<AuthProvider>(context, listen: false).password!;
 
       String url;
@@ -176,6 +205,10 @@ class ApiService {
               'Basic ${base64Encode(utf8.encode("${user.userId}:$password"))}',
           'Content-Type': 'image/jpg',
         },
+      ).timeout(
+        _imageTimeout,
+        onTimeout: () => throw Exception(
+            'IMG API timeout dopo ${_imageTimeout.inSeconds}s'),
       );
 
       AppLogger.info(

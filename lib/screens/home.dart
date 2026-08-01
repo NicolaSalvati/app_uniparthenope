@@ -13,6 +13,7 @@ import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
 import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
 import 'package:appuniparthenope/screens/student/lista_appelli_page.dart';
 import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
+import 'package:appuniparthenope/widget/student_shell.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -253,8 +254,11 @@ class _HomePageState extends State<HomePage> {
                                 icon: Icons.contact_page_outlined,
                                 label: AppLocalizations.of(context)
                                     .translate('qa_card'),
+                                // Tessera e Appelli sono tab della shell:
+                                // si accende la tab, non si apre una copia
+                                // della schermata sopra la Home.
                                 onTap: () =>
-                                    Navigator.pushNamed(context, '/qrCodePage'),
+                                    apriTabStudente(context, '/qrCodePage'),
                               ),
                             ),
                             const SizedBox(width: 9),
@@ -263,7 +267,7 @@ class _HomePageState extends State<HomePage> {
                                 icon: Icons.calendar_today_outlined,
                                 label: AppLocalizations.of(context)
                                     .translate('qa_exams'),
-                                onTap: () => Navigator.pushNamed(
+                                onTap: () => apriTabStudente(
                                     context, '/listaAppelliStudent'),
                               ),
                             ),
@@ -320,7 +324,7 @@ class _HomePageState extends State<HomePage> {
                           action: AppLocalizations.of(context)
                               .translate('action_transcript'),
                           onAction: () =>
-                              Navigator.pushNamed(context, '/carrerStudent'),
+                              apriTabStudente(context, '/carrerStudent'),
                         ),
                         StudentCard(
                           padding: const EdgeInsets.all(17),
