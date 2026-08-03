@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_localizations.dart';
 import '../main.dart';
+import '../theme/redesign_colors.dart';
 import '../widget/student_design.dart';
 
 class LoginForm extends StatefulWidget {
@@ -26,21 +27,21 @@ class _LoginFormState extends State<LoginForm> {
 
   final List<String> universityImages = [
     'assets/university/uni_monte.jpg',
-    'assets/university/uni_cdn.png',
-    'assets/university/uni_centrale.png',
+    'assets/university/uni_cdn.jpg',
+    'assets/university/uni_centrale.jpg',
     'assets/university/uni_medina.jpeg',
     'assets/university/uni_nola.jpeg',
     'assets/university/uni_villadoria.jpeg',
-    'assets/university/caroselloSedi/SedeC2.png',
-    'assets/university/caroselloSedi/SedeC3.png',
-    'assets/university/caroselloSedi/SedeCD2.png',
-    'assets/university/caroselloSedi/SedeCD3.png',
-    'assets/university/caroselloSedi/SedeCD4.png',
-    'assets/university/caroselloSedi/SedePaca2.png',
-    'assets/university/caroselloSedi/SedePaca3.png',
-    'assets/university/caroselloSedi/SedeVDA1.png',
-    'assets/university/caroselloSedi/SedeVDA2.png',
-    'assets/university/caroselloSedi/SedeVDA3.png',
+    'assets/university/caroselloSedi/SedeC2.jpg',
+    'assets/university/caroselloSedi/SedeC3.jpg',
+    'assets/university/caroselloSedi/SedeCD2.jpg',
+    'assets/university/caroselloSedi/SedeCD3.jpg',
+    'assets/university/caroselloSedi/SedeCD4.jpg',
+    'assets/university/caroselloSedi/SedePaca2.jpg',
+    'assets/university/caroselloSedi/SedePaca3.jpg',
+    'assets/university/caroselloSedi/SedeVDA1.jpg',
+    'assets/university/caroselloSedi/SedeVDA2.jpg',
+    'assets/university/caroselloSedi/SedeVDA3.jpg',
   ];
 
   late String currentImage;
@@ -52,11 +53,10 @@ class _LoginFormState extends State<LoginForm> {
   bool _rememberMe = false; // Variabile per il salvataggio delle credenziali
   bool _obscurePassword = true; // Variabile per la visibilità della password
   bool _authInProgress = false;
-  // Impostato quando l'utente sceglie esplicitamente "Accedi con la
-  // password" dopo un Face ID annullato/fallito: il tap successivo sul
-  // bottone principale salta la biometria una volta sola, invece di
-  // ripresentarla in loop senza via d'uscita.
-  bool _bypassBiometricOnce = false;
+  // Credenziali memorizzate: NON vengono scritte da sole nei campi. Restano
+  // qui e l'utente decide se usarle, dalla barra sopra la tastiera.
+  String? _savedUsername;
+  String? _savedPassword;
 
   @override
   void initState() {
@@ -87,14 +87,42 @@ class _LoginFormState extends State<LoginForm> {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final rememberMe = prefs.getBool('rememberMe') ?? false;
     final saved = rememberMe ? await SecureCredentialsStore.read() : null;
-    final biometricEnabled = await SecureCredentialsStore.isBiometricEnabled();
+
+    // Ripulitura una tantum: nelle versioni precedenti la biometria poteva
+    // essere stata attivata dal vecchio prompt automatico. Ora l'accesso
+    // con Face ID/Touch ID si accende SOLO dalle impostazioni, quindi si
+    // riparte da spento.
+    if (!(prefs.getBool('biometric_optin_reset_v2') ?? false)) {
+      await SecureCredentialsStore.clearBiometricCredentials();
+      await prefs.setBool('biometric_optin_reset_v2', true);
+    }
+
+    final bioSalvate = await SecureCredentialsStore.readBiometricCredentials();
+    final biometricEnabled =
+        await SecureCredentialsStore.isBiometricEnabled() && bioSalvate != null;
     if (!mounted) return;
     setState(() {
-      _usernameController.text = saved?.username ?? '';
-      _passwordController.text = saved?.password ?? '';
+      // I campi restano vuoti: le credenziali si inseriscono solo se
+      // l'utente tocca il suggerimento sopra la tastiera.
+      _savedUsername = saved?.username;
+      _savedPassword = saved?.password;
       _rememberMe = rememberMe;
       _biometricEnabled = biometricEnabled;
     });
+  }
+
+  bool get _haCredenzialiSalvate =>
+      (_savedUsername?.isNotEmpty ?? false) &&
+      (_savedPassword?.isNotEmpty ?? false);
+
+  /// Un tocco solo: riempie insieme codice fiscale e password.
+  void _usaCredenzialiSalvate() {
+    if (!_haCredenzialiSalvate) return;
+    setState(() {
+      _usernameController.text = _savedUsername!;
+      _passwordController.text = _savedPassword!;
+    });
+    FocusScope.of(context).unfocus();
   }
 
   Future<void> _checkBiometricAvailability() async {
@@ -144,16 +172,11 @@ class _LoginFormState extends State<LoginForm> {
     return availableBiometrics.first;
   }
 
-  /// Prima si guardava solo se i campi erano vuoti: con "ricorda
-  /// credenziali" attivo i campi arrivano già precompilati, quindi il
-  /// bottone "Accedi" saltava del tutto Face ID/Touch ID e faceva login
-  /// diretto con la password salvata — vanificando la protezione
-  /// biometrica proprio nel caso più comune. Ora dipende solo dal vero
-  /// stato: capacità del device + attivazione esplicita dell'utente.
-  bool get _shouldUseBiometricLoginShortcut {
-    if (_bypassBiometricOnce) return false;
-    return _biometricAvailable && _biometricEnabled;
-  }
+  /// La biometria e' una scorciatoia, non un obbligo: si usa solo se il
+  /// device la supporta E l'utente l'ha attivata di sua volonta' dalle
+  /// impostazioni. L'accesso normale resta codice fiscale + password.
+  bool get _shouldUseBiometricLoginShortcut =>
+      _biometricAvailable && _biometricEnabled;
 
   @override
   void dispose() {
@@ -257,7 +280,12 @@ class _LoginFormState extends State<LoginForm> {
   }
 
   Future<void> _handlePrimaryLoginAction() async {
-    if (_shouldUseBiometricLoginShortcut) {
+    // L'accesso normale e' sempre codice fiscale + password. La biometria
+    // parte solo se l'utente l'ha attivata dalle impostazioni E non ha
+    // scritto nulla nei campi: cosi' non ruba mai il posto alla password.
+    final campiVuoti = _usernameController.text.trim().isEmpty &&
+        _passwordController.text.isEmpty;
+    if (campiVuoti && _shouldUseBiometricLoginShortcut) {
       await _authenticateBiometric();
       return;
     }
@@ -307,6 +335,9 @@ class _LoginFormState extends State<LoginForm> {
         min(272.0, max(214.0, altezzaSchermo * 0.28));
 
     return StudentFrame(
+      // La pagina non si accorcia quando sale la tastiera: 'app@Uniparthenope'
+      // e il foglio restano fermi al loro posto.
+      resizeToAvoidBottomInset: false,
       child: Stack(
         children: [
           Column(
@@ -327,13 +358,21 @@ class _LoginFormState extends State<LoginForm> {
                     child: Column(
                       children: [
                         Expanded(
-                          child: ListView(
+                          // I due campi devono stare nello stesso gruppo,
+                          // altrimenti iOS non li tratta come una coppia
+                          // utente+password e suggerisce solo la password.
+                          child: AutofillGroup(
+                              child: ListView(
                             padding: const EdgeInsets.fromLTRB(24, 26, 24, 10),
                             children: [
                               _campoTesto(
                                 controller: _usernameController,
                                 icona: Icons.person_outline_rounded,
-                                segnaposto: 'Nome utente',
+                                segnaposto: 'Codice fiscale',
+                                autofill: const [
+                                  AutofillHints.username,
+                                  AutofillHints.newUsername,
+                                ],
                                 evidenziato: true,
                               ),
                               const SizedBox(height: 14),
@@ -341,20 +380,19 @@ class _LoginFormState extends State<LoginForm> {
                                 controller: _passwordController,
                                 icona: Icons.lock_outline_rounded,
                                 segnaposto: 'Password',
+                                autofill: const [AutofillHints.password],
                                 password: true,
                               ),
                               const SizedBox(height: 16),
                               _rigaRicordaCredenziali(),
                               const SizedBox(height: 18),
                               _bottoneAccedi(),
-                              if (_shouldUseBiometricLoginShortcut)
-                                _linkAccediConPassword(),
                               const SizedBox(height: 20),
                               _divisoreOspite(),
                               const SizedBox(height: 16),
-                              _cardServiziOspite(),
+                              _bottoneServiziOspite(),
                             ],
-                          ),
+                          )),
                         ),
                         // Firma applicazione ancorata in fondo al foglio.
                         Padding(
@@ -376,8 +414,63 @@ class _LoginFormState extends State<LoginForm> {
               ),
             ],
           ),
+          _barraCredenzialiSalvate(),
           if (_loading) _overlayCaricamento(),
         ],
+      ),
+    );
+  }
+
+  /// Suggerimento agganciato sopra la tastiera: appare solo se ci sono
+  /// credenziali memorizzate e la tastiera e' aperta. Un tocco compila
+  /// insieme codice fiscale e password.
+  Widget _barraCredenzialiSalvate() {
+    final double tastiera = MediaQuery.viewInsetsOf(context).bottom;
+    final bool visibile = tastiera > 0 && _haCredenzialiSalvate;
+    if (!visibile) return const SizedBox.shrink();
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: tastiera,
+      child: Material(
+        color: AppColors.primaryPaleColor,
+        child: SafeArea(
+          top: false,
+          child: InkWell(
+            onTap: _usaCredenzialiSalvate,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+              child: Row(
+                children: [
+                  Icon(Icons.key_outlined,
+                      size: 17, color: AppColors.primaryDarkColor),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Credenziali salvate \u00b7 $_savedUsername',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkColor,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'Inserisci',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryDarkColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -393,6 +486,7 @@ class _LoginFormState extends State<LoginForm> {
     required TextEditingController controller,
     required IconData icona,
     required String segnaposto,
+    List<String>? autofill,
     bool password = false,
     bool evidenziato = false,
   }) {
@@ -425,6 +519,10 @@ class _LoginFormState extends State<LoginForm> {
             child: TextField(
               controller: controller,
               obscureText: password && _obscurePassword,
+              // Senza questi suggerimenti iOS proponeva la password salvata
+              // ma non il nome utente: il campo non era riconosciuto come
+              // tale dal portachiavi.
+              autofillHints: autofill,
               keyboardType: TextInputType.text,
               textCapitalization: password
                   ? TextCapitalization.none
@@ -575,32 +673,6 @@ class _LoginFormState extends State<LoginForm> {
     );
   }
 
-  /// Via d'uscita quando Face ID/Touch ID è attivo ma l'utente preferisce
-  /// (o deve, es. dopo un annullamento) accedere con la password: senza
-  /// questo link il bottone principale richiamerebbe sempre la biometria,
-  /// senza alcun modo di procedere manualmente.
-  Widget _linkAccediConPassword() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Center(
-        child: GestureDetector(
-          onTap: _loading
-              ? null
-              : () => setState(() => _bypassBiometricOnce = true),
-          child: Text(
-            'Accedi con la password',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primaryDarkColor,
-              decoration: TextDecoration.underline,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// Separatore tra area riservata e area pubblica.
   Widget _divisoreOspite() {
     return Row(
@@ -623,118 +695,33 @@ class _LoginFormState extends State<LoginForm> {
     );
   }
 
-  /// Card verde dell'area pubblica: intestazione con freccia e quattro
-  /// scorciatoie affiancate (larghezza uguale, nessuno scorrimento).
-  /// Tutte le voci aprono /homeGuest, che non richiede il login.
-  Widget _cardServiziOspite() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.sageSoftColor,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.pushNamed(context, '/homeGuest'),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: AppColors.canvasColor,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(Icons.account_balance_outlined,
-                      size: 19, color: AppColors.sageColor),
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Servizi universitari',
-                        style: displayStyle(
-                          size: 14.5,
-                          weight: FontWeight.w700,
-                          color: AppColors.sageColor,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Sedi, contatti e info · senza login',
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.3,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.inkSoft,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded,
-                    size: 19, color: AppColors.sageColor),
-              ],
+  /// Area pubblica: un bottone e basta, nel giallo tenue dell'app.
+  /// Porta a /homeGuest, che non richiede il login.
+  Widget _bottoneServiziOspite() {
+    return GestureDetector(
+      onTap: () => Navigator.pushNamed(context, '/homeGuest'),
+      child: Container(
+        height: 56,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: RColors.goldPale,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: RColors.gold.withValues(alpha: .35)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.account_balance_outlined, size: 19, color: RColors.gold),
+            const SizedBox(width: 9),
+            Text(
+              'Servizi universitari',
+              style: displayStyle(
+                size: 14.5,
+                weight: FontWeight.w700,
+                color: RColors.gold,
+              ),
             ),
-          ),
-          const SizedBox(height: 11),
-          Row(
-            children: [
-              _tileServizio(Icons.place_outlined, 'Sedi'),
-              const SizedBox(width: 7),
-              _tileServizio(Icons.menu_book_outlined, 'Corsi'),
-              const SizedBox(width: 7),
-              _tileServizio(Icons.call_outlined, 'Contatti'),
-              const SizedBox(width: 7),
-              _tileServizio(Icons.schedule_outlined, 'Segreteria'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Singola scorciatoia bianca dentro la card verde. Il testo si adatta
-  /// alla larghezza disponibile per non venire mai troncato.
-  Widget _tileServizio(IconData icona, String etichetta) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => Navigator.pushNamed(context, '/homeGuest'),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-          decoration: BoxDecoration(
-            color: AppColors.canvasColor,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryPaleColor,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icona, size: 17, color: AppColors.primaryDarkColor),
-              ),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  etichetta,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryDarkColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );

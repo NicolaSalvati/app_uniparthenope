@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:appuniparthenope/controller/auth_controller.dart';
 import 'package:appuniparthenope/core/logger.dart';
-import 'package:appuniparthenope/core/secure_credentials_store.dart';
+import 'package:appuniparthenope/model/user_data_login.dart';
+import 'package:appuniparthenope/service/api_login_service.dart';
 import 'package:flutter/material.dart';
-import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
 import '../app_localizations.dart';
 import '../main.dart';
@@ -35,16 +37,13 @@ class AuthUtilsFunction {
         authProvider.setSelectedCareer(authenticatedUser.selectedCareer!);
       }
 
-      // Login riuscito e prima della navigazione: unico punto in cui
-      // sappiamo con certezza che le credenziali sono valide, quindi
-      // l'unico corretto per proporre "attiva Face ID/Touch ID" (se non
-      // lo si è già attivato, e non lo si è già rifiutato in precedenza).
-      await _maybeOfferBiometricLogin(context, username, password);
-      if (!context.mounted) return;
-
-      // Carica l'immagine dell'utente per la homepage.
-      await AuthUtilsFunction.userImg(context);
-      if (!context.mounted) return;
+      // L'immagine di profilo NON blocca piu' il login: partiva qui con
+      // un await e, quando esse3 andava in read timeout lato proxy,
+      // teneva l'utente fermo sulla schermata di accesso anche 7-8 s per
+      // una foto che (a) e' gia' salvata in locale e (b) non serve a
+      // mostrare la Home. Ora parte in background e l'avatar compare
+      // appena disponibile.
+      unawaited(AuthUtilsFunction.userImg(context));
 
       // Naviga alla homepage dopo l'autenticazione.
       if (authenticatedUser.user.grpDes == 'PTA') {
@@ -91,119 +90,70 @@ class AuthUtilsFunction {
     }
   }
 
-  /// Propone di attivare Face ID/Touch ID dopo un login riuscito.
-  ///
-  /// Non fa nulla se: il device non supporta biometria, l'utente l'ha già
-  /// attivata, o l'ha già rifiutata in precedenza (non si richiede due
-  /// volte, altrimenti diventa fastidioso ad ogni accesso).
-  static Future<void> _maybeOfferBiometricLogin(
-    BuildContext context,
-    String username,
-    String password,
-  ) async {
-    if (await SecureCredentialsStore.isBiometricEnabled()) return;
-    if (await SecureCredentialsStore.isBiometricPromptDismissed()) return;
-
-    final localAuth = LocalAuthentication();
-    bool supported = false;
-    List<BiometricType> available = const [];
-    try {
-      supported = await localAuth.canCheckBiometrics &&
-          await localAuth.isDeviceSupported();
-      if (supported) {
-        available = await localAuth.getAvailableBiometrics();
-      }
-    } catch (_) {
-      supported = false;
-    }
-    if (!supported || available.isEmpty) return;
-    if (!context.mounted) return;
-
-    final usaFaceId = available.contains(BiometricType.face);
-    final nomeBiometria = usaFaceId ? 'Face ID' : 'Touch ID';
-
-    final vuoleAttivare = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        icon: Icon(
-          usaFaceId ? Icons.face_retouching_natural : Icons.fingerprint,
-          color: AppColors.primaryDarkColor,
-          size: 32,
-        ),
-        title: Text(
-            '${AppLocalizations.of(context).translate('enable_biometric_prefix')} $nomeBiometria'),
-        content: Text(
-          '${AppLocalizations.of(context).translate('enable_biometric_message_prefix')} $nomeBiometria'
-          '${AppLocalizations.of(context).translate('enable_biometric_message_suffix')}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(AppLocalizations.of(context).translate('not_now_button')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(AppLocalizations.of(context).translate('enable_action')),
-          ),
-        ],
-      ),
-    );
-
-    if (vuoleAttivare == true) {
-      // Verifica che sia davvero l'utente titolare del device, con la sua
-      // impronta/volto, prima di legare le credenziali alla biometria —
-      // non ci si fida del solo tap su "Attiva".
-      bool confermato = false;
-      try {
-        confermato = await localAuth.authenticate(
-          localizedReason: 'Conferma per attivare $nomeBiometria',
-          biometricOnly: true,
-          persistAcrossBackgrounding: true,
-          sensitiveTransaction: true,
-        );
-      } catch (_) {
-        confermato = false;
-      }
-      if (confermato) {
-        await SecureCredentialsStore.saveBiometricCredentials(
-          username: username,
-          password: password,
-        );
-        await SecureCredentialsStore.setBiometricEnabled(true);
-      }
-    } else {
-      await SecureCredentialsStore.setBiometricPromptDismissed();
-    }
-  }
+  // La proposta di attivare Face ID/Touch ID NON vive piu' qui: chiederla
+  // subito dopo il login era invadente. Ora la biometria si attiva solo
+  // dall'ingranaggio Impostazioni, quando e' l'utente a volerlo.
 
   /// Carica l'immagine del profilo dell'utente autenticato.
+  ///
+  /// Strategia "cache-first": se la foto e' gia' sul dispositivo la mostra
+  /// subito, poi la aggiorna dalla rete in background. Nessuna schermata
+  /// aspetta piu' questa chiamata.
   static Future<void> userImg(BuildContext context) async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final authenticatedUser = authProvider.authenticatedUser;
+    final password = authProvider.password;
+    if (authenticatedUser == null || password == null) return;
+
+    // Tutto cio' che serve viene letto ORA, in modo sincrono: dopo il
+    // primo await il context potrebbe essere gia' stato smontato
+    // (pushReplacement verso la Home) e Provider.of fallirebbe.
+    await caricaImmagineProfilo(
+      context,
+      authProvider: authProvider,
+      user: authenticatedUser.user,
+      password: password,
+    );
+  }
+
+  /// Versione "context-free" della userImg: usa solo riferimenti gia'
+  /// risolti, cosi' puo' completare anche dopo un cambio di schermata.
+  static Future<void> caricaImmagineProfilo(
+    BuildContext context, {
+    required AuthProvider authProvider,
+    required User user,
+    required String password,
+  }) async {
     final AuthController authController = AuthController();
+
+    // 1) Avatar immediato dalla copia locale (profile_image_<userId>.jpg).
+    final attuale = authProvider.profileImage;
+    if (attuale == null || attuale.isEmpty) {
+      try {
+        final cached = await ApiService().cachedProfileImagePath(user);
+        if (cached != null) {
+          authProvider.setProfileImage(cached);
+          AppLogger.info('IMG FLOW userImg da cache locale path=$cached');
+        }
+      } catch (_) {}
+    }
+
+    // 2) Aggiornamento dalla rete, con timeout corto lato service.
     try {
-      // Ottiene l'utente autenticato dal provider.
-      final authenticatedUser =
-          Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
-
-      // Se l'utente è valido, carica l'immagine del profilo.
-      if (authenticatedUser != null) {
-        AppLogger.info(
-            'IMG FLOW userImg start userId=${authenticatedUser.user.userId} role=${authenticatedUser.user.grpDes}');
-        final profileImage = await authController.getUserProfileImage(
-            authenticatedUser.user, context);
-        if (!context.mounted) return;
-        AppLogger.info(
-          'IMG FLOW userImg received profileImage len=${profileImage.length} prefix=${profileImage.length > 32 ? profileImage.substring(0, 32) : profileImage}',
-        );
-
-        // Aggiorna l'immagine di profilo nel provider.
-        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-        authProvider.setProfileImage(profileImage);
-        AppLogger.info('IMG FLOW userImg setProfileImage done');
-      } else {}
-    } catch (_) {
-      AppLogger.error('IMG FLOW userImg exception');
-      return;
+      AppLogger.info(
+          'IMG FLOW userImg refresh userId=${user.userId} role=${user.grpDes}');
+      final profileImage = await authController.getUserProfileImage(
+        user,
+        context,
+        passwordOverride: password,
+      );
+      if (profileImage.isEmpty) return;
+      authProvider.setProfileImage(profileImage);
+      AppLogger.info('IMG FLOW userImg setProfileImage done');
+    } catch (e) {
+      // Nessun problema: se avevamo la copia locale resta quella, altrimenti
+      // la UI mostra le iniziali. L'avvio non deve dipendere da questo.
+      AppLogger.warning('IMG FLOW userImg refresh fallito', e);
     }
   }
 

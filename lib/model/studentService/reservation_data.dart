@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:intl/intl.dart';
+import '../../utilityFunctions/date_parsing.dart';
 
 class ReservationInfo {
   final int? adId;
@@ -119,14 +119,13 @@ class ReservationInfo {
         numIscritti: json["numIscritti"] ?? 0,
         note: json["note"] ?? '',
         statoDes: json["statoDes"] ?? '',
-        statoEsito:
-            statoValues.map[json["statoEsito"]] ?? Stato.A, // Default value
-        statoVerb:
-            statoValues.map[json["statoVerb"]] ?? Stato.A, // Default value
-        statoPubbl:
-            statoValues.map[json["statoPubbl"]] ?? Stato.A, // Default value
-        tipoApp: tipoAppValues.map[json["tipoApp"]] ??
-            TipoApp.appelloConFirmaDigitaleRemota, // Default value
+        // Niente default inventati: se Esse3 non manda lo stato il campo
+        // resta null. Prima si assumeva sempre `Stato.A` e "Appello con
+        // Firma Digitale Remota", cioe' si mostravano informazioni false.
+        statoEsito: statoValues.map[json["statoEsito"]],
+        statoVerb: statoValues.map[json["statoVerb"]],
+        statoPubbl: statoValues.map[json["statoPubbl"]],
+        tipoApp: tipoAppValues.map[json["tipoApp"]],
         aulaId: json["aulaId"] ?? 0,
         edificioId: edificioIdValues.map[json["edificioId"]] ??
             EdificioId.empty, // Default value
@@ -162,13 +161,12 @@ class ReservationInfo {
         "dataEsa": dataEsa,
       };
 
-  // Metodo per convertire la stringa di data in un oggetto DateTime
-  DateTime? getDateTimeFromString() {
-    if (dataEsa != null) {
-      return DateFormat('yyyy-MM-dd').parse(dataEsa!);
-    }
-    return null;
-  }
+  /// Data dell'esame come `DateTime`, oppure `null` se non interpretabile.
+  ///
+  /// Prima si usava `DateFormat('yyyy-MM-dd').parse(...)`, che LANCIAVA
+  /// un'eccezione con le date Esse3 in `dd/MM/yyyy`: bastava una prenotazione
+  /// con quel formato per far saltare l'intera schermata.
+  DateTime? getDateTimeFromString() => parseEsse3Date(dataEsa);
 
   Uri? buildEsse3CancellationUri({
     required int fallbackCdsId,

@@ -11,9 +11,9 @@ class HomeGuestPage extends StatelessWidget {
   static const List<_Campus> _campuses = [
     _Campus('Palazzo Pacanowski', 'Via Generale Parisi, 13',
         'assets/university/uni_monte.jpg'),
-    _Campus('Centro Direzionale', 'Isola C4', 'assets/university/uni_cdn.png'),
+    _Campus('Centro Direzionale', 'Isola C4', 'assets/university/uni_cdn.jpg'),
     _Campus('Sede Centrale', 'Via Amm. F. Acton, 38',
-        'assets/university/uni_centrale.png'),
+        'assets/university/uni_centrale.jpg'),
     _Campus('Villa Doria Angri', 'Via F. Petrarca, 80',
         'assets/university/uni_villadoria.jpeg'),
     _Campus('Via Medina', 'Via Medina, 40',
@@ -37,7 +37,7 @@ class HomeGuestPage extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.asset('assets/university/uni_centrale.png',
+                Image.asset('assets/university/uni_centrale.jpg',
                     fit: BoxFit.cover),
                 const DecoratedBox(
                   decoration: BoxDecoration(

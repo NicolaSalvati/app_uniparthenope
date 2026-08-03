@@ -3,6 +3,7 @@ import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
+import 'package:appuniparthenope/widget/student_shell.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -297,7 +298,9 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
                 ),
                 // Il QR porta direttamente alla Student Card.
                 GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, '/qrCodePage'),
+                  // Tab della shell: si accende la voce, non si impila
+                  // un'altra copia della tessera sopra il profilo.
+                  onTap: () => apriTabStudente(context, '/qrCodePage'),
                   child: Container(
                     width: 44,
                     height: 44,

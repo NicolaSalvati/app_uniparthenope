@@ -5,6 +5,7 @@ import 'package:appuniparthenope/widget/logout_dialog_confirm.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:appuniparthenope/widget/native_tab_bar.dart';
 
 /// Barra di navigazione dell'area docente: stessa estetica/logica della
 /// navbar studente (vetro, tab evidenziata per rotta reale, stack ripulito
@@ -12,7 +13,8 @@ import 'package:provider/provider.dart';
 class ProfessorNavBarComponent extends StatelessWidget {
   const ProfessorNavBarComponent({super.key});
 
-  static const double barHeight = 88;
+  /// Ingombro reale della capsula (58) + il margine inferiore (12).
+  static const double barHeight = 70;
 
   static List<_ProfNavItem> _items(BuildContext context) {
     final t = AppLocalizations.of(context).translate;
@@ -25,6 +27,16 @@ class ProfessorNavBarComponent extends StatelessWidget {
     ];
   }
 
+  /// Simboli SF per la tab bar nativa iOS, uno per voce, nello stesso
+  /// ordine delle voci di [_items].
+  static const _sfSymbols = [
+    'house.fill',
+    'door.left.hand.open',
+    'book.closed.fill',
+    'calendar',
+    'line.3.horizontal',
+  ];
+
   static const _routes = [
     '/homeProfessor',
     '/auleProfessor',
@@ -36,100 +48,19 @@ class ProfessorNavBarComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final rottaAttuale = ModalRoute.of(context)?.settings.name;
     final indiceAttivo = _routes.indexOf(rottaAttuale ?? '');
-    final items = _items(context);
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: StudentGlass(
-        radius: 30,
-        child: Container(
-          height: barHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .30),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: Colors.white.withValues(alpha: .45)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryDarkColor.withValues(alpha: .18),
-                blurRadius: 30,
-                spreadRadius: -8,
-                offset: const Offset(0, 12),
-              ),
-            ],
+    final voci = _items(context);
+    return NativeTabBar(
+      items: [
+        for (var i = 0; i < voci.length; i++)
+          NavTabSpec(
+            iconName: _sfSymbols[i],
+            icon: voci[i].icon,
+            label: voci[i].label,
           ),
-          child: Row(
-            children: List.generate(items.length, (index) {
-              final selected = indiceAttivo == index;
-              final item = items[index];
-              return Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: selected,
-                  label: item.label,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => _open(context, index),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            gradient: selected
-                                ? LinearGradient(
-                                    begin: Alignment(-0.4, -1),
-                                    end: Alignment(0.4, 1),
-                                    colors: [
-                                      AppColors.primaryColor,
-                                      AppColors.primaryDarkColor,
-                                    ],
-                                  )
-                                : null,
-                            borderRadius: BorderRadius.circular(21),
-                            boxShadow: selected
-                                ? [
-                                    BoxShadow(
-                                      color: AppColors.primaryDarkColor
-                                          .withValues(alpha: .5),
-                                      blurRadius: 10,
-                                      spreadRadius: -2,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: Icon(
-                            item.icon,
-                            size: 22,
-                            color: selected ? Colors.white : AppColors.inkSoft,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.label,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight:
-                                selected ? FontWeight.w800 : FontWeight.w600,
-                            color: selected
-                                ? AppColors.primaryDarkColor
-                                : AppColors.inkSoft,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-      ),
+      ],
+      currentIndex: indiceAttivo < 0 ? null : indiceAttivo,
+      onTap: (index) => _open(context, index),
+      tint: kNavBarBlue,
     );
   }
 

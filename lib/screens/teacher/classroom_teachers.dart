@@ -38,6 +38,9 @@ class _ClassroomTeacherPageState extends State<ClassroomTeacherPage> {
         Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
 
     return Scaffold(
+      // Il contenuto passa dietro la barra di vetro: senza questo la
+      // rifrazione non avrebbe nulla da piegare.
+      extendBody: true,
       appBar: NavbarComponent(
         role: authenticatedUser!.user.grpDes.toString(),
       ),

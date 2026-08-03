@@ -215,10 +215,17 @@ class AuthController {
 
   /// Ottiene l'immagine di profilo dello studente.
   /// Ritorna una stringa con il percorso dell'immagine.
-  Future<String> getUserProfileImage(User student, BuildContext context) async {
+  Future<String> getUserProfileImage(
+    User student,
+    BuildContext context, {
+    String? passwordOverride,
+  }) async {
     try {
-      final String profileImage =
-          await apiService.userProfileImage(student, context);
+      final String profileImage = await apiService.userProfileImage(
+        student,
+        context,
+        passwordOverride: passwordOverride,
+      );
 
       return profileImage;
     } catch (e) {

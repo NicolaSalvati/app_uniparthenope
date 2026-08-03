@@ -57,15 +57,15 @@ class CheckExamUtils {
         AppLogger.warning(
             'Caricamento lista corsi fallito: ${examProvider.courseLoadError}');
       }
-      AppLogger.warning('Lista corsi non disponibile per la sessione esami');
-      return null;
+      AppLogger.warning(
+          'Libretto vuoto: gli appelli verranno cercati dal piano di studi');
     }
 
     return StudentExamSessionContext(
       user: user,
       password: password,
       selectedCareer: selectedCareer,
-      courseList: courseList,
+      courseList: courseList ?? const <CourseInfo>[],
     );
   }
 

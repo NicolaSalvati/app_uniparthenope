@@ -3,7 +3,7 @@ import 'package:appuniparthenope/core/result.dart';
 import 'package:appuniparthenope/core/service_locator.dart';
 import 'package:appuniparthenope/service/api_checkexam_service.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import '../utilityFunctions/date_parsing.dart';
 import '../model/studentService/check_appello_data.dart';
 import '../model/studentService/student_course_data.dart';
 
@@ -11,6 +11,12 @@ class CheckDateExamProvider extends ChangeNotifier {
   final ApiCheckExamService _apiService = getIt<ApiCheckExamService>();
   static const Duration _appelliCacheTtl = Duration(seconds: 45);
   _CachedAppelliPayload? _cachedPayload;
+
+  /// Caricamento appelli attualmente in volo: piu' chiamate concorrenti con
+  /// la stessa chiave condividono lo stesso Future invece di duplicare le
+  /// richieste di rete.
+  Future<Result<List<CheckAppello>>>? _richiestaInCorso;
+  String? _chiaveRichiestaInCorso;
 
   List<CheckAppello> _allAppelliStudent = [];
   List<CheckAppello> get allAppelliStudent => _allAppelliStudent;
@@ -65,6 +71,38 @@ class CheckDateExamProvider extends ChangeNotifier {
       return Result.success(_allAppelliStudent);
     }
 
+    final inCorso = _richiestaInCorso;
+    if (inCorso != null && _chiaveRichiestaInCorso == cacheKey) {
+      return inCorso;
+    }
+
+    final richiesta = _eseguiFetchAppelli(
+      userId: userId,
+      password: password,
+      cdsId: cdsId,
+      courseList: courseList,
+      cacheKey: cacheKey,
+    );
+    _richiestaInCorso = richiesta;
+    _chiaveRichiestaInCorso = cacheKey;
+    try {
+      return await richiesta;
+    } finally {
+      if (identical(_richiestaInCorso, richiesta)) {
+        _richiestaInCorso = null;
+        _chiaveRichiestaInCorso = null;
+      }
+    }
+  }
+
+  /// Esecuzione effettiva del caricamento appelli: rete, cache e stato.
+  Future<Result<List<CheckAppello>>> _eseguiFetchAppelli({
+    required String userId,
+    required String password,
+    required int cdsId,
+    required List<CourseInfo> courseList,
+    required String cacheKey,
+  }) async {
     _isLoading = true;
     _errorMessage = null;
     _warningMessage = null;
@@ -134,17 +172,25 @@ class CheckDateExamProvider extends ChangeNotifier {
       AppLogger.info('   - courseList length: ${courseList.length}');
       AppLogger.info('   - dettaglioTratto keys: ${dettaglioTratto.keys}');
 
-      // Trova il corso corrispondente all'adId per ottenere l'adsceId
-      final course = courseList.firstWhere(
-        (c) => c.adId == adId,
-        orElse: () => throw Exception(
-            'Corso con adId=$adId non trovato nella lista corsi'),
-      );
-
-      AppLogger.info('🎓 Corso trovato:');
-      AppLogger.info('   - Nome: ${course.nome}');
-      AppLogger.info('   - adId: ${course.adId}');
-      AppLogger.info('   - adsceId: ${course.adsceId}');
+      // Trova il corso corrispondente all'adId per ottenere l'adsceId.
+      // Se non c'e' (AD mutuato, oppure appello arrivato dal gateway con un
+      // ad_id che non compare nel libretto) NON si lancia piu' un'eccezione:
+      // si prenota con adsceId=0, altrimenti lo studente vedrebbe un errore
+      // generico su un appello perfettamente prenotabile su Esse3.
+      CourseInfo? course;
+      for (final c in courseList) {
+        if (c.adId == adId) {
+          course = c;
+          break;
+        }
+      }
+      if (course == null) {
+        AppLogger.warning(
+            '🎓 Nessun insegnamento in libretto con adId=$adId: prenoto con adsceId=0');
+      } else {
+        AppLogger.info(
+            '🎓 Corso trovato: ${course.nome} (adId=${course.adId}, adsceId=${course.adsceId})');
+      }
 
       final result = await _apiService.bookExamAppello(
         userId: userId,
@@ -152,7 +198,7 @@ class CheckDateExamProvider extends ChangeNotifier {
         cdsId: cdsId,
         adId: adId,
         appId: appId,
-        adsceId: course.adsceId,
+        adsceId: course?.adsceId ?? 0,
         dettaglioTratto: dettaglioTratto,
         notaStu: "",
       );
@@ -192,11 +238,15 @@ class CheckDateExamProvider extends ChangeNotifier {
     required List<CourseInfo> courseList,
   }) async {
     try {
-      final course = courseList.firstWhere(
-        (c) => c.adId == adId,
-        orElse: () => throw Exception(
-            'Corso con adId=$adId non trovato nella lista corsi'),
-      );
+      // Stessa logica della prenotazione: l'assenza dell'AD dal libretto non
+      // deve impedire la cancellazione.
+      CourseInfo? course;
+      for (final c in courseList) {
+        if (c.adId == adId) {
+          course = c;
+          break;
+        }
+      }
 
       final result = await _apiService.cancelExamReservation(
         userId: userId,
@@ -205,7 +255,7 @@ class CheckDateExamProvider extends ChangeNotifier {
         adId: adId,
         appId: appId,
         stuId: stuId,
-        adsceId: course.adsceId,
+        adsceId: course?.adsceId ?? 0,
         dettaglioTratto: dettaglioTratto,
       );
 
@@ -217,47 +267,44 @@ class CheckDateExamProvider extends ChangeNotifier {
   }
 
   void setAllAppelliStudent(List<CheckAppello> appelli) {
-    _allAppelliStudent = appelli;
     // Nessun filtro: si mostrano tutti gli appelli restituiti dall'API,
-    // esattamente come su Esse3.
+    // esattamente come su Esse3. Si toglie solo il doppione esatto
+    // (stesso adId + stesso appId), che puo' arrivare quando lo stesso
+    // appello e' agganciato a piu' insegnamenti del libretto.
+    _allAppelliStudent = _rimuoviDoppioni(appelli);
     _sortAppelliByDate();
     _updateSummaryWithStateFiltering();
     notifyListeners();
   }
 
-  void _sortAppelliByDate() {
-    if (_allAppelliStudent.isNotEmpty) {
-      _allAppelliStudent.sort((a, b) {
-        final String? dateAStr = a.dataFine ?? a.dataEsame;
-        final String? dateBStr = b.dataFine ?? b.dataEsame;
-        if (dateAStr == null || dateBStr == null) return 0;
-
-        // Prova il parsing automatico ISO, fallback a altri formati se necessario
-        DateTime? dateA, dateB;
-        try {
-          dateA = DateTime.parse(dateAStr);
-        } catch (_) {
-          try {
-            dateA = DateFormat('yyyy/MM/dd HH:mm').parse(dateAStr);
-          } catch (_) {
-            dateA = null;
-          }
-        }
-        try {
-          dateB = DateTime.parse(dateBStr);
-        } catch (_) {
-          try {
-            dateB = DateFormat('yyyy/MM/dd HH:mm').parse(dateBStr);
-          } catch (_) {
-            dateB = null;
-          }
-        }
-        if (dateA == null || dateB == null) return 0;
-
-        // Dal più vicino al più lontano (ascendente)
-        return dateA.compareTo(dateB);
-      });
+  /// Elimina i doppioni esatti mantenendo l'ordine di arrivo.
+  List<CheckAppello> _rimuoviDoppioni(List<CheckAppello> appelli) {
+    final visti = <String>{};
+    final unici = <CheckAppello>[];
+    for (final a in appelli) {
+      final chiave = '${a.adId ?? ''}-${a.appId ?? ''}';
+      if (a.adId == null || a.appId == null || visti.add(chiave)) {
+        unici.add(a);
+      }
     }
+    return unici;
+  }
+
+  /// Ordina per data d'esame crescente (il piu' vicino in alto).
+  ///
+  /// Prima si tentava `DateTime.parse` e poi `DateFormat('yyyy/MM/dd HH:mm')`:
+  /// con le date Esse3 in `dd/MM/yyyy` fallivano entrambi e il comparatore
+  /// restituiva sempre 0, quindi l'elenco NON era ordinato affatto.
+  void _sortAppelliByDate() {
+    if (_allAppelliStudent.length < 2) return;
+    _allAppelliStudent.sort((a, b) {
+      final dataA = parseEsse3Date(a.dataEsame) ?? parseEsse3Date(a.dataFine);
+      final dataB = parseEsse3Date(b.dataEsame) ?? parseEsse3Date(b.dataFine);
+      if (dataA == null && dataB == null) return 0;
+      if (dataA == null) return 1; // senza data in fondo
+      if (dataB == null) return -1;
+      return dataA.compareTo(dataB);
+    });
   }
 
   void clearAppelli() {
@@ -273,8 +320,9 @@ class CheckDateExamProvider extends ChangeNotifier {
   void _updateSummaryWithStateFiltering() {
     final summary = _lastFetchSummary;
     if (summary == null) return;
-    final discardedForState = summary.totalReceivedWithStatoNonP +
-        summary.discardedForNonPrenotabileState;
+    // Valore assoluto, non incrementale: sommando anche il campo precedente
+    // il contatore cresceva a ogni chiamata.
+    final discardedForState = summary.totalReceivedWithStatoNonP;
     _lastFetchSummary = AppelliFetchSummary(
       totalCourses: summary.totalCourses,
       successCourses: summary.successCourses,

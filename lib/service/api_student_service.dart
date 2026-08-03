@@ -192,12 +192,22 @@ class ApiStudentService {
     String stuId = selectedCareer['stuId'].toString();
     final String password = authProvider.password!;
 
-    final pianoIdMap = await getPianoId(student, context);
-    final pianoId =
-        pianoIdMap['pianoId']?.toString(); // Controlla se il pianoId è null
+    // Senza pianoId il libretto non e' interrogabile: succede con carriere
+    // sospese, ordinamenti chiusi e piani non piu' attivi. In quel caso si
+    // prosegue con libretto vuoto, gli insegnamenti restano recuperabili
+    // dal piano di studi.
+    String? pianoId;
+    try {
+      final pianoIdMap = await getPianoId(student, context);
+      pianoId = pianoIdMap['pianoId']?.toString();
+    } catch (e) {
+      AppLogger.warning('Piano non disponibile per stuId=$stuId', e);
+      return <CourseInfo>[];
+    }
 
     if (pianoId == null) {
-      throw Exception('Il pianoId non è disponibilie');
+      AppLogger.warning('pianoId assente per stuId=$stuId');
+      return <CourseInfo>[];
     }
 
     final url = Uri.parse(
@@ -220,14 +230,10 @@ class ApiStudentService {
 
       for (final course in rawCourses) {
         final nome = course.nome.trim();
-        final codice = course.codice.trim();
-        final hasValidYear = course.annoId > 0;
-        final isValid = course.adId > 0 &&
-            course.adsceId > 0 &&
-            nome.isNotEmpty &&
-            course.cfu > 0 &&
-            codice.isNotEmpty &&
-            hasValidYear;
+        // Requisiti minimi: identificativo e nome. Adsce, CFU, codice e anno
+        // mancano spesso nei piani piu' vecchi e non sono necessari per
+        // richiedere gli appelli.
+        final isValid = course.adId > 0 && nome.isNotEmpty;
 
         if (!isValid) {
           invalidCount++;
@@ -275,8 +281,8 @@ class ApiStudentService {
       );
 
       if (finalCourses.isEmpty) {
-        throw Exception(
-            'Payload corsi inconsistente: tutti i corsi ricevuti sono stati scartati (record incompleti o duplicati non validi).');
+        AppLogger.warning(
+            'Libretto vuoto dopo filtro e deduplica: raw=${rawCourses.length}');
       }
 
       return finalCourses;

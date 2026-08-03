@@ -1,3 +1,8 @@
+/// Appello d'esame mostrato allo studente.
+///
+/// I campi [bookable] e [motivoNonPrenotabile] arrivano dal gateway v3 e
+/// servono alla UI per distinguere un appello prenotabile da uno con
+/// iscrizioni chiuse o non ancora aperte, senza doverlo dedurre dalle date.
 class CheckAppello {
   String? esame;
   int? appId;
@@ -12,6 +17,8 @@ class CheckAppello {
   String? dataFine;
   String? dataInizio;
   String? dataEsame;
+  bool? bookable;
+  String? motivoNonPrenotabile;
 
   CheckAppello(
       {this.esame,
@@ -26,7 +33,9 @@ class CheckAppello {
       this.descrizione,
       this.dataFine,
       this.dataInizio,
-      this.dataEsame});
+      this.dataEsame,
+      this.bookable,
+      this.motivoNonPrenotabile});
 
   CheckAppello.fromJson(Map<String, dynamic> json) {
     esame = json['esame'];
@@ -42,6 +51,8 @@ class CheckAppello {
     dataFine = json['dataFine'];
     dataInizio = json['dataInizio'];
     dataEsame = json['dataEsame'];
+    bookable = json['bookable'];
+    motivoNonPrenotabile = json['reason'] ?? json['motivoNonPrenotabile'];
   }
 
   Map<String, dynamic> toJson() {
@@ -59,6 +70,8 @@ class CheckAppello {
     data['dataFine'] = dataFine;
     data['dataInizio'] = dataInizio;
     data['dataEsame'] = dataEsame;
+    data['bookable'] = bookable;
+    data['motivoNonPrenotabile'] = motivoNonPrenotabile;
     return data;
   }
 }

@@ -1,8 +1,8 @@
 import 'package:appuniparthenope/screens/info_app_page.dart';
 import 'package:appuniparthenope/screens/dottorandi/home_phd.dart';
 import 'package:appuniparthenope/screens/personal_card_page.dart';
+import 'package:appuniparthenope/screens/student_menu_page.dart';
 import 'package:appuniparthenope/screens/pta/library_home.dart';
-import 'package:appuniparthenope/screens/home.dart';
 import 'package:appuniparthenope/screens/pta/home_pta.dart';
 import 'package:appuniparthenope/screens/pta/libraryService/registration_form.dart';
 import 'package:appuniparthenope/screens/pta/libraryService/view_all_access.dart';
@@ -14,6 +14,7 @@ import 'package:appuniparthenope/screens/student/career_student.dart';
 import 'package:appuniparthenope/screens/student/career_selector_page.dart';
 import 'package:appuniparthenope/screens/student/reservation_student.dart';
 import 'package:appuniparthenope/widget/ServicesWidget/CourseWidget/professor/sessions_available_professor_courses.dart';
+import 'package:appuniparthenope/widget/student_shell.dart';
 import 'package:flutter/material.dart';
 import 'screens/guest/home_guest.dart';
 import 'screens/loginpage.dart';
@@ -51,6 +52,7 @@ class AppRoutes {
   static const String reservationStudent = '/reservationStudent';
   static const String listaAppelliStudent = '/listaAppelliStudent';
   static const String careerSelector = '/careerSelector';
+  static const String menuStudent = '/menuStudent';
 
   //Teachers roots
   static const String classroomTeachers = '/classroomTeachers';
@@ -88,6 +90,7 @@ class AppRoutes {
     listaAppelliStudent: (context) => const ListaAppelliPage(),
     courseStudent: (context) => const CourseStudentPage(),
     careerSelector: (context) => const CareerSelectorPage(),
+    menuStudent: (context) => const StudentMenuPage(),
     feesStudent: (context) => const FeesUniStudentPage(),
     watherPage: (context) => const WeatherUniPage(),
 
@@ -110,37 +113,68 @@ class AppRoutes {
     viewAllAccessLibrary: (context) => const AccessLogsTable(),
   };
 
+  /// Generatore UNICO di tutte le rotte dell'app: la stessa transizione
+  /// morbida vale per ogni schermata (prima ce l'aveva solo la Home, per
+  /// questo passando da una tab all'altra le pagine "scattavano").
   static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
-    if (settings.name == home) {
+    // L'area studente non e' piu' una pagina fra tante: e' la shell
+    // persistente che tiene vive le cinque tab e possiede l'unica tab bar.
+    // Le voci della barra non generano piu' rotte, quindi qui passa solo
+    // la prima apertura (login, logout, cambio carriera).
+    final int tabRichiesta = StudentShell.rotteTab.indexOf(settings.name ?? '');
+    if (tabRichiesta >= 0) {
       return PageRouteBuilder(
         settings: settings,
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            const HomePage(),
-        transitionDuration: const Duration(milliseconds: 320),
-        reverseTransitionDuration: const Duration(milliseconds: 240),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-            reverseCurve: Curves.easeInCubic,
-          );
-
-          final slide = Tween<Offset>(
-            begin: const Offset(0, 0.05),
-            end: Offset.zero,
-          ).animate(curved);
-
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: slide,
-              child: child,
-            ),
-          );
-        },
+        pageBuilder: (context, _, __) => StudentShell(tabIniziale: tabRichiesta),
+        transitionDuration: const Duration(milliseconds: 260),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        transitionsBuilder: (context, animation, _, child) => FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: child,
+        ),
       );
     }
 
-    return null;
+    final WidgetBuilder? builder = routes[settings.name];
+    if (builder == null) return null;
+
+    return PageRouteBuilder(
+      settings: settings,
+      // Transizione piu' corta e senza ingrandimento: lo "scale" faceva
+      // respirare anche la barra in basso, e un elemento che dovrebbe
+      // stare fermo che si muove viene letto dall'occhio come instabilita'.
+      transitionDuration: const Duration(milliseconds: 300),
+      reverseTransitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final entra = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutQuint,
+          reverseCurve: Curves.easeInQuad,
+        );
+        final esce = CurvedAnimation(
+          parent: secondaryAnimation,
+          curve: Curves.easeOutQuint,
+          reverseCurve: Curves.easeInQuad,
+        );
+
+        // Dissolvenza incrociata con uno scivolamento minimo. Niente
+        // ScaleTransition: era quello a far "pulsare" la tab bar a ogni
+        // cambio di schermata.
+        return FadeTransition(
+          opacity: Tween<double>(begin: 1, end: 0).animate(esce),
+          child: FadeTransition(
+            opacity: entra,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.012),
+                end: Offset.zero,
+              ).animate(entra),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
   }
 }

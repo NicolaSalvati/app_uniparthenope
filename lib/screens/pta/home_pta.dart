@@ -29,6 +29,9 @@ class _PTAHomePageState extends State<PTAHomePage> {
 
     if (authenticatedUser == null) {
       return Scaffold(
+        // Il contenuto passa dietro la barra di vetro: senza questo la
+        // rifrazione non avrebbe nulla da piegare.
+        extendBody: true,
         appBar: const NavbarComponent(
           role: 'PTA',
           showBackButton: false,

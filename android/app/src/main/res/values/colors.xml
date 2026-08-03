@@ -2,5 +2,5 @@
 <resources>
     <!-- Colore primario dell'app (RGB: 69, 139, 177) -->
     <color name="splash_color">#458BB1</color>
-	<color name="ic_launcher_background">#1B4D72</color>
+	<color name="ic_launcher_background">#0C233B</color>
 </resources>

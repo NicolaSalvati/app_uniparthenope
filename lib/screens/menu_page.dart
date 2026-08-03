@@ -4,10 +4,9 @@ import '../app_localizations.dart';
 import '../app_routes.dart';
 import '../theme/redesign_colors.dart';
 import '../theme/redesign_text.dart';
+import '../widget/bottom_nav_bar.dart';
 import '../widget/logout_dialog_confirm.dart';
 import '../widget/redesign/hero_header.dart';
-import '../widget/redesign/r_nav_router.dart';
-import '../widget/redesign/r_navbar.dart';
 
 /// Menu principale del redesign: pagina intera (non più un bottom sheet),
 /// raggiunge tutte le sezioni non presenti nella nav bar principale.
@@ -100,10 +99,9 @@ class MenuPage extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: RNavBar(
-        current: RNavTab.menu,
-        onTap: (tab) => handleRNavTap(context, RNavTab.menu, tab),
-      ),
+      // Unica navbar dell'app: la stessa Liquid Glass di tutte le altre
+      // schermate, non piu' la vecchia RNavBar (rimossa).
+      bottomNavigationBar: const BottomNavBarComponent(),
     );
   }
 }

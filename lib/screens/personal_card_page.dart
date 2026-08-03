@@ -1,20 +1,25 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:math' as math;
 
 import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
-import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/utilityFunctions/auth_utils_function.dart';
-import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
 import 'package:appuniparthenope/widget/qr_code_widget.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Student Card unica, fedele al mockup: testata azzurra con sigillo e onda,
-/// foto grande, badge di iscrizione, dati anagrafici, codice dinamico con QR
-/// rigenerabile ogni 60 secondi e azioni Wallet / PDF.
+/// Tessera studente - layout "Medaglione / Colonnine".
+///
+/// Impianto, dall'alto: fascia blu verticale sul bordo sinistro col tasto
+/// indietro tondo in cima, marchio dell'ateneo centrato (logo.png + nome
+/// esteso), foto rotonda dentro un anello di avanzamento, nome, i sei dati
+/// su due righe di tre colonnine e infine il QR grande, rigenerato ogni 60
+/// secondi, con le azioni Wallet e PDF.
+///
+/// I due protagonisti sono la foto e il QR: i dati restano volutamente in
+/// secondo piano - testo piccolo e grigio, nessun riquadro attorno.
 class PersonalCardPage extends StatefulWidget {
   const PersonalCardPage({super.key});
 
@@ -23,25 +28,24 @@ class PersonalCardPage extends StatefulWidget {
 }
 
 class _PersonalCardPageState extends State<PersonalCardPage> {
+  /// Validita' del QR prima della rigenerazione automatica.
   static const int _durataCodice = 60;
+
+  /// Larghezza della fascia blu verticale a sinistra.
+  static const double _fascia = 44;
 
   Timer? _timer;
   int _secondiRimanenti = _durataCodice;
-  String _codiceSicurezza = '';
   bool _aggiornamentoInCorso = false;
   bool _avviato = false;
-  // Conferma "aggiornato" mostrata accanto al bottone "Cambia" invece di
-  // un toast in fondo schermo che finiva sovrapposto alla card del QR.
-  bool _confermaAggiornato = false;
 
   @override
   void initState() {
     super.initState();
-    _codiceSicurezza = _generaCodice();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (_secondiRimanenti <= 1) {
-        _rigeneraQr(automatico: true);
+        _rigeneraQr();
       } else {
         setState(() => _secondiRimanenti--);
       }
@@ -51,7 +55,6 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    context.read<BottomNavBarProvider>().updateIndex(3);
     if (!_avviato) {
       _avviato = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -66,19 +69,8 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
     super.dispose();
   }
 
-  /// Codice di sicurezza mostrato sotto il QR (formato 0000-AA00-0000).
-  String _generaCodice() {
-    final rnd = Random(DateTime.now().millisecondsSinceEpoch);
-    const lettere = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    String blocco(int n) =>
-        List.generate(n, (_) => rnd.nextInt(10).toString()).join();
-    final l1 = lettere[rnd.nextInt(lettere.length)];
-    final l2 = lettere[rnd.nextInt(lettere.length)];
-    return '${blocco(4)}-$l1$l2${blocco(2)}-${blocco(4)}';
-  }
-
-  /// Richiede un nuovo QR alle API e riparte con il conto alla rovescia.
-  Future<void> _rigeneraQr({bool automatico = false}) async {
+  /// Chiede un nuovo QR alle API e fa ripartire il conto alla rovescia.
+  Future<void> _rigeneraQr() async {
     if (_aggiornamentoInCorso) return;
     setState(() {
       _aggiornamentoInCorso = true;
@@ -88,20 +80,15 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
     if (!mounted) return;
     setState(() {
       _aggiornamentoInCorso = false;
-      _codiceSicurezza = _generaCodice();
       _secondiRimanenti = _durataCodice;
     });
-    if (!automatico) {
-      setState(() => _confermaAggiornato = true);
-      Future.delayed(const Duration(milliseconds: 1600), () {
-        if (mounted) setState(() => _confermaAggiornato = false);
-      });
-    }
   }
 
   void _nonDisponibile(String cosa) {
-    showStudentToast(context,
-        '$cosa ${AppLocalizations.of(context).translate('not_yet_available_suffix')}',
+    final suffisso = AppLocalizations.of(context).translate(
+        'not_yet_available_suffix',
+        fallback: 'non e\u0300 ancora disponibile');
+    showStudentToast(context, '$cosa $suffisso',
         icon: Icons.schedule_rounded, warning: true);
   }
 
@@ -113,10 +100,13 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
     final career = auth.selectedCareer ?? const <String, dynamic>{};
     if (user == null) return const StudentFrame(child: StudentLoading());
 
+    final loc = AppLocalizations.of(context);
+    final topSafe = MediaQuery.of(context).padding.top;
+
+    // L'API restituisce nome e cognome tutti maiuscoli: toCamelCase li
+    // riporta a "Mario Rossi" (e "De Martino" per i cognomi composti).
     final nome = (anagrafe?.nome ?? user.firstName ?? '').trim();
     final cognome = (anagrafe?.cognome ?? user.lastName ?? '').trim();
-    // L'API restituisce nome/cognome tutti maiuscoli: toCamelCase li
-    // riporta a "Carmine Coppola" (e "De Martino" per i cognomi composti).
     final fullName = toCamelCase('$nome $cognome'.trim());
 
     final now = DateTime.now();
@@ -124,545 +114,140 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
     final aa = '$inizio/${((inizio + 1) % 100).toString().padLeft(2, '0')}';
 
     final dettaglio = career['dettaglioTratto'];
-    final enrolledStatusFallback =
-        AppLocalizations.of(context).translate('enrolled_student_status');
+    final statoFallback =
+        loc.translate('enrolled_student_status', fallback: 'Iscritto');
     final stato = dettaglio is Map
-        ? (dettaglio['statoIscrDes'] ??
-                dettaglio['statoDes'] ??
-                enrolledStatusFallback)
+        ? (dettaglio['statoIscrDes'] ?? dettaglio['statoDes'] ?? statoFallback)
             .toString()
-        : enrolledStatusFallback;
-
-    final facolta = career['facDes']?.toString();
-    final corso = career['cdsDes']?.toString() ?? '\u2014';
-
-    final minuti = (_secondiRimanenti ~/ 60).toString().padLeft(2, '0');
-    final secondi = (_secondiRimanenti % 60).toString().padLeft(2, '0');
+        : statoFallback;
 
     return StudentFrame(
-      bottomNavigationBar: const BottomNavBarComponent(),
-      // Testata + identita' (foto/nome/badge) fisse in uno Stack di altezza
-      // esplicita (niente margin negativo: Container non lo accetta, va in
-      // assert-crash a runtime), poi solo la card e i bottoni sotto
-      // scorrono, in un Expanded(SingleChildScrollView).
-      child: Column(
+      backgroundColor: AppColors.canvasColor,
+      child: Stack(
         children: [
-          SizedBox(
-            // 246 testata - 54 di sovrapposizione + ~206 blocco identita'
-            // (foto 102 + nome 30 + badge 32 + spaziature).
-            height: 398,
-            width: double.infinity,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-          // -------------------- testata --------------------
-          SizedBox(
-            height: 246,
-            width: double.infinity,
-            child: Stack(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment(-0.6, -1),
-                      end: Alignment(0.6, 1),
-                      colors: [
-                        AppColors.primaryDarkColor,
-                        AppColors.primaryColor,
-                      ],
-                    ),
-                  ),
-                ),
-                SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Piu' in alto di prima: la foto (che scende sotto)
-                        // arriva a coprire fino a qui, e senza questo
-                        // margine "PARTHENOPE" ci finiva dietro.
-                        const SizedBox(height: 26),
-                        Center(
-                          child: Column(
-                            children: [
-                              Image.asset(
-                                'assets/logoWhite.png',
-                                height: 46,
-                                fit: BoxFit.contain,
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                AppLocalizations.of(context)
-                                    .translate('university_of_naples_label'),
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  letterSpacing: 1.9,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primaryMidColor,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                AppLocalizations.of(context)
-                                    .translate('parthenope_label'),
-                                style: displayStyle(
-                                  size: 14,
-                                  weight: FontWeight.w700,
-                                  color: Colors.white,
-                                  letterSpacing: 3.2,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: -1,
-                  height: 66,
-                  child: CustomPaint(
-                    painter: StudentWavePainter(
-                      stroke: AppColors.primaryMidColor,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 20,
-                  top: MediaQuery.of(context).padding.top,
-                  child: const StudentBackButton(),
-                ),
-              ],
-            ),
-          ),
-
-          // -------------------- identita' (fissa, non scorre) --------------
+          // ---------------- fascia blu verticale ----------------
           Positioned(
-            top: 246 - 54,
+            top: 0,
+            bottom: 0,
             left: 0,
-            right: 0,
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.canvasColor,
-                    boxShadow: studentShadow,
-                  ),
-                  child: CircleAvatar(
-                    radius: 46,
-                    backgroundColor: AppColors.primaryPaleColor,
-                    backgroundImage:
-                        studentProfileProvider(auth.profileImage),
-                  ),
+            width: _fascia,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    const Color(0xFF0C233B),
+                    AppColors.primaryDarkColor,
+                    AppColors.primaryColor,
+                  ],
+                  stops: const [0, .55, 1],
                 ),
-                const SizedBox(height: 14),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+              ),
+              alignment: Alignment.center,
+              // Il margine in alto compensa il tasto indietro: senza, la
+              // scritta verticale gli finirebbe addosso.
+              child: Padding(
+                padding: EdgeInsets.only(top: topSafe + 46),
+                child: RotatedBox(
+                  quarterTurns: 3,
                   child: Text(
-                    fullName.isEmpty
-                        ? AppLocalizations.of(context)
-                            .translate('home_student_fallback')
-                        : fullName,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: displayStyle(
-                      size: 24,
-                      weight: FontWeight.w700,
-                      color: AppColors.primaryDarkColor,
-                      height: 1.15,
+                    loc
+                        .translate('card_side_label', fallback: 'Studente')
+                        .toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 7,
+                      color: Colors.white,
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                        colors: [AppColors.greenPale, kGreenMid]),
-                    borderRadius: BorderRadius.circular(22),
-                    boxShadow: [
-                      BoxShadow(
-                          color: AppColors.greenColor.withValues(alpha: .22),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3)),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: AppColors.greenColor,
-                          shape: BoxShape.circle,
+              ),
+            ),
+          ),
+
+          // ---------------- contenuto ----------------
+          Positioned.fill(
+            left: _fascia,
+            child: SafeArea(
+              left: false,
+              child: LayoutBuilder(
+                builder: (context, vincoli) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: vincoli.maxHeight),
+                    child: IntrinsicHeight(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+                        child: Column(
+                          children: [
+                            _marchio(loc),
+                            const SizedBox(height: 12),
+                            _filetto(),
+                            const SizedBox(height: 18),
+                            _medaglione(auth, stato),
+                            const SizedBox(height: 15),
+                            Text(
+                              loc
+                                  .translate('student_card_kind_label',
+                                      fallback: 'Tessera studente')
+                                  .toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 4.4,
+                                color: AppColors.primaryColor,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              fullName.isEmpty
+                                  ? loc.translate('home_student_fallback')
+                                  : fullName,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: displayStyle(
+                                size: 26,
+                                weight: FontWeight.w700,
+                                color: AppColors.inkColor,
+                                height: 1.05,
+                                letterSpacing: -.5,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            _colonnine(loc, anagrafe, user, career, aa),
+                            Expanded(child: _zonaQr(loc)),
+                            _azioni(loc),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '$stato · $aa',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: kLodeGreen,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 18),
-              ],
-            ),
-          ),
-              ],
+              ),
             ),
           ),
 
-          // -------------------- contenuto scorrevole --------------------
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  // -------------------- tessera unica "a biglietto" --------
-                  // -------------------- tessera unica "a biglietto" --------
-                  // Un'unica card invece di due riquadri separati: dati
-                  // anagrafici sopra, QR sotto, divisi da una linea
-                  // tratteggiata coi due "fori" ai lati \u2014 stesso linguaggio
-                  // di un vero biglietto/boarding pass, non un modulo.
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: AppColors.canvasColor,
-                        borderRadius: BorderRadius.circular(26),
-                        border: Border.all(color: AppColors.lineColor),
-                        boxShadow: studentShadow,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-                            child: Column(
-                              children: [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                        child: _campoIcona(
-                                            Icons.badge_rounded,
-                                            AppLocalizations.of(context)
-                                                .translate(
-                                                    'student_id_label'),
-                                            career['matricola']?.toString())),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                        child: _campoIcona(
-                                            Icons.cake_rounded,
-                                            AppLocalizations.of(context)
-                                                .translate('dob_label'),
-                                            anagrafe?.dataNascita
-                                                ?.split(' ')
-                                                .first)),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                        child: _campoIcona(
-                                            Icons.fingerprint_rounded,
-                                            AppLocalizations.of(context)
-                                                .translate('cf_label'),
-                                            anagrafe?.codFis ?? user.codFis,
-                                            monospace: true)),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                        child: _campoIcona(
-                                            Icons.school_rounded,
-                                            AppLocalizations.of(context)
-                                                .translate(
-                                                    'home_degree_fallback'),
-                                            facolta == null || facolta.isEmpty
-                                                ? corso
-                                                : '$corso \u00b7 $facolta')),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          _TicketDivider(color: AppColors.lineColor),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      AppLocalizations.of(context)
-                                          .translate('dynamic_code_label'),
-                                      style: displayStyle(
-                                        size: 16.5,
-                                        weight: FontWeight.w700,
-                                        color: AppColors.primaryDarkColor,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    AnimatedSwitcher(
-                                      duration:
-                                          const Duration(milliseconds: 220),
-                                      child: _confermaAggiornato
-                                          ? Container(
-                                              key: const ValueKey('ok'),
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 7),
-                                              decoration: BoxDecoration(
-                                                gradient: LinearGradient(
-                                                    colors: [
-                                                      AppColors.greenPale,
-                                                      kGreenMid
-                                                    ]),
-                                                borderRadius:
-                                                    BorderRadius.circular(20),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize:
-                                                    MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                      Icons.check_rounded,
-                                                      size: 14,
-                                                      color: kLodeGreen),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                      AppLocalizations.of(
-                                                              context)
-                                                          .translate(
-                                                              'updated_label'),
-                                                      style: TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        color: kLodeGreen,
-                                                      )),
-                                                ],
-                                              ),
-                                            )
-                                          : GestureDetector(
-                                              key: const ValueKey('refresh'),
-                                              onTap: _aggiornamentoInCorso
-                                                  ? null
-                                                  : () => _rigeneraQr(),
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 12,
-                                                        vertical: 7),
-                                                decoration: BoxDecoration(
-                                                  gradient:
-                                                      LinearGradient(colors: [
-                                                    AppColors.primaryPaleColor,
-                                                    AppColors.primaryMidColor,
-                                                  ]),
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          20),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    _aggiornamentoInCorso
-                                                        ? SizedBox(
-                                                            width: 13,
-                                                            height: 13,
-                                                            child:
-                                                                CircularProgressIndicator(
-                                                              strokeWidth: 2,
-                                                              color: AppColors
-                                                                  .primaryDarkColor,
-                                                            ),
-                                                          )
-                                                        : Icon(
-                                                            Icons
-                                                                .refresh_rounded,
-                                                            size: 14,
-                                                            color: AppColors
-                                                                .primaryDarkColor),
-                                                    const SizedBox(width: 6),
-                                                    Text(
-                                                      AppLocalizations.of(
-                                                              context)
-                                                          .translate(
-                                                              'menu_change'),
-                                                      style: TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        color: AppColors
-                                                            .primaryDarkColor,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 18),
-                                GestureDetector(
-                                  onTap: _aggiornamentoInCorso
-                                      ? null
-                                      : () => _rigeneraQr(),
-                                  child: Container(
-                                    width: 196,
-                                    height: 196,
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [
-                                          Colors.white,
-                                          AppColors.primaryPaleColor,
-                                        ],
-                                      ),
-                                      borderRadius: BorderRadius.circular(22),
-                                      border: Border.all(
-                                          color: AppColors.primaryMidColor,
-                                          width: 2),
-                                    ),
-                                    child: const QRCodeWidget(
-                                      size: 168,
-                                      borderWidth: 0,
-                                      radius: 12,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  AppLocalizations.of(context)
-                                      .translate('card_qr_hint'),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.inkSoft,
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 9),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryPaleColor,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    '${AppLocalizations.of(context).translate('security_code_prefix')} $_codiceSicurezza  \u00b7  \u21bb $minuti:$secondi',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      letterSpacing: .6,
-                                      fontWeight: FontWeight.w800,
-                                      fontFeatures: [
-                                        FontFeature.tabularFigures()
-                                      ],
-                                      color: AppColors.primaryDarkColor,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // -------------------- azioni --------------------
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: ElevatedButton.icon(
-                            onPressed: () => _nonDisponibile(
-                                AppLocalizations.of(context)
-                                    .translate('wallet_label')),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryDarkColor,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 17),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18)),
-                            ),
-                            icon: const Icon(
-                                Icons.account_balance_wallet_outlined,
-                                size: 18),
-                            label: Text(
-                              AppLocalizations.of(context)
-                                  .translate('add_to_wallet_action'),
-                              style: TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _nonDisponibile(
-                                AppLocalizations.of(context)
-                                    .translate('export_pdf_label')),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primaryDarkColor,
-                              backgroundColor: AppColors.canvasColor,
-                              side:
-                                  BorderSide(color: AppColors.lineColor),
-                              padding: const EdgeInsets.symmetric(vertical: 17),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18)),
-                            ),
-                            icon: const Icon(Icons.picture_as_pdf_outlined,
-                                size: 18),
-                            label: Text(
-                              AppLocalizations.of(context)
-                                  .translate('pdf_label'),
-                              style: TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Spazio finale: consente di scorrere oltre i bottoni
-                  // "Aggiungi a Wallet" / "PDF" senza che la navbar li copra.
-                  const SizedBox(height: 150),
-                ],
+          // ---------------- tasto indietro, tondo, sulla fascia ----------
+          Positioned(
+            top: topSafe + 6,
+            left: 5,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => StudentBackButton.indietro(context),
+              child: Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: .18),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: .44)),
+                ),
+                child: const Icon(Icons.arrow_back_ios_new_rounded,
+                    size: 15, color: Colors.white),
               ),
             ),
           ),
@@ -671,90 +256,395 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
     );
   }
 
-  /// Riga dati con icona: coerente con le tile del dettaglio appello
-  /// (icona colorata + etichetta piccola sopra, valore serif sotto), invece
-  /// del vecchio "etichetta/valore" spoglio da modulo.
-  Widget _campoIcona(IconData icona, String etichetta, String? valore,
-          {bool monospace = false}) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  // -------------------------------------------------------------------------
+  // Pezzi della schermata
+  // -------------------------------------------------------------------------
+
+  /// Logo dell'ateneo (assets/logo.png) accanto al nome esteso, centrati.
+  Widget _marchio(AppLocalizations loc) => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Row(
+          Image.asset('assets/logo.png', height: 34, fit: BoxFit.contain),
+          const SizedBox(width: 9),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icona, size: 13, color: AppColors.primaryDarkColor),
-              const SizedBox(width: 5),
               Text(
-                etichetta.toUpperCase(),
+                loc
+                    .translate('university_of_naples_label',
+                        fallback: 'Universita\u0300 degli Studi di Napoli')
+                    .toUpperCase(),
                 style: TextStyle(
-                  fontSize: 9.5,
-                  letterSpacing: 1.1,
+                  fontSize: 6.8,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                  height: 1.35,
                   color: AppColors.inkFaint,
+                ),
+              ),
+              Text(
+                loc
+                    .translate('parthenope_label', fallback: 'Parthenope')
+                    .toUpperCase(),
+                style: displayStyle(
+                  size: 12.5,
+                  weight: FontWeight.w700,
+                  color: AppColors.primaryDarkColor,
+                  letterSpacing: 2.4,
+                  height: 1.12,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            (valore == null || valore.trim().isEmpty)
-                ? '\u2014'
-                : valore.trim(),
-            style: displayStyle(
-              size: monospace ? 15 : 16,
-              weight: FontWeight.w700,
-              color: AppColors.primaryDarkColor,
-              height: 1.3,
-              letterSpacing: monospace ? .8 : null,
+        ],
+      );
+
+  /// Filetto che sfuma verso i due lati.
+  Widget _filetto() => Container(
+        height: 1,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              AppColors.lineColor.withValues(alpha: 0),
+              AppColors.lineColor,
+              AppColors.lineColor,
+              AppColors.lineColor.withValues(alpha: 0),
+            ],
+            stops: const [0, .18, .82, 1],
+          ),
+        ),
+      );
+
+  /// Foto rotonda dentro l'anello verde, con alone azzurro e badge di stato.
+  Widget _medaglione(AuthProvider auth, String stato) => SizedBox(
+        width: 186,
+        height: 194,
+        child: Stack(
+          alignment: Alignment.topCenter,
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 186,
+              height: 186,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.primaryPaleColor,
+                    AppColors.primaryPaleColor.withValues(alpha: 0),
+                  ],
+                  stops: const [0, .68],
+                ),
+              ),
+            ),
+            CustomPaint(
+              size: const Size(186, 186),
+              painter: _AnelloPainter(
+                percentuale: .78,
+                colore: AppColors.greenColor,
+                sfondo: AppColors.lineColor,
+              ),
+            ),
+            Positioned(
+              top: 18,
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.canvasColor,
+                  boxShadow: studentShadow,
+                ),
+                child: CircleAvatar(
+                  radius: 69,
+                  backgroundColor: AppColors.primaryPaleColor,
+                  backgroundImage: studentProfileProvider(auth.profileImage),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 0,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.canvasColor,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: kGreenMid),
+                  boxShadow: studentShadow,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: AppColors.greenColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      stato.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: .6,
+                        color: kLodeGreen,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// I sei dati: due righe da tre colonnine, divise da filetti verticali.
+  Widget _colonnine(
+    AppLocalizations loc,
+    dynamic anagrafe,
+    dynamic user,
+    Map<String, dynamic> career,
+    String aa,
+  ) {
+    final matricola = career['matricola']?.toString();
+    final nascita = anagrafe?.dataNascita?.toString().split(' ').first;
+    final codFis = (anagrafe?.codFis ?? user.codFis)?.toString();
+    final dipartimento = career['facDes']?.toString();
+    final corso = career['cdsDes']?.toString();
+
+    return Column(
+      children: [
+        _riga([
+          _campo(loc.translate('student_id_label'), matricola, mono: true),
+          _campo(loc.translate('dob_label'), nascita),
+          _campo(loc.translate('academic_year_label'), aa),
+        ]),
+        const SizedBox(height: 11),
+        _riga([
+          _campo(loc.translate('cf_label'), codFis, mono: true),
+          _campo(loc.translate('department_label', fallback: 'Dipartimento'),
+              dipartimento),
+          _campo(loc.translate('course_label'), corso),
+        ]),
+      ],
+    );
+  }
+
+  /// Tre colonnine affiancate, divise da due filetti verticali corti.
+  Widget _riga(List<Widget> campi) => IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: campi[0]),
+            _divisore(),
+            Expanded(child: campi[1]),
+            _divisore(),
+            Expanded(child: campi[2]),
+          ],
+        ),
+      );
+
+  Widget _divisore() => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Container(width: 1, color: AppColors.lineColor),
+      );
+
+  /// Etichetta minuscola sopra, valore piccolo e grigio sotto, centrati.
+  Widget _campo(String etichetta, String? valore, {bool mono = false}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              etichetta.toUpperCase(),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 7,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.4,
+                color: AppColors.inkFaint,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              (valore == null || valore.trim().isEmpty)
+                  ? '\u2014'
+                  : valore.trim(),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: mono ? 10 : 11,
+                fontWeight: FontWeight.w700,
+                height: 1.24,
+                letterSpacing: mono ? -.2 : null,
+                color: AppColors.inkSoft,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// QR grande: si tocca per rigenerarlo, sotto c'e' il conto alla rovescia.
+  Widget _zonaQr(AppLocalizations loc) => Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GestureDetector(
+              onTap: _aggiornamentoInCorso ? null : _rigeneraQr,
+              child: Container(
+                width: 208,
+                height: 208,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(19),
+                  border: Border.all(color: AppColors.lineColor),
+                  boxShadow: studentShadow,
+                ),
+                child: const QRCodeWidget(
+                  size: 184,
+                  borderWidth: 0,
+                  radius: 10,
+                ),
+              ),
+            ),
+            const SizedBox(height: 9),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 13,
+                  height: 13,
+                  child: _aggiornamentoInCorso
+                      ? CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primaryDarkColor,
+                        )
+                      : Center(
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  '${loc.translate('qr_renew_in_prefix', fallback: 'Si rinnova tra')} ${_secondiRimanenti}s',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryDarkColor,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget _azioni(AppLocalizations loc) => Row(
+        children: [
+          Expanded(
+            flex: 2,
+            child: ElevatedButton.icon(
+              onPressed: () => _nonDisponibile(
+                  loc.translate('wallet_label', fallback: 'Wallet')),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryDarkColor,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+              ),
+              icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+              label: Text(
+                loc.translate('add_to_wallet_action',
+                    fallback: 'Aggiungi a Wallet'),
+                style:
+                    const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () => _nonDisponibile(
+                  loc.translate('export_pdf_label', fallback: 'Esporta PDF')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.inkColor,
+                backgroundColor: AppColors.canvasColor,
+                side: BorderSide(color: AppColors.lineColor),
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+              ),
+              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+              label: Text(
+                loc.translate('pdf_label', fallback: 'PDF'),
+                style:
+                    const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+              ),
             ),
           ),
         ],
       );
 }
 
-/// Divisore "a biglietto": linea tratteggiata con due semicerchi che
-/// bucano i bordi della card, come tra le due meta' di un boarding pass.
-class _TicketDivider extends StatelessWidget {
-  final Color color;
-  const _TicketDivider({required this.color});
+/// Anello di avanzamento attorno alla foto: traccia chiara sotto, arco verde
+/// sopra che parte da ore 12 e gira in senso orario.
+class _AnelloPainter extends CustomPainter {
+  final double percentuale;
+  final Color colore;
+  final Color sfondo;
 
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 20,
-        child: CustomPaint(
-          painter: _TicketDividerPainter(color),
-          size: const Size(double.infinity, 20),
-        ),
-      );
-}
-
-class _TicketDividerPainter extends CustomPainter {
-  final Color lineColor;
-  const _TicketDividerPainter(this.lineColor);
+  const _AnelloPainter({
+    required this.percentuale,
+    required this.colore,
+    required this.sfondo,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    const notchRadius = 12.0;
-    final notchPaint = Paint()..color = AppColors.canvasColor;
-    canvas.drawCircle(
-        Offset(0, size.height / 2), notchRadius, notchPaint);
-    canvas.drawCircle(
-        Offset(size.width, size.height / 2), notchRadius, notchPaint);
+    final centro = Offset(size.width / 2, size.height / 2);
+    final raggio = (size.width / 2) - 3;
 
-    final dashPaint = Paint()
-      ..color = lineColor
-      ..strokeWidth = 1.4
+    final traccia = Paint()
+      ..color = sfondo
+      ..strokeWidth = 5
       ..style = PaintingStyle.stroke;
-    const dashWidth = 6.0;
-    const dashGap = 5.0;
-    var x = notchRadius + 4;
-    final y = size.height / 2;
-    while (x < size.width - notchRadius - 4) {
-      canvas.drawLine(
-          Offset(x, y), Offset(x + dashWidth, y), dashPaint);
-      x += dashWidth + dashGap;
-    }
+    canvas.drawCircle(centro, raggio, traccia);
+
+    final arco = Paint()
+      ..color = colore
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawArc(
+      Rect.fromCircle(center: centro, radius: raggio),
+      -math.pi / 2,
+      2 * math.pi * percentuale.clamp(0.0, 1.0),
+      false,
+      arco,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _TicketDividerPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _AnelloPainter oldDelegate) =>
+      oldDelegate.percentuale != percentuale ||
+      oldDelegate.colore != colore ||
+      oldDelegate.sfondo != sfondo;
 }

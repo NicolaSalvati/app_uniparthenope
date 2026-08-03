@@ -5,6 +5,7 @@ import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/studentService/exam_data.dart';
 import 'package:appuniparthenope/model/studentService/reservation_data.dart';
 import 'package:appuniparthenope/model/studentService/student_course_data.dart';
+import 'package:appuniparthenope/model/studentService/student_career_data.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
@@ -13,9 +14,15 @@ import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
 import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
 import 'package:appuniparthenope/screens/student/lista_appelli_page.dart';
 import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
+import 'package:appuniparthenope/widget/student_shell.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+/// Blu della home dello studente. Vive qui e non in `AppColors` perche'
+/// riguarda solo questa schermata: le altre continuano a usare la palette
+/// generale dell'app.
+const Color kHomeBlue = Color(0xFF2A4C6F);
 
 /// Home fedele alla schermata "Home" del prototipo HTML:
 /// hero con skyline + glow, dock con `.id-strip`, `.qa` a 4 colonne,
@@ -72,6 +79,7 @@ class _HomePageState extends State<HomePage> {
     final detail = career['dettaglioTratto'] as Map<String, dynamic>?;
     final stats = exams.totalExamStudent;
     final avg = exams.weightedAverageStatsStudent;
+    final avgAri = exams.aritmeticAverageStatsStudent;
     final grades = exams.allExamStudent ?? <ExamData>[];
     final reservations = exams.allReservationInfo ?? <ReservationInfo>[];
 
@@ -121,6 +129,12 @@ class _HomePageState extends State<HomePage> {
             ? daSostenere
             : ((totaleEsami - superati) < 0 ? 0 : totaleEsami - superati);
 
+    // Avanzamento sugli esami: stessa logica dei CFU, ma contata sul
+    // numero di prove del piano di studi invece che sui crediti.
+    final pctEsami = totaleEsami > 0
+        ? (superati / totaleEsami).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+
     // Solo le prenotazioni future, ordinate dalla piu' vicina.
     final oggi = DateTime.now();
     final prossimi = reservations.where((r) {
@@ -156,79 +170,71 @@ class _HomePageState extends State<HomePage> {
                 ? AppLocalizations.of(context).translate('home_student_fallback')
                 : name,
             back: false,
-            height: 168,
-            // Il dock bianco sotto (matricola/anno) risale di 24px sopra
-            // l'header (StudentDock usa Transform.translate(0,-24)): con
-            // meno spazio qui la pillola del corso ci finiva sotto.
-            bottomSpace: 32,
+            // Senza la pillola del corso la fascia puo' essere piu' bassa.
+            height: 146,
+            // Nome a 21: stessa misura dei titoli di sezione della home.
+            titleSize: 21,
+            // Saluto e nome sono un blocco unico e compatto.
+            eyebrowGap: 2,
+            // Il testo parte dalla stessa verticale di MATRICOLA nella card
+            // (dock a 20 + padding interno 12 = 32).
+            horizontalPadding: 32,
+            // Spazio riservato alla foto (44 + aria).
+            trailingReserve: 58,
+            // Tinta unita della home: niente gradiente, niente alone.
+            background: kHomeBlue,
+            // Header blu pulito: niente profilo di edifici in filigrana.
+            skyline: false,
+            // La card della matricola risale di 30px sopra la fascia: qui
+            // resta l'aria necessaria perche' ci stia a cavallo.
+            bottomSpace: 34,
             // Saluto, nome e foto risalgono: niente spazio morto in alto.
             titleGap: 0,
-            topSpace: 0,
+            topSpace: 10,
             // La foto non occupa spazio nel flusso: il saluto parte subito
             // sotto la status bar e la foto resta allineata al nome.
             trailing: SizedBox(
-              width: 62,
+              width: 44,
               height: 0,
               child: OverflowBox(
                 maxHeight: 200,
                 alignment: Alignment.topCenter,
                 child: Transform.translate(
-                  offset: const Offset(0, 18),
+                  // Centrata sulle due righe di testo e alzata di 4px.
+                  offset: const Offset(0, -6),
                   child: StudentProfileAvatar(
                     image: auth.profileImage,
-                    radius: 30,
+                    // 44px di diametro: il minimo tocco comodo su iOS.
+                    radius: 22,
+                    // Niente anello bianco: cerchio netto.
+                    ring: false,
                   ),
                 ),
               ),
             ),
-            // Margine a destra: senza, la pillola (senza larghezza propria)
-            // si estende sotto la foto profilo che galleggia lì.
-            child: Padding(
-              padding: const EdgeInsets.only(right: 74),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .14),
-                  border: Border.all(color: Colors.white.withValues(alpha: .2)),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  (career['cdsDes'] ??
-                          AppLocalizations.of(context)
-                              .translate('home_degree_fallback'))
-                      .toString(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
+            // Nella fascia blu restano solo saluto, nome e foto: la pillola
+            // con il corso di laurea e' stata tolta.
           ),
 
           // ---------------- dock: id-strip ----------------
           // Fisso insieme all'header: come la matricola/anno stava prima,
           // non deve scomparire scorrendo (l'utente lo vuole "bloccato").
           StudentDock(
-            child: StudentIdStrip(cells: [
-              [
-                AppLocalizations.of(context).translate('home_id_label'),
-                (career['matricola'] ?? '—').toString(),
-              ],
-              [
-                AppLocalizations.of(context)
-                    .translate('home_year_enrolled_label'),
-                aa,
-              ],
-              [
-                AppLocalizations.of(context).translate('home_year_label'),
-                anno == null ? '—' : '$anno°',
-              ],
-            ]),
+            // 30px sopra la fascia: la card resta a cavallo, circa meta' sul
+            // blu e meta' sul chiaro.
+            lift: 30,
+            child: StudentIdHighlight(
+              idLabel: AppLocalizations.of(context).translate('home_id_label'),
+              idValue: (career['matricola'] ?? '—').toString(),
+              aaLabel: AppLocalizations.of(context)
+                  .translate('home_year_enrolled_label'),
+              aaValue: aa,
+              yearLabel:
+                  AppLocalizations.of(context).translate('home_year_label'),
+              yearValue: anno == null ? '—' : '$anno°',
+              copiedMessage:
+                  AppLocalizations.of(context).translate('home_id_copied'),
+            ),
           ),
 
           Expanded(
@@ -251,19 +257,26 @@ class _HomePageState extends State<HomePage> {
                             Expanded(
                               child: StudentQuickAction(
                                 icon: Icons.contact_page_outlined,
+                                filled: true,
+                                tint: kHomeBlue,
                                 label: AppLocalizations.of(context)
                                     .translate('qa_card'),
+                                // Tessera e Appelli sono tab della shell:
+                                // si accende la tab, non si apre una copia
+                                // della schermata sopra la Home.
                                 onTap: () =>
-                                    Navigator.pushNamed(context, '/qrCodePage'),
+                                    apriTabStudente(context, '/qrCodePage'),
                               ),
                             ),
                             const SizedBox(width: 9),
                             Expanded(
                               child: StudentQuickAction(
                                 icon: Icons.calendar_today_outlined,
+                                filled: true,
+                                tint: kHomeBlue,
                                 label: AppLocalizations.of(context)
                                     .translate('qa_exams'),
-                                onTap: () => Navigator.pushNamed(
+                                onTap: () => apriTabStudente(
                                     context, '/listaAppelliStudent'),
                               ),
                             ),
@@ -271,9 +284,10 @@ class _HomePageState extends State<HomePage> {
                             Expanded(
                               child: StudentQuickAction(
                                 icon: Icons.attach_money_rounded,
+                                filled: true,
+                                tint: kHomeBlue,
                                 label: AppLocalizations.of(context)
                                     .translate('qa_fees'),
-                                green: true,
                                 onTap: () => Navigator.pushNamed(
                                     context, '/feesStudent'),
                               ),
@@ -282,6 +296,8 @@ class _HomePageState extends State<HomePage> {
                             Expanded(
                               child: StudentQuickAction(
                                 icon: Icons.chat_bubble_outline_rounded,
+                                filled: true,
+                                tint: kHomeBlue,
                                 label: AppLocalizations.of(context)
                                     .translate('qa_courses'),
                                 onTap: () => Navigator.pushNamed(
@@ -293,25 +309,26 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 20),
 
                         // ---------------- prossimo appello ----------------
-                        StudentSectionTitle(
-                          AppLocalizations.of(context)
-                              .translate('next_exam_title'),
-                          action:
-                              AppLocalizations.of(context).translate('action_all'),
-                          onAction: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ListaAppelliPage(
-                                  filtroIniziale: FiltroAppelli.prenotati),
+                        // Senza prenotazioni la sezione sparisce del tutto:
+                        // niente titolo e niente stato vuoto.
+                        if (prossimi.isNotEmpty)
+                          StudentSectionTitle(
+                            AppLocalizations.of(context)
+                                .translate('next_exam_title'),
+                            action: AppLocalizations.of(context)
+                                .translate('action_all'),
+                            onAction: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ListaAppelliPage(
+                                    filtroIniziale: FiltroAppelli.prenotati),
+                              ),
                             ),
                           ),
-                        ),
-                        if (prossimi.isEmpty)
-                          StudentEmpty(AppLocalizations.of(context)
-                              .translate('empty_no_booked_exam'))
-                        else
+                        if (prossimi.isNotEmpty) ...[
                           _nextCard(prossimi.first),
-                        const SizedBox(height: 20),
+                          const SizedBox(height: 20),
+                        ],
 
                         // ---------------- percorso accademico ----------------
                         StudentSectionTitle(
@@ -320,126 +337,57 @@ class _HomePageState extends State<HomePage> {
                           action: AppLocalizations.of(context)
                               .translate('action_transcript'),
                           onAction: () =>
-                              Navigator.pushNamed(context, '/carrerStudent'),
+                              apriTabStudente(context, '/carrerStudent'),
                         ),
+                        // Layout "W7 - Filetto in mezzo": due anelli
+                        // affiancati (crediti ed esami) separati da un
+                        // filetto verticale che prosegue idealmente nei
+                        // filetti del piede con le medie.
                         StudentCard(
                           padding: const EdgeInsets.all(17),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                          Row(
-                            children: [
-                              StudentRing(
-                                percent: pct,
-                                value: '${(pct * 100).round()}%',
-                                label: AppLocalizations.of(context)
-                                    .translate('cfu_label'),
-                                size: 86,
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                              IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    Text.rich(
-                                      TextSpan(children: [
-                                        TextSpan(
-                                          text: '${cfu.toInt()}',
-                                          style: displayStyle(
-                                              size: 25,
-                                              weight: FontWeight.w700),
-                                        ),
-                                        TextSpan(
-                                          text: ' / ${total.toInt()} '
-                                              '${AppLocalizations.of(context).translate('cfu_label')}',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.inkSoft,
-                                          ),
-                                        ),
-                                      ]),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: Stack(
-                                        children: [
-                                          Container(
-                                              height: 8,
-                                              color:
-                                                  AppColors.primaryPaleColor),
-                                          FractionallySizedBox(
-                                            widthFactor: pct,
-                                            child: Container(
-                                              height: 8,
-                                              decoration: BoxDecoration(
-                                                gradient:
-                                                    LinearGradient(colors: [
-                                                  AppColors.primaryColor,
-                                                  AppColors.greenColor,
-                                                ]),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                    Expanded(
+                                      child: _anelloVoce(
+                                        percent: pct,
+                                        valore: '${(pct * 100).round()}%',
+                                        dentro: AppLocalizations.of(context)
+                                            .translate('cfu_label'),
+                                        titolo: AppLocalizations.of(context)
+                                            .translate('credits_label'),
+                                        sotto: '${cfu.toInt()} / '
+                                            '${total.toInt()}',
                                       ),
                                     ),
-                                    const SizedBox(height: 9),
-                                    Row(
-                                      children: [
-                                        _legend(
-                                          AppColors.greenColor,
-                                          '$superati '
-                                          '${AppLocalizations.of(context).translate('passed_suffix')}',
-                                        ),
-                                        const SizedBox(width: 14),
-                                        _legend(
-                                          AppColors.primaryPaleColor,
-                                          '$mancanti '
-                                          '${AppLocalizations.of(context).translate('remaining_suffix')}',
-                                        ),
-                                      ],
+                                    Container(
+                                      width: 1,
+                                      color: AppColors.lineColor,
+                                    ),
+                                    Expanded(
+                                      child: _anelloVoce(
+                                        percent: pctEsami,
+                                        valore: '$superati',
+                                        suffisso: '/$totaleEsami',
+                                        dentro: AppLocalizations.of(context)
+                                            .translate('exam_count_label'),
+                                        titolo: AppLocalizations.of(context)
+                                            .translate('exam_count_label'),
+                                        sotto: '$mancanti '
+                                            '${AppLocalizations.of(context).translate('remaining_suffix')}',
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
-                          // Media ponderata fusa in questa stessa card
-                          // (invece di una sezione "Ultimi voti" a parte):
-                          // fanno riferimento allo stesso libretto, tenerle
-                          // separate era una duplicazione, non due dati
-                          // diversi.
-                          if (avg != null) ...[
-                            const SizedBox(height: 16),
-                            Divider(
-                                height: 1,
-                                thickness: 1,
-                                color: AppColors.lineColor),
-                            const SizedBox(height: 14),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _statoMini(
-                                    AppLocalizations.of(context)
-                                        .translate('weighted_average_label'),
-                                    '${_formatMedia(avg.trenta)}/30',
-                                  ),
-                                ),
-                                if (avg.centodieci > 0) ...[
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: _statoMini(
-                                      AppLocalizations.of(context)
-                                          .translate('estimated_grade_label'),
-                                      '${avg.centodieci.round()}/110',
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
+                              // Le medie restano nella stessa card: sono lo
+                              // stesso libretto, non un dato a parte.
+                              _piedeMedie(context, avgAri, avg),
                             ],
                           ),
                         ),
@@ -455,19 +403,123 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _legend(Color color, String text) => Row(
+
+  /// Colonna "anello + voce + dettaglio" della card Percorso accademico
+  /// (layout W7). L'anello resta il protagonista; sotto, la voce in
+  /// maiuscoletto blu e il dato in chiaro.
+  Widget _anelloVoce({
+    required double percent,
+    required String valore,
+    required String dentro,
+    required String titolo,
+    required String sotto,
+    String? suffisso,
+  }) =>
+      Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          StudentRing(
+            percent: percent,
+            value: valore,
+            suffix: suffisso,
+            label: dentro,
+            size: 88,
+            // Tinta unita: il blu della home, senza sfumature sull'arco.
+            color: kHomeBlue,
+            colorEnd: kHomeBlue,
           ),
-          const SizedBox(width: 5),
+          const SizedBox(height: 8),
           Text(
-            text,
-            style: TextStyle(
+            titolo.toUpperCase(),
+            style: const TextStyle(
               fontSize: 10,
+              letterSpacing: .9,
+              fontWeight: FontWeight.w800,
+              color: kHomeBlue,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            sotto,
+            style: TextStyle(
+              fontSize: 11,
               fontWeight: FontWeight.w600,
+              color: AppColors.inkFaint,
+            ),
+          ),
+        ],
+      );
+
+  /// Piede della card: le medie disponibili, divise dagli stessi filetti
+  /// che separano i due anelli. Se l'API non ha ancora restituito nessuna
+  /// media, il piede sparisce del tutto invece di mostrare degli zeri.
+  Widget _piedeMedie(
+    BuildContext context,
+    AverageInfo? aritmetica,
+    AverageInfo? ponderata,
+  ) {
+    final t = AppLocalizations.of(context);
+    final voci = <List<String>>[];
+    if (aritmetica != null && aritmetica.trenta > 0) {
+      voci.add([
+        t.translate('average_short_label'),
+        _formatMedia(aritmetica.trenta),
+      ]);
+    }
+    if (ponderata != null && ponderata.trenta > 0) {
+      voci.add([
+        t.translate('weighted_short_label'),
+        _formatMedia(ponderata.trenta),
+      ]);
+    }
+    if (ponderata != null && ponderata.centodieci > 0) {
+      voci.add([
+        t.translate('estimated_grade_label'),
+        '${ponderata.centodieci.round()}/110',
+      ]);
+    }
+    if (voci.isEmpty) return const SizedBox.shrink();
+
+    final celle = <Widget>[];
+    for (var i = 0; i < voci.length; i++) {
+      if (i > 0) {
+        celle.add(Container(width: 1, color: AppColors.lineColor));
+      }
+      celle.add(Expanded(child: _cellaMedia(voci[i][0], voci[i][1])));
+    }
+
+    return Column(
+      children: [
+        const SizedBox(height: 14),
+        Divider(height: 1, thickness: 1, color: AppColors.lineColor),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: celle,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Singola cella del piede: valore in blu sopra, etichetta sotto.
+  Widget _cellaMedia(String etichetta, String valore) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            valore,
+            style: displayStyle(size: 15, weight: FontWeight.w700)
+                .copyWith(color: kHomeBlue),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            etichetta.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 9,
+              letterSpacing: 1.1,
+              fontWeight: FontWeight.w800,
               color: AppColors.inkSoft,
             ),
           ),
@@ -478,18 +530,11 @@ class _HomePageState extends State<HomePage> {
   /// API e mostra tipo di prova, orario, docente e aula.
   Widget _nextCard(ReservationInfo r) {
     final raw = (r.dataEsa ?? '').toString();
-    DateTime? data = DateTime.tryParse(raw);
-    if (data == null && raw.contains('/')) {
-      final parti = raw.split(RegExp(r'[/ :]'));
-      if (parti.length >= 3) {
-        final giorno = int.tryParse(parti[0]);
-        final mese = int.tryParse(parti[1]);
-        final anno = int.tryParse(parti[2]);
-        if (giorno != null && mese != null && anno != null) {
-          data = DateTime(anno < 100 ? 2000 + anno : anno, mese, giorno);
-        }
-      }
-    }
+    // Parser unico condiviso con tutto il resto dell'app: qui c'era una
+    // seconda implementazione fatta a mano che perdeva l'orario, non
+    // gestiva le date separate da trattino e sbagliava l'ordine dei campi
+    // sui formati ISO parziali.
+    final DateTime? data = parseStudentDate(raw);
 
     const mesi = [
       'GEN',
@@ -522,16 +567,8 @@ class _HomePageState extends State<HomePage> {
         ? ora
         : _orarioDaTesto('${r.note ?? ''} ${r.desApp ?? ''} '
             '${r.nomeAppello ?? ''} $raw');
-    final String oraLabel = AppLocalizations.of(context).translate('at_time_prefix');
-    final String line1 =
-        oraTesto.isEmpty ? tipo : '$tipo \u00b7 $oraLabel $oraTesto';
-
     final String docente = '${r.nomePres ?? ''} ${r.cognomePres ?? ''}'.trim();
     final String aula = (r.aulaDes ?? '').trim();
-    final List<String> dettagli = [
-      if (docente.isNotEmpty) 'Prof. $docente',
-      if (aula.isNotEmpty) aula,
-    ];
     const mesiLunghi = [
       'gennaio',
       'febbraio',
@@ -546,28 +583,37 @@ class _HomePageState extends State<HomePage> {
       'novembre',
       'dicembre',
     ];
-    final String line2 = dettagli.isNotEmpty
-        ? dettagli.join(' · ')
-        : data == null
-            ? ''
-            : '${data.day} ${mesiLunghi[data.month - 1]} ${data.year}';
 
     final loc = AppLocalizations.of(context);
+    final String etichettaAula = loc.translate('room_label');
+    final String etichettaAulaMaiuscola = etichettaAula.isEmpty
+        ? etichettaAula
+        : '${etichettaAula[0].toUpperCase()}${etichettaAula.substring(1)}';
+
+    // Righe "etichetta / valore": ognuna compare solo se il dato c'e'.
+    final List<List<String>> righe = [
+      [loc.translate('exam_fallback'), tipo],
+      if (aula.isNotEmpty) [etichettaAulaMaiuscola, aula],
+      if (docente.isNotEmpty)
+        [loc.translate('teacher_label'), '${loc.translate('professor_prefix')} $docente'],
+      if (data != null)
+        [
+          loc.translate('date_and_time_label'),
+          '${data.day} ${mesiLunghi[data.month - 1]} ${data.year}',
+        ],
+    ];
+
     return StudentNextCard(
-      eyebrow: [
-        loc.translate('booked_status'),
-        if (oraTesto.isNotEmpty) '${loc.translate('at_time_prefix')} $oraTesto',
-        if (aula.isNotEmpty) '${loc.translate('room_label')} $aula',
-      ].join(' \u00b7 '),
+      eyebrow: loc.translate('booked_status'),
       title: _arabo(r.nomeAppello ?? appelloFallback),
       day: day,
       month: month,
-      line1: line1,
-      line2: line2,
-      action: loc.translate('details_action'),
+      time: oraTesto,
+      rows: righe,
+      accent: kHomeBlue,
       // Porta alla bacheca appelli, scheda "Prenotati" — non alla vecchia
       // pagina dedicata alle prenotazioni.
-      onAction: () => Navigator.push(
+      onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) =>
@@ -607,28 +653,5 @@ class _HomePageState extends State<HomePage> {
     return '$ore:${match.group(2)}';
   }
 
-  /// Mini-statistica (etichetta + valore) usata nella card "Percorso
-  /// accademico" per la media ponderata / voto stimato.
-  Widget _statoMini(String etichetta, String valore) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.primaryPaleColor,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(etichetta.toUpperCase(),
-                style: TextStyle(
-                    fontSize: 9,
-                    letterSpacing: .8,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.inkSoft)),
-            const SizedBox(height: 3),
-            Text(valore,
-                style: displayStyle(size: 15, weight: FontWeight.w700)),
-          ],
-        ),
-      );
 }
 

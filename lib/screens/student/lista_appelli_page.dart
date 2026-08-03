@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/model/studentService/check_appello_data.dart';
@@ -8,6 +6,7 @@ import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/provider/check_exam_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
+import 'package:appuniparthenope/utilityFunctions/date_parsing.dart';
 import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
 import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
 import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
@@ -75,22 +74,29 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     });
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     final auth = context.read<AuthProvider>().authenticatedUser?.user;
-    if (auth != null) {
-      // Prenotazioni: servono per le schede "Prenotati" e "Scaduti".
-      unawaited(StudentUtils.allReservationStudent(context, auth));
-    }
+    // Prenotazioni: servono per "Prenotati"/"Scaduti" e per non far comparire
+    // fra i "Disponibili" un appello gia' prenotato. Prima partivano senza
+    // await: nei primi frame l'elenco era incoerente.
+    final prenotazioni = auth != null
+        ? StudentUtils.allReservationStudent(context, auth)
+        : Future<void>.value();
     final session =
         await CheckExamUtils.resolveStudentExamSessionContext(context);
-    if (session == null || !mounted) return;
+    if (session == null || !mounted) {
+      await prenotazioni;
+      return;
+    }
     // Il service interroga gli insegnamenti in parallelo, a blocchi di 3.
     await context.read<CheckDateExamProvider>().fetchAllAppelliStudent(
           userId: session.user.userId!,
           password: session.password,
           cdsId: session.cdsId,
           courseList: session.courseList,
+          forceRefresh: forceRefresh,
         );
+    await prenotazioni;
   }
 
   /// Elimina la prenotazione a un appello (usata negli "Scaduti").
@@ -200,6 +206,11 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
       showStudentToast(context,
           AppLocalizations.of(context).translate('reservation_completed_toast'),
           icon: Icons.check_circle_rounded);
+      // Senza questo ricarico l'appello restava fra i "Disponibili" e non
+      // compariva fra i "Prenotati" fino a un riavvio della pagina.
+      if (mounted) {
+        await StudentUtils.allReservationStudent(context, session.user);
+      }
     } else {
       await StudentErrorDialog.show(
         context,
@@ -216,10 +227,17 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     final loc = AppLocalizations.of(context);
     final provider = context.watch<CheckDateExamProvider>();
 
-    final tutti = provider.allAppelliStudent
-        .where(
-            (a) => (a.esame ?? '').toLowerCase().contains(_query.toLowerCase()))
-        .toList();
+    final q = _query.trim().toLowerCase();
+    // La ricerca guarda anche il testo davvero mostrato in riga
+    // (`descrizione`), non solo `esame`: prima, cercando la dicitura vista a
+    // schermo, non si trovava nulla.
+    final tutti = provider.allAppelliStudent.where((a) {
+      if (q.isEmpty) return true;
+      final testo =
+          '${a.esame ?? ''} ${a.descrizione ?? ''} ${a.note ?? ''}'
+              .toLowerCase();
+      return testo.contains(q);
+    }).toList();
 
     // Prenotazioni reali dello studente: servono sia per le tab
     // "Prenotati"/"Scaduti" sia per escludere i doppioni dai "Disponibili".
@@ -238,8 +256,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
         .toList();
 
     final prenotazioni = tutteLePrenotazioni
-        .where((r) =>
-            (r.nomeAppello ?? '').toLowerCase().contains(_query.toLowerCase()))
+        .where((r) => (r.nomeAppello ?? '').toLowerCase().contains(q))
         .toList();
     final prenotati = prenotazioni.where((r) => !_scadutaPren(r)).toList();
     final scaduti = prenotazioni.where(_scadutaPren).toList();
@@ -358,7 +375,12 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
+            // Pull-to-refresh: la cache degli appelli dura 45 s e prima non
+            // c'era alcun modo di forzare un ricaricamento dalla pagina.
+            child: RefreshIndicator(
+              onRefresh: () => _load(forceRefresh: true),
+              child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 130),
                 child: Column(
@@ -397,6 +419,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                 ),
               ),
             ),
+            ),
           ),
         ],
       ),
@@ -409,16 +432,6 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
       : _filtro == FiltroAppelli.scaduti
           ? AppLocalizations.of(context).translate('overdue')
           : AppLocalizations.of(context).translate('open_label');
-
-  /// Vero se lo studente ha gia' prenotato l'appello.
-  /// Nota: `statoDes` vale spesso "Prenotabile", quindi non puo' essere usato
-  /// per capire se la prenotazione e' gia' stata fatta.
-  // ignore: unused_element
-  bool _prenotato(CheckAppello a) {
-    final stato = '${a.stato ?? ''} ${a.statoDes ?? ''}'.toLowerCase();
-    return (stato.contains('prenotato') || stato.contains('iscritto')) &&
-        !stato.contains('prenotabile');
-  }
 
   /// Tipo di prova (scritto / orale) ricavato dai campi testuali delle API.
   String _tipoProva(String? descrizione, String? note, String? altro) {
@@ -458,15 +471,46 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     return '${match.group(1)!.padLeft(2, '0')}:${match.group(2)}';
   }
 
-  /// Vero se l'appello e' passato o chiuso.
+  /// Vero se l'appello e' ormai passato.
+  ///
+  /// Si guarda la DATA D'ESAME, non `dataFine` (che e' la chiusura delle
+  /// iscrizioni). Con la vecchia logica un appello con le iscrizioni gia'
+  /// chiuse spariva da tutte e tre le schede pur non essendosi ancora
+  /// svolto, mentre su Esse3 resta perfettamente visibile. E se la data non
+  /// e' interpretabile non si nasconde niente: meglio un appello in piu' che
+  /// un appello perso.
   bool _scaduto(CheckAppello a) {
-    // Le date Esse3 arrivano come dd/MM/yyyy: serve il parser dedicato.
-    final data = parseStudentDate(a.dataFine ?? a.dataEsame);
-    if (data == null) {
-      return (a.statoDes ?? '').toLowerCase().contains('chius');
+    final data = parseStudentDate(a.dataEsame) ?? parseStudentDate(a.dataFine);
+    if (data == null) return false;
+    return data.isBefore(oggiAMezzanotte());
+  }
+
+  /// Vero se lo studente puo' prenotare ORA questo appello.
+  ///
+  /// Prima la UI considerava prenotabile soltanto la PRIMA riga di ogni
+  /// insegnamento (`i == 0`): tutti gli altri appelli dello stesso esame
+  /// erano visibili ma non prenotabili, anche quando su Esse3 le iscrizioni
+  /// erano aperte. Ora conta lo stato Esse3 e la finestra di iscrizione.
+  bool _prenotabile(CheckAppello a) {
+    // Il gateway v3 lo dice esplicitamente: ci si fida di quello.
+    if (a.bookable != null) return a.bookable!;
+
+    final stato = (a.stato ?? '').trim().toUpperCase();
+    if (stato.isNotEmpty && stato != 'P') return false;
+
+    final ora = DateTime.now();
+    final apertura = parseStudentDate(a.dataInizio);
+    if (apertura != null &&
+        ora.isBefore(DateTime(apertura.year, apertura.month, apertura.day))) {
+      return false; // iscrizioni non ancora aperte
     }
-    final oggi = DateTime.now();
-    return data.isBefore(DateTime(oggi.year, oggi.month, oggi.day));
+    final chiusura = parseStudentDate(a.dataFine);
+    if (chiusura != null &&
+        ora.isAfter(DateTime(
+            chiusura.year, chiusura.month, chiusura.day, 23, 59, 59))) {
+      return false; // iscrizioni chiuse
+    }
+    return true;
   }
 
   /// Vero se la prenotazione riguarda un appello gia' passato.
@@ -744,7 +788,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
             if (i > 0)
               Divider(
                   height: 1, thickness: 1, color: AppColors.lineColor),
-            _appelloRow(visibili[i], i == 0),
+            _appelloRow(visibili[i], _prenotabile(visibili[i])),
           ],
           if (oltreIlLimite)
             InkWell(
@@ -1223,9 +1267,11 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                     next ? null : Border.all(color: AppColors.primaryMidColor),
                 boxShadow: next ? studentShadowSm : null,
               ),
+              // Prima qui compariva "Avvisami", un bottone che non faceva
+              // nulla: ora si dice semplicemente che non e' prenotabile.
               child: Text(next
                   ? loc.translate('exam_book_button')
-                  : loc.translate('notify_me_button'),
+                  : loc.translate('not_open_status'),
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,

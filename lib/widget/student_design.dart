@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 
 import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/utilityFunctions/date_parsing.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 /// Design system fedele al prototipo HTML "version2 design" (frame 390x844).
@@ -16,6 +18,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 ///   --green #35785A --green-pale #E3F2EA --green-mid #A8D6C1
 ///   --coral #D2564B --coral-pale #FBE7E5
 ///   --canvas #F5FAFD --card #FFFFFF --line #E4ECF3
+/// Blu unico della home (stesso valore di `kHomeBlue` in home.dart): serve
+/// qui alla card della matricola e all'avviso "copiata".
+const Color kStudentBlue = Color(0xFF2A4C6F);
+
 const double studentFrameWidth = 390;
 const double studentFrameHeight = 844;
 
@@ -26,6 +32,14 @@ Color get kGreenMid =>
     AppTheme.isDark ? const Color(0xFF2E5C46) : const Color(0xFFA8D6C1);
 Color get kCoralPale =>
     AppTheme.isDark ? const Color(0xFF3A241F) : const Color(0xFFF5E1DC);
+
+// Rosso "pericolo" (uscita dall'account, azioni distruttive): un rosso vero
+// e sobrio. Il colore di errore in modalita' scura vira all'arancione e su
+// un'azione seria come il logout risultava sgradevole, quasi allegro.
+Color get kDangerColor =>
+    AppTheme.isDark ? const Color(0xFFC0524C) : const Color(0xFFA8352E);
+Color get kDangerPale =>
+    AppTheme.isDark ? const Color(0xFF241413) : const Color(0xFFF7E7E5);
 
 // Token del mockup "pergamena e oro" (all-screen.html)
 Color get kGold => AppColors.primaryDarkColor;
@@ -115,50 +129,29 @@ TextStyle displayStyle({
 // Frame
 // ---------------------------------------------------------------------------
 
-/// Dissolvenza del contenuto sotto la navbar: 0 = nessuna dissolvenza,
-/// 1 = il contenuto sparisce sfumando dietro la barra, che resta fissa.
-final ValueNotifier<double> studentContentFade = ValueNotifier<double>(0);
 
 /// Converte le date dell'API/Esse3 (ISO, dd/MM/yyyy, dd-MM-yyyy, yyyy/MM/dd)
 /// in DateTime; restituisce null se il valore non e' interpretabile.
-DateTime? parseStudentDate(Object? valore) {
-  if (valore == null) return null;
-  if (valore is DateTime) return valore;
-  final testo = valore.toString().trim();
-  if (testo.isEmpty) return null;
-
-  final diretta = DateTime.tryParse(testo);
-  if (diretta != null) return diretta;
-
-  final match = RegExp(
-    r'^(\d{1,4})[/\-.](\d{1,2})[/\-.](\d{1,4})(?:[ T](\d{1,2}):(\d{2}))?',
-  ).firstMatch(testo);
-  if (match == null) return null;
-
-  final a = int.tryParse(match.group(1) ?? '');
-  final b = int.tryParse(match.group(2) ?? '');
-  final c = int.tryParse(match.group(3) ?? '');
-  if (a == null || b == null || c == null) return null;
-
-  final ora = int.tryParse(match.group(4) ?? '') ?? 0;
-  final minuti = int.tryParse(match.group(5) ?? '') ?? 0;
-
-  // yyyy/MM/dd oppure dd/MM/yyyy.
-  if (a > 31) return DateTime(a, b, c, ora, minuti);
-  final anno = c < 100 ? 2000 + c : c;
-  return DateTime(anno, b, a, ora, minuti);
-}
+/// Alias storico: l'implementazione vive in `utilityFunctions/date_parsing.dart`
+/// cosi' provider, service e UI usano lo stesso identico parser.
+DateTime? parseStudentDate(Object? valore) => parseEsse3Date(valore);
 
 class StudentFrame extends StatefulWidget {
   final Widget child;
   final Widget? bottomNavigationBar;
   final Color? backgroundColor;
 
+  /// Con `false` la pagina NON si accorcia all'apertura della tastiera: il
+  /// layout resta fermo e la tastiera ci passa sopra (serve al login, dove
+  /// il foglio non deve saltare in alto mentre si digita).
+  final bool resizeToAvoidBottomInset;
+
   const StudentFrame({
     super.key,
     required this.child,
     this.bottomNavigationBar,
     this.backgroundColor,
+    this.resizeToAvoidBottomInset = true,
   });
 
   @override
@@ -166,75 +159,17 @@ class StudentFrame extends StatefulWidget {
 }
 
 class _StudentFrameState extends State<StudentFrame> {
-  /// Fascia inferiore in cui il contenuto sfuma prima di finire sotto la
-  /// navbar, che resta invece fissa e piena.
-  static const double _bandHeight = 120;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => studentContentFade.value = 0,
-    );
-  }
-
-  bool _onScroll(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    if (notification is ScrollUpdateNotification ||
-        notification is ScrollEndNotification) {
-      final metrics = notification.metrics;
-      if (metrics.axis != Axis.vertical) return false;
-      final quota = (metrics.pixels / 60).clamp(0.0, 1.0);
-      if ((quota - studentContentFade.value).abs() > 0.01) {
-        studentContentFade.value = quota.toDouble();
-      }
-    }
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final contenuto = NotificationListener<ScrollNotification>(
-      onNotification: _onScroll,
-      child: SizedBox.expand(child: widget.child),
-    );
+    final contenuto = SizedBox.expand(child: widget.child);
 
     return Scaffold(
       backgroundColor: widget.backgroundColor ?? AppColors.canvasColor,
+      resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
       extendBody: true,
-      body: widget.bottomNavigationBar == null
-          ? contenuto
-          : LayoutBuilder(
-              builder: (context, vincoli) {
-                final altezza = vincoli.maxHeight;
-                final inizio =
-                    ((altezza - _bandHeight) / altezza).clamp(0.0, 1.0);
-                return ValueListenableBuilder<double>(
-                  valueListenable: studentContentFade,
-                  builder: (context, quota, child) => ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (rect) => LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.white,
-                        Colors.white,
-                        Colors.white.withValues(alpha: 1 - (quota * .85)),
-                        Colors.white.withValues(alpha: 1 - quota),
-                      ],
-                      stops: [
-                        0,
-                        inizio,
-                        (inizio + (1 - inizio) * .55).clamp(0.0, 1.0),
-                        1,
-                      ],
-                    ).createShader(rect),
-                    child: child,
-                  ),
-                  child: contenuto,
-                );
-              },
-            ),
+      // Il contenuto passa INTATTO sotto la barra: il vetro (nativo su iOS,
+      // replicato altrove) deve avere qualcosa da rifrangere.
+      body: contenuto,
       bottomNavigationBar: widget.bottomNavigationBar,
     );
   }
@@ -269,6 +204,28 @@ class StudentHero extends StatelessWidget {
   /// Azione personalizzata del bottone indietro.
   final VoidCallback? onBack;
 
+  /// Profilo di edifici in filigrana sul fondo dell'header. Si puo'
+  /// spegnere quando l'header deve restare una superficie blu pulita.
+  final bool skyline;
+
+  /// Tinta unita al posto del gradiente di default. Quando e' valorizzata
+  /// sparisce anche l'alone luminoso: la fascia resta una superficie piatta.
+  final Color? background;
+
+  /// Corpo del titolo (nome). Nella home vale 21: stessa misura dei titoli
+  /// di sezione, cosi' la gerarchia della schermata resta coerente.
+  final double titleSize;
+
+  /// Spazio fra il saluto e il nome.
+  final double eyebrowGap;
+
+  /// Margine orizzontale del contenuto dentro la fascia.
+  final double horizontalPadding;
+
+  /// Spazio riservato a destra per la foto che galleggia (evita che un nome
+  /// lungo ci finisca sotto).
+  final double trailingReserve;
+
   const StudentHero({
     super.key,
     required this.eyebrow,
@@ -281,6 +238,12 @@ class StudentHero extends StatelessWidget {
     this.titleGap = 12,
     this.topSpace = 6,
     this.onBack,
+    this.skyline = true,
+    this.background,
+    this.titleSize = 25,
+    this.eyebrowGap = 4,
+    this.horizontalPadding = 22,
+    this.trailingReserve = 74,
   });
 
   @override
@@ -288,24 +251,29 @@ class StudentHero extends StatelessWidget {
     return Container(
       width: double.infinity,
       constraints: BoxConstraints(minHeight: height),
-      decoration: BoxDecoration(gradient: studentHeroGradient),
+      decoration: background != null
+          ? BoxDecoration(color: background)
+          : BoxDecoration(gradient: studentHeroGradient),
       child: Stack(
         children: [
-          const Positioned(right: -60, top: -100, child: _HeroGlow()),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 106,
-            child: Opacity(
-              opacity: .11,
-              child: CustomPaint(painter: StudentSkylinePainter()),
+          if (background == null)
+            const Positioned(right: -60, top: -100, child: _HeroGlow()),
+          if (skyline)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 106,
+              child: Opacity(
+                opacity: .11,
+                child: CustomPaint(painter: StudentSkylinePainter()),
+              ),
             ),
-          ),
           SafeArea(
             bottom: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(22, topSpace, 22, 0),
+              padding: EdgeInsets.fromLTRB(
+                  horizontalPadding, topSpace, horizontalPadding, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -326,7 +294,8 @@ class StudentHero extends StatelessWidget {
                   // saluto/nome lungo ci finirebbe sotto (sovrapposizione
                   // vista nella home con nomi completi lunghi).
                   Padding(
-                    padding: EdgeInsets.only(right: trailing != null ? 74 : 0),
+                    padding: EdgeInsets.only(
+                        right: trailing != null ? trailingReserve : 0),
                     child: Text(
                       eyebrow.toUpperCase(),
                       maxLines: 1,
@@ -339,15 +308,16 @@ class StudentHero extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: eyebrowGap),
                   Padding(
-                    padding: EdgeInsets.only(right: trailing != null ? 74 : 0),
+                    padding: EdgeInsets.only(
+                        right: trailing != null ? trailingReserve : 0),
                     child: Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: displayStyle(
-                        size: 25,
+                        size: titleSize,
                         weight: FontWeight.w600,
                         color: Colors.white,
                         height: 1.15,
@@ -585,12 +555,20 @@ class StudentSeal extends StatelessWidget {
 class StudentDock extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
+
+  /// Di quanto la card risale sopra la fascia blu. Nella home vale 30, cosi'
+  /// la card resta a cavallo: circa meta' sul blu e meta' sul chiaro.
+  final double lift;
+
   const StudentDock(
-      {super.key, required this.child, this.padding = EdgeInsets.zero});
+      {super.key,
+      required this.child,
+      this.padding = EdgeInsets.zero,
+      this.lift = 24});
 
   @override
   Widget build(BuildContext context) => Transform.translate(
-        offset: const Offset(0, -24),
+        offset: Offset(0, -lift),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Container(
@@ -871,6 +849,10 @@ class StudentRing extends StatelessWidget {
   final String value;
   final String label;
   final Color? color;
+
+  /// Colore finale dell'arco: quando c'e', l'anello sfuma da [color] a
+  /// [colorEnd] invece di restare in tinta unita.
+  final Color? colorEnd;
   final double size;
 
   /// Es. "/108": mostrato più piccolo, in coda a [value], invece di
@@ -883,6 +865,7 @@ class StudentRing extends StatelessWidget {
     required this.value,
     required this.label,
     this.color,
+    this.colorEnd,
     this.size = 78,
     this.suffix,
   });
@@ -893,7 +876,10 @@ class StudentRing extends StatelessWidget {
         height: size,
         child: CustomPaint(
           painter: _RingPainter(
-              percent.clamp(0.0, 1.0), color ?? AppColors.greenColor),
+            percent.clamp(0.0, 1.0),
+            color ?? AppColors.greenColor,
+            colorEnd,
+          ),
           child: Center(
             child: Container(
               width: size * .77,
@@ -946,7 +932,8 @@ class StudentRing extends StatelessWidget {
 class _RingPainter extends CustomPainter {
   final double percent;
   final Color color;
-  const _RingPainter(this.percent, this.color);
+  final Color? colorEnd;
+  const _RingPainter(this.percent, this.color, [this.colorEnd]);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -972,14 +959,18 @@ class _RingPainter extends CustomPainter {
       ..shader = SweepGradient(
         startAngle: -pi / 2,
         endAngle: -pi / 2 + 2 * pi * percent,
-        colors: [color.withValues(alpha: .55), color],
+        colors: colorEnd == null
+            ? [color.withValues(alpha: .55), color]
+            : [color, colorEnd!],
       ).createShader(rect);
     canvas.drawArc(rect, -pi / 2, 2 * pi * percent, false, progress);
   }
 
   @override
   bool shouldRepaint(covariant _RingPainter oldDelegate) =>
-      oldDelegate.percent != percent || oldDelegate.color != color;
+      oldDelegate.percent != percent ||
+      oldDelegate.color != color ||
+      oldDelegate.colorEnd != colorEnd;
 }
 
 /// `.kv` — chiave a sinistra, valore Fraunces a destra.
@@ -1234,12 +1225,21 @@ class StudentQuickAction extends StatelessWidget {
   final VoidCallback? onTap;
   final bool green;
 
+  /// Pastiglia piena: fondo blu pieno e icona bianca invece del fondo
+  /// pallido con icona scura.
+  final bool filled;
+
+  /// Tinta della pastiglia piena; senza, si usa il blu dell'app.
+  final Color? tint;
+
   const StudentQuickAction(
       {super.key,
       required this.icon,
       required this.label,
       this.onTap,
-      this.green = false});
+      this.green = false,
+      this.filled = false,
+      this.tint});
 
   @override
   Widget build(BuildContext context) => GestureDetector(
@@ -1260,15 +1260,25 @@ class StudentQuickAction extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color:
-                      green ? AppColors.greenPale : AppColors.primaryPaleColor,
+                  // Tinta unita, nessuna sfumatura: il blu dell'app e
+                  // basta.
+                  color: filled
+                      ? (tint ??
+                          (green
+                              ? AppColors.greenColor
+                              : AppColors.primaryColor))
+                      : (green
+                          ? AppColors.greenPale
+                          : AppColors.primaryPaleColor),
                   borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(icon,
                     size: 18,
-                    color: green
-                        ? AppColors.greenColor
-                        : AppColors.primaryDarkColor),
+                    color: filled
+                        ? Colors.white
+                        : (green
+                            ? AppColors.greenColor
+                            : AppColors.primaryDarkColor)),
               ),
               const SizedBox(height: 7),
               Text(
@@ -1328,16 +1338,163 @@ class StudentIdStrip extends StatelessWidget {
       );
 }
 
-/// `.next-card` — card gradiente del prossimo appello.
+/// Card informazioni "K2 - matricola in evidenza": la matricola occupa la
+/// meta' sinistra, poi un solo filetto verticale e a destra anno accademico
+/// e anno di corso. La matricola si copia toccandola, ma il tocco non si
+/// vede: nessuna vaschetta, nessuna icona, solo un velo azzurrino mentre il
+/// dito e' premuto e un avviso che conferma la copia.
+class StudentIdHighlight extends StatelessWidget {
+  final String idLabel;
+  final String idValue;
+  final String aaLabel;
+  final String aaValue;
+  final String yearLabel;
+  final String yearValue;
+
+  /// Testo dell'avviso mostrato dopo la copia.
+  final String copiedMessage;
+
+  const StudentIdHighlight({
+    super.key,
+    required this.idLabel,
+    required this.idValue,
+    required this.aaLabel,
+    required this.aaValue,
+    required this.yearLabel,
+    required this.yearValue,
+    required this.copiedMessage,
+  });
+
+  void _copia(BuildContext context) {
+    // Niente da copiare se la matricola non e' ancora arrivata dall'API.
+    if (idValue.trim().isEmpty || idValue.trim() == '—') return;
+
+    Clipboard.setData(ClipboardData(text: idValue.trim()));
+    HapticFeedback.selectionClick();
+
+    final messaggi = ScaffoldMessenger.of(context);
+    messaggi.hideCurrentSnackBar();
+    messaggi.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: kStudentBlue,
+        elevation: 6,
+        duration: const Duration(seconds: 2),
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12)),
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle, color: Colors.white, size: 18),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                copiedMessage,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _etichetta(String testo) => Text(
+        testo.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 9,
+          letterSpacing: 1.1,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+          // Azzurro, non grigio: sul bianco resta discreto senza sporcare.
+          color: Color(0xFF7C9BBB),
+        ),
+      );
+
+  Widget _valore(String testo) => Text(
+        testo,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: displayStyle(
+          size: 17,
+          weight: FontWeight.w600,
+          color: kStudentBlue,
+          height: 1.15,
+        ),
+      );
+
+  Widget _cella(String etichetta, String valore) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _etichetta(etichetta),
+          const SizedBox(height: 5),
+          _valore(valore),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 11, 16, 11),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => _copia(context),
+                  borderRadius: BorderRadius.circular(10),
+                  // Il tocco resta invisibile a riposo: si accende solo un
+                  // velo azzurrino mentre il dito e' giu'.
+                  splashColor: const Color(0xFFF2F7FB),
+                  highlightColor: const Color(0xFFF2F7FB),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 3, 8, 3),
+                    child: _cella(idLabel, idValue),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              width: 1,
+              height: 34,
+              margin: const EdgeInsets.symmetric(horizontal: 14),
+              color: const Color(0xFFE3EBF3),
+            ),
+            _cella(aaLabel, aaValue),
+            const SizedBox(width: 18),
+            _cella(yearLabel, yearValue),
+          ],
+        ),
+      );
+}
+
+/// `.next-card` — layout "A1 Blocco data": colonna blu con la data a
+/// sinistra, dettagli in righe etichettate a destra su fondo bianco.
 class StudentNextCard extends StatelessWidget {
+  /// Riga piccola sopra il titolo (es. lo stato della prenotazione).
   final String eyebrow;
   final String title;
   final String day;
   final String month;
-  final String line1;
-  final String line2;
-  final String? action;
-  final VoidCallback? onAction;
+
+  /// Orario mostrato sotto la data, dentro la colonna blu.
+  final String? time;
+
+  /// Righe "etichetta / valore" a destra.
+  final List<List<String>> rows;
+
+  final VoidCallback? onTap;
+
+  /// Tinta della colonna della data; senza, si usa il blu dell'app.
+  final Color? accent;
 
   const StudentNextCard({
     super.key,
@@ -1345,126 +1502,164 @@ class StudentNextCard extends StatelessWidget {
     required this.title,
     required this.day,
     required this.month,
-    required this.line1,
-    required this.line2,
-    this.action,
-    this.onAction,
+    this.time,
+    this.rows = const [],
+    this.onTap,
+    this.accent,
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
+  Widget build(BuildContext context) {
+    final Color blu = accent ?? AppColors.primaryColor;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment(-0.5, -1),
-            end: Alignment(0.5, 1),
-            colors: [Color(0xFF14496C), Color(0xFF3D82B2)],
-          ),
+          color: AppColors.canvasColor,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.lineColor),
           boxShadow: studentShadow,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              eyebrow.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 9.5,
-                letterSpacing: 1.3,
-                fontWeight: FontWeight.w700,
-                // Fissa, non da AppColors: questa card resta blu scura in
-                // entrambi i temi, quindi il colore del testo non deve
-                // invertirsi con essa (AppColors.primaryMidColor in dark
-                // diventa scuro anch'esso e sparisce sullo sfondo).
-                color: Color(0xFFBEE2F6),
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: displayStyle(
-                    size: 17, weight: FontWeight.w600, color: Colors.white)),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Container(
-                  width: 54,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .14),
-                    border:
-                        Border.all(color: Colors.white.withValues(alpha: .22)),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(day,
-                          style: displayStyle(
-                              size: 19,
-                              weight: FontWeight.w700,
-                              color: Colors.white,
-                              height: 1)),
-                      Text(
-                        month.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 8.5,
-                          letterSpacing: .7,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Colonna della data: l'unica superficie colorata della card.
+              Container(
+                width: 78,
+                color: blu,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(day,
+                        style: displayStyle(
+                            size: 27,
+                            weight: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1)),
+                    const SizedBox(height: 3),
+                    Text(
+                      month.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    if ((time ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 7),
+                      Container(
+                        width: 46,
+                        padding: const EdgeInsets.only(top: 6),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            top: BorderSide(
+                                color: Colors.white.withValues(alpha: .3)),
+                          ),
+                        ),
+                        child: Text(
+                          time!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(15, 14, 12, 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(line1,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white)),
-                      const SizedBox(height: 2),
-                      Text(line2,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 11,
-                              height: 1.5,
-                              color: Colors.white.withValues(alpha: .8))),
+                      Text(
+                        eyebrow.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          letterSpacing: 1.3,
+                          fontWeight: FontWeight.w800,
+                          color: blu,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                          color: AppColors.inkColor,
+                        ),
+                      ),
+                      if (rows.isNotEmpty) const SizedBox(height: 9),
+                      // Etichetta a sinistra, valore in grassetto a destra:
+                      // nessun dato puo' sovrapporsi a un altro.
+                      for (final riga in rows)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 64,
+                                child: Text(
+                                  riga.first,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    height: 1.45,
+                                    color: AppColors.inkSoft,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  riga.last,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.45,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.inkColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                if (action != null) ...[
-                  const SizedBox(width: 10),
-                  GestureDetector(
-                    onTap: onAction,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(11)),
-                      child: Text(action!,
-                          style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryDarkColor)),
-                    ),
+              ),
+              if (onTap != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Center(
+                    child: Icon(Icons.chevron_right_rounded,
+                        size: 20, color: blu),
                   ),
-                ],
-              ],
-            ),
-          ],
+                ),
+            ],
+          ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// `.switch` — toggle verde del selettore carriera.
@@ -1520,31 +1715,47 @@ class StudentProfileAvatar extends StatelessWidget {
   final String? image;
   final double radius;
   final bool yellowRing;
-  const StudentProfileAvatar(
-      {super.key, this.image, this.radius = 26, this.yellowRing = false});
+
+  /// Con `false` sparisce l'anello bianco (e la sua ombra): la foto resta un
+  /// cerchio netto, come nella testata della home.
+  final bool ring;
+
+  const StudentProfileAvatar({
+    super.key,
+    this.image,
+    this.radius = 26,
+    this.yellowRing = false,
+    this.ring = true,
+  });
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.all(yellowRing ? 3 : 2),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: Colors.white.withValues(alpha: yellowRing ? .85 : .7),
-            width: 2,
-          ),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: .2),
-                blurRadius: 16,
-                offset: const Offset(0, 6)),
-          ],
+  Widget build(BuildContext context) {
+    final foto = CircleAvatar(
+      radius: radius,
+      backgroundColor: const Color(0xFFCFE6F5),
+      backgroundImage: studentProfileProvider(image),
+    );
+
+    if (!ring) return foto;
+
+    return Container(
+      padding: EdgeInsets.all(yellowRing ? 3 : 2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: yellowRing ? .85 : .7),
+          width: 2,
         ),
-        child: CircleAvatar(
-          radius: radius,
-          backgroundColor: const Color(0xFFCFE6F5),
-          backgroundImage: studentProfileProvider(image),
-        ),
-      );
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: .2),
+              blurRadius: 16,
+              offset: const Offset(0, 6)),
+        ],
+      ),
+      child: foto,
+    );
+  }
 }
 
 /// Cerchio icona con sfondo sfumato e ombra colorata coerente (badge voti,

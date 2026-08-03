@@ -27,8 +27,8 @@ class LogoutConfirmationDialog extends StatelessWidget {
           children: [
             StudentIconBadge(
               icon: Icons.logout_rounded,
-              base: Color(0xFFE07A6C),
-              dark: AppColors.errorColor,
+              base: kDangerColor,
+              dark: kDangerColor,
               size: 52,
               iconSize: 24,
             ),
@@ -47,7 +47,7 @@ class LogoutConfirmationDialog extends StatelessWidget {
               width: double.infinity,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.errorColor,
+                  backgroundColor: kDangerColor,
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),

@@ -35,12 +35,17 @@ class StudentUtils {
   }
 
   /// Ottiene e aggiorna le statistiche totali degli esami dello studente.
+  ///
+  /// Statistiche e libretto sono indipendenti fra loro: partono insieme.
+  /// Le medie restano dopo, perche' in caso di risposta incoerente
+  /// dell'endpoint usano il libretto come fallback locale.
   static Future<void> fetchDataAndUpdateStats(
       BuildContext context, User authenticatedUser) async {
     try {
-      await totalExamStats(context, authenticatedUser);
-      if (!context.mounted) return;
-      await allExamStudent(context, authenticatedUser);
+      await Future.wait([
+        totalExamStats(context, authenticatedUser),
+        allExamStudent(context, authenticatedUser),
+      ]);
       if (!context.mounted) return;
       await averageStats(context, authenticatedUser);
     } catch (_) {
@@ -74,15 +79,16 @@ class StudentUtils {
     final examDataProvider =
         Provider.of<ExamDataProvider>(context, listen: false);
     try {
-      // Ottiene la media aritmetica degli esami dello studente.
-      final aritmeticAverageStudent = await totalExamController.averageStudent(
-          context, authenticatedUser, "A");
+      // Media aritmetica (A) e ponderata (P) in parallelo: sono due
+      // endpoint distinti e indipendenti, in sequenza costavano la somma
+      // dei due tempi invece del piu' lento dei due.
+      final medie = await Future.wait([
+        totalExamController.averageStudent(context, authenticatedUser, "A"),
+        totalExamController.averageStudent(context, authenticatedUser, "P"),
+      ]);
       if (!context.mounted) return;
-
-      // Ottiene la media ponderata degli esami dello studente.
-      final weightedAverageStudent = await totalExamController.averageStudent(
-          context, authenticatedUser, "P");
-      if (!context.mounted) return;
+      final aritmeticAverageStudent = medie[0];
+      final weightedAverageStudent = medie[1];
 
       final localFallback =
           _computeAverageFromExams(examDataProvider.allExamStudent);
@@ -211,8 +217,46 @@ class StudentUtils {
     }
   }
 
+  /// Richiesta corsi attualmente in volo, condivisa fra tutti i chiamanti.
+  ///
+  /// Home, gate di caricamento e sessione appelli chiedevano il piano di
+  /// studi nello stesso istante: nei log si vedevano due "COURSE LOAD
+  /// start" a 10 ms di distanza e la stessa lista scaricata due volte.
+  /// Ora la seconda chiamata si aggancia alla prima invece di duplicarla.
+  static Future<void>? _caricamentoCorsiInCorso;
+  static String? _chiaveCaricamentoCorsi;
+
+  /// Azzera la deduplica (logout o cambio carriera).
+  static void resetCacheCorsi() {
+    _caricamentoCorsiInCorso = null;
+    _chiaveCaricamentoCorsi = null;
+  }
+
   /// Ottiene e imposta tutti i corsi dello studente.
   static Future<void> allCourseStudent(
+      BuildContext context, User? authenticatedUser,
+      {bool forceRefresh = false}) async {
+    final chiave = authenticatedUser?.userId?.toString() ?? 'anonimo';
+    final inCorso = _caricamentoCorsiInCorso;
+    if (!forceRefresh && inCorso != null && _chiaveCaricamentoCorsi == chiave) {
+      AppLogger.info('COURSE LOAD riuso richiesta gia in corso userId=$chiave');
+      await inCorso;
+      return;
+    }
+
+    final futura = _caricaCorsiStudente(context, authenticatedUser);
+    _caricamentoCorsiInCorso = futura;
+    _chiaveCaricamentoCorsi = chiave;
+    try {
+      await futura;
+    } finally {
+      if (identical(_caricamentoCorsiInCorso, futura)) {
+        _caricamentoCorsiInCorso = null;
+      }
+    }
+  }
+
+  static Future<void> _caricaCorsiStudente(
       BuildContext context, User? authenticatedUser) async {
     final StudentController totalExamController = StudentController();
     final examDataProvider =

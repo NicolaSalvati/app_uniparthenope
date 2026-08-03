@@ -3,6 +3,7 @@ import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/core/service_locator.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
+import 'package:appuniparthenope/provider/settings_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
 import 'package:appuniparthenope/provider/professor_provider.dart';
 import 'package:appuniparthenope/provider/taxes_provider.dart';
@@ -36,6 +37,13 @@ void main() async {
   AppLogger.info(
       'APP START service locator initialized at ${startupTimer.elapsedMilliseconds}ms');
 
+  // Le preferenze (tema, lingua, notifiche) si leggono PRIMA del primo
+  // frame: altrimenti l'app partirebbe col tema di sistema per poi saltare
+  // a quello scelto dall'utente dopo qualche millisecondo, con un lampo
+  // bianco molto visibile su tema scuro.
+  final settingsProvider = SettingsProvider();
+  await settingsProvider.load();
+
   // Log del primo frame per misurare il tempo di startup percepito.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     AppLogger.info(
@@ -56,6 +64,7 @@ void main() async {
             create: (context) => ProfessorScheduleProvider()),
         ChangeNotifierProvider(create: (context) => BottomNavBarProvider()),
         ChangeNotifierProvider(create: (context) => UpdateProvider()),
+        ChangeNotifierProvider<SettingsProvider>.value(value: settingsProvider),
       ],
       child: const MyApp(),
     ),
@@ -98,10 +107,26 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  Brightness? _ultimaBrightness;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Le pagine gia' aperte nello stack del Navigator non si ricostruiscono
+  /// da sole quando cambia il tema: restavano con i colori vecchi finche'
+  /// non le si riapriva (da qui l'effetto "un menu chiaro e uno scuro").
+  /// Qui si marca da ricostruire l'intero albero, cosi' il cambio e'
+  /// immediato ovunque.
+  void _ridisegnaTuttaLApp() {
+    void marca(Element elemento) {
+      elemento.markNeedsBuild();
+      elemento.visitChildren(marca);
+    }
+
+    WidgetsBinding.instance.rootElement?.visitChildren(marca);
   }
 
   @override
@@ -152,7 +177,37 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+
+    // Il tema "vero" e' quello scelto dall'utente nelle impostazioni; solo
+    // se e' su "Sistema" si guarda la brightness della piattaforma.
+    // AppColors legge AppTheme.isDark senza BuildContext, quindi va
+    // allineato QUI, prima che l'albero venga ricostruito.
+    final brightnessDiSistema =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    // Niente `switch` sugli enum di Flutter in questo progetto: confronti
+    // espliciti, sempre.
+    Brightness brightnessEffettiva = brightnessDiSistema;
+    if (settings.themeMode == ThemeMode.light) {
+      brightnessEffettiva = Brightness.light;
+    } else if (settings.themeMode == ThemeMode.dark) {
+      brightnessEffettiva = Brightness.dark;
+    }
+    AppTheme.update(brightnessEffettiva);
+
+    if (_ultimaBrightness != brightnessEffettiva) {
+      final primoAvvio = _ultimaBrightness == null;
+      _ultimaBrightness = brightnessEffettiva;
+      if (!primoAvvio) {
+        // Dopo questo frame: marcare elementi durante il build non si puo'.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _ridisegnaTuttaLApp();
+        });
+      }
+    }
+
     return MaterialApp(
+        locale: settings.locale,
         supportedLocales: const [
           Locale('en'), // Inglese
           Locale('it'), // Italiano
@@ -164,10 +219,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           GlobalCupertinoLocalizations.delegate,
         ],
         home: const LoginForm(),
-        themeMode: ThemeMode.system,
+        themeMode: settings.themeMode,
         theme: _buildTheme(Brightness.light),
         darkTheme: _buildTheme(Brightness.dark),
-        routes: AppRoutes.routes,
+        // Niente `routes:`: se una rotta e' nella mappa, Flutter la apre con
+        // la transizione di sistema e ignora `onGenerateRoute`. Passando
+        // tutto da li' ogni schermata usa la stessa animazione morbida.
         onGenerateRoute: AppRoutes.onGenerateRoute,
         initialRoute: '/',
         debugShowCheckedModeBanner: false);

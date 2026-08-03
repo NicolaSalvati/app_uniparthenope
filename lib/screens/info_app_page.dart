@@ -61,6 +61,9 @@ class _InfoAppPageState extends State<InfoAppPage> {
           final versionApp = snapshot.data ?? 'Unknown version';
 
           return Scaffold(
+            // Il contenuto passa dietro la barra di vetro: senza questo la
+            // rifrazione non avrebbe nulla da piegare.
+            extendBody: true,
             // La freccia in alto a sinistra torna alla home.
             appBar: const NavbarComponent(),
             body: SingleChildScrollView(

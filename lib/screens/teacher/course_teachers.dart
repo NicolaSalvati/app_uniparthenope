@@ -21,6 +21,9 @@ class _CoursesTeachersPageState extends State<CoursesTeachersPage> {
         Provider.of<ProfessorDataProvider>(context, listen: false).profSession;
 
     return Scaffold(
+      // Il contenuto passa dietro la barra di vetro: senza questo la
+      // rifrazione non avrebbe nulla da piegare.
+      extendBody: true,
       appBar: const NavbarComponent(),
       body: Container(
         color: AppColors.canvasColor,

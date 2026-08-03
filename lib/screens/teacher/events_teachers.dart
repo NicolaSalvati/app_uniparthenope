@@ -70,6 +70,9 @@ class _EventsTeachersPageState extends State<EventsTeachersPage> {
     }).toList();
 
     return Scaffold(
+      // Il contenuto passa dietro la barra di vetro: senza questo la
+      // rifrazione non avrebbe nulla da piegare.
+      extendBody: true,
       appBar: NavbarComponent(
         role: authenticatedUser!.user.grpDes.toString(),
       ),
