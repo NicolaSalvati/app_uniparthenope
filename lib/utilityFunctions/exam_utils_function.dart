@@ -69,6 +69,28 @@ class CheckExamUtils {
     );
   }
 
+  /// Precarica i dati della bacheca appelli.
+  ///
+  /// La richiama la schermata di caricamento che segue il login e il cambio
+  /// carriera: scarica in parallelo elenco appelli e prenotazioni, cosi'
+  /// quando lo studente apre la bacheca trova tutto pronto e non vede alcun
+  /// caricamento.
+  ///
+  /// Gli errori restano confinati nelle due funzioni chiamate: un precarico
+  /// non riuscito non impedisce l'ingresso nell'app e la bacheca riprovera'
+  /// da sola.
+  static Future<void> precaricaBachecaAppelli(BuildContext context) async {
+    final utente = Provider.of<AuthProvider>(context, listen: false)
+        .authenticatedUser
+        ?.user;
+    if (utente == null) return;
+
+    await Future.wait([
+      StudentUtils.allReservationStudent(context, utente),
+      allAppelliStudent(context, utente),
+    ]);
+  }
+
   /// Ottiene e imposta tutti gli appelli disponibili per lo studente.
   ///
   /// Ora usa direttamente il provider invece del controller rimosso

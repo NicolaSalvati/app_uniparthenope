@@ -29,4 +29,18 @@ class AppConfig {
   /// agli endpoint legacy.
   static const bool useV3ExamSessionsBatch =
       bool.fromEnvironment('USE_V3_EXAM_SESSIONS_BATCH', defaultValue: true);
+
+  /// Abilita l'elenco appelli completo in una sola richiesta
+  /// (`GET /v3/students/appelli`).
+  ///
+  /// E' la via piu' veloce: il gateway legge il libretto, interroga Esse3 in
+  /// parallelo, scarta gli appelli non piu' aperti e tiene il risultato in
+  /// cache per cinque minuti. L'app fa un solo viaggio invece di uno per
+  /// insegnamento, e il numero di appelli mostrato non cambia piu' da un
+  /// caricamento all'altro.
+  ///
+  /// Se disattivato, o se la richiesta non va a buon fine, si ripiega sul
+  /// percorso batch e poi su quello per insegnamento.
+  static const bool useV3ElencoAppelli =
+      bool.fromEnvironment('USE_V3_ELENCO_APPELLI', defaultValue: true);
 }

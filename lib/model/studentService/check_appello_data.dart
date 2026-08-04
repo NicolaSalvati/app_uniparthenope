@@ -3,6 +3,13 @@
 /// I campi [bookable] e [motivoNonPrenotabile] arrivano dal gateway v3 e
 /// servono alla UI per distinguere un appello prenotabile da uno con
 /// iscrizioni chiuse o non ancora aperte, senza doverlo dedurre dalle date.
+///
+/// [adsceId] e [cdsId] sono gli identificativi che Esse3 pretende per
+/// prenotare o annullare: arrivano insieme all'appello, cosi' la schermata
+/// non deve ricavarli altrove.
+///
+/// Lo stesso oggetto viene salvato sul telefono da [AppelliCacheLocale]:
+/// [toJson] e [fromJson] devono percio' restare simmetrici.
 class CheckAppello {
   String? esame;
   int? appId;
@@ -19,6 +26,8 @@ class CheckAppello {
   String? dataEsame;
   bool? bookable;
   String? motivoNonPrenotabile;
+  int? adsceId;
+  int? cdsId;
 
   CheckAppello(
       {this.esame,
@@ -35,7 +44,9 @@ class CheckAppello {
       this.dataInizio,
       this.dataEsame,
       this.bookable,
-      this.motivoNonPrenotabile});
+      this.motivoNonPrenotabile,
+      this.adsceId,
+      this.cdsId});
 
   CheckAppello.fromJson(Map<String, dynamic> json) {
     esame = json['esame'];
@@ -53,6 +64,8 @@ class CheckAppello {
     dataEsame = json['dataEsame'];
     bookable = json['bookable'];
     motivoNonPrenotabile = json['reason'] ?? json['motivoNonPrenotabile'];
+    adsceId = json['adsceId'];
+    cdsId = json['cdsId'];
   }
 
   Map<String, dynamic> toJson() {
@@ -72,6 +85,8 @@ class CheckAppello {
     data['dataEsame'] = dataEsame;
     data['bookable'] = bookable;
     data['motivoNonPrenotabile'] = motivoNonPrenotabile;
+    data['adsceId'] = adsceId;
+    data['cdsId'] = cdsId;
     return data;
   }
 }

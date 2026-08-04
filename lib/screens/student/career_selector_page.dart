@@ -5,6 +5,7 @@ import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:appuniparthenope/provider/check_exam_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
 import 'package:appuniparthenope/provider/taxes_provider.dart';
+import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
 import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -102,10 +103,11 @@ class _CareerSelectorPageState extends State<CareerSelectorPage> {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (_) => const StudentLoadingGate(
+        builder: (_) => StudentLoadingGate(
           title: 'Cambio carriera…',
           subtitle: 'Stiamo caricando i tuoi dati',
           nextRoute: '/homePage',
+          precarico: CheckExamUtils.precaricaBachecaAppelli,
         ),
       ),
       (r) => false,

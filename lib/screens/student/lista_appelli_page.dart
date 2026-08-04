@@ -74,7 +74,21 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
     });
   }
 
+  /// Porta a video appelli e prenotazioni.
+  ///
+  /// Se il precarico eseguito all'ingresso nell'app ha gia' riempito i due
+  /// elenchi non parte alcuna richiesta: la schermata si disegna e basta. Il
+  /// ricarico vero avviene solo su richiesta esplicita ([forceRefresh], dal
+  /// trascinamento verso il basso) o dopo una prenotazione.
   Future<void> _load({bool forceRefresh = false}) async {
+    final prenotazioniPronte =
+        context.read<ExamDataProvider>().allReservationInfo != null;
+    if (!forceRefresh &&
+        prenotazioniPronte &&
+        context.read<CheckDateExamProvider>().appelliPronti) {
+      return;
+    }
+
     final auth = context.read<AuthProvider>().authenticatedUser?.user;
     // Prenotazioni: servono per "Prenotati"/"Scaduti" e per non far comparire
     // fra i "Disponibili" un appello gia' prenotato. Prima partivano senza
@@ -88,7 +102,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
       await prenotazioni;
       return;
     }
-    // Il service interroga gli insegnamenti in parallelo, a blocchi di 3.
+    // Una sola richiesta al gateway, che filtra e ordina gli appelli.
     await context.read<CheckDateExamProvider>().fetchAllAppelliStudent(
           userId: session.user.userId!,
           password: session.password,
@@ -375,8 +389,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
             ),
           ),
           Expanded(
-            // Pull-to-refresh: la cache degli appelli dura 45 s e prima non
-            // c'era alcun modo di forzare un ricaricamento dalla pagina.
+            // Trascinamento verso il basso: forza il ricarico anche quando
+            // la copia in memoria e' ancora valida.
             child: RefreshIndicator(
               onRefresh: () => _load(forceRefresh: true),
               child: SingleChildScrollView(
@@ -387,6 +401,7 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (provider.isLoading &&
+                        !provider.appelliPronti &&
                         _filtro == FiltroAppelli.disponibili)
                       const SizedBox(height: 280, child: StudentLoading())
                     else if (vuota)

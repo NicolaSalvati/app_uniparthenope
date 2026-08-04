@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:appuniparthenope/core/appelli_cache_locale.dart';
 import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/core/result.dart';
 import 'package:appuniparthenope/core/service_locator.dart';
@@ -9,7 +12,14 @@ import '../model/studentService/student_course_data.dart';
 
 class CheckDateExamProvider extends ChangeNotifier {
   final ApiCheckExamService _apiService = getIt<ApiCheckExamService>();
-  static const Duration _appelliCacheTtl = Duration(seconds: 45);
+  /// Durata della copia in memoria degli appelli.
+  ///
+  /// Il precarico avviene una volta sola, all'ingresso nell'area studente:
+  /// per tutta la permanenza nell'app i dati restano validi e la bacheca si
+  /// apre senza attese. Il dato viene comunque rinfrescato subito dopo una
+  /// prenotazione o una cancellazione, e a richiesta con il trascinamento
+  /// verso il basso.
+  static const Duration _appelliCacheTtl = Duration(minutes: 30);
   _CachedAppelliPayload? _cachedPayload;
 
   /// Caricamento appelli attualmente in volo: piu' chiamate concorrenti con
@@ -20,6 +30,20 @@ class CheckDateExamProvider extends ChangeNotifier {
 
   List<CheckAppello> _allAppelliStudent = [];
   List<CheckAppello> get allAppelliStudent => _allAppelliStudent;
+
+  /// Vero quando all'ultimo elenco ricevuto mancava qualche insegnamento.
+  ///
+  /// Un elenco cosi' non e' attendibile: non viene conservato in nessuna
+  /// copia e viene richiesto di nuovo alla prima occasione.
+  bool _elencoParziale = false;
+  bool get elencoParziale => _elencoParziale;
+
+  /// Vero quando la bacheca ha gia' un elenco completo da mostrare.
+  ///
+  /// La schermata lo interroga per decidere se puo' disegnare subito
+  /// l'elenco invece di far partire un caricamento. Un elenco parziale non
+  /// conta come pronto, cosi' la bacheca lo rimpiazza appena puo'.
+  bool get appelliPronti => _allAppelliStudent.isNotEmpty && !_elencoParziale;
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -76,12 +100,20 @@ class CheckDateExamProvider extends ChangeNotifier {
       return inCorso;
     }
 
+    // Prima di andare in rete si mostra l'ultimo elenco salvato sul
+    // telefono: la bacheca e' subito leggibile e l'aggiornamento avviene
+    // dietro, in silenzio.
+    if (_allAppelliStudent.isEmpty) {
+      await _mostraCopiaLocale(userId: userId, cdsId: cdsId);
+    }
+
     final richiesta = _eseguiFetchAppelli(
       userId: userId,
       password: password,
       cdsId: cdsId,
       courseList: courseList,
       cacheKey: cacheKey,
+      forceRefresh: forceRefresh,
     );
     _richiestaInCorso = richiesta;
     _chiaveRichiestaInCorso = cacheKey;
@@ -102,11 +134,14 @@ class CheckDateExamProvider extends ChangeNotifier {
     required int cdsId,
     required List<CourseInfo> courseList,
     required String cacheKey,
+    required bool forceRefresh,
   }) async {
-    _isLoading = true;
+    // Il caricamento si dichiara solo quando non c'e' nulla da mostrare: un
+    // aggiornamento che parte con l'elenco gia' pieno avviene in silenzio,
+    // senza sostituire la lista con una rotella.
+    _isLoading = _allAppelliStudent.isEmpty;
     _errorMessage = null;
     _warningMessage = null;
-    _lastFetchSummary = null;
     notifyListeners();
 
     try {
@@ -115,22 +150,38 @@ class CheckDateExamProvider extends ChangeNotifier {
         password: password,
         cdsId: cdsId,
         courseList: courseList,
+        forzaAggiornamento: forceRefresh,
       );
 
       if (result.isSuccess) {
         final response = result.data!;
         _lastFetchSummary = response.summary;
-        if (response.summary.error500Courses > 0) {
+
+        // Un elenco a cui manca qualche insegnamento e' provvisorio: si
+        // mostra con un avviso, ma non si conserva ne' in memoria ne' sul
+        // telefono, altrimenti resterebbe congelato per ore.
+        _elencoParziale = response.summary.error500Courses > 0 ||
+            response.summary.errorOtherCourses > 0;
+
+        if (_elencoParziale) {
           _warningMessage =
               'Alcuni insegnamenti non sono verificabili ora, riprova più tardi.';
+          _cachedPayload = null;
+          unawaited(AppelliCacheLocale.svuota(userId: userId, cdsId: cdsId));
+        } else {
+          _cachedPayload = _CachedAppelliPayload(
+            cacheKey: cacheKey,
+            appelli: List<CheckAppello>.from(response.appelli),
+            summary: response.summary,
+            warningMessage: _warningMessage,
+            savedAt: DateTime.now(),
+          );
+          unawaited(AppelliCacheLocale.salva(
+            userId: userId,
+            cdsId: cdsId,
+            appelli: response.appelli,
+          ));
         }
-        _cachedPayload = _CachedAppelliPayload(
-          cacheKey: cacheKey,
-          appelli: List<CheckAppello>.from(response.appelli),
-          summary: response.summary,
-          warningMessage: _warningMessage,
-          savedAt: DateTime.now(),
-        );
         setAllAppelliStudent(response.appelli);
         _isLoading = false;
         notifyListeners();
@@ -307,8 +358,26 @@ class CheckDateExamProvider extends ChangeNotifier {
     });
   }
 
+  /// Disegna subito l'ultimo elenco salvato sul telefono.
+  ///
+  /// Serve al primo ingresso nella bacheca dopo un riavvio dell'app: al
+  /// posto della rotella si vedono gli appelli dell'ultima volta, sostituiti
+  /// appena il gateway risponde. Se la copia non c'e', e' scaduta o nel
+  /// frattempo sono arrivati dati veri, non fa nulla.
+  Future<void> _mostraCopiaLocale({
+    required String userId,
+    required int cdsId,
+  }) async {
+    final salvati = await AppelliCacheLocale.leggi(userId: userId, cdsId: cdsId);
+    if (salvati == null || salvati.isEmpty || _allAppelliStudent.isNotEmpty) {
+      return;
+    }
+    setAllAppelliStudent(salvati);
+  }
+
   void clearAppelli() {
     _cachedPayload = null;
+    _elencoParziale = false;
     _allAppelliStudent = [];
     _errorMessage = null;
     _warningMessage = null;

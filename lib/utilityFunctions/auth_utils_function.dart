@@ -4,6 +4,7 @@ import 'package:appuniparthenope/controller/auth_controller.dart';
 import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/model/user_data_login.dart';
 import 'package:appuniparthenope/service/api_login_service.dart';
+import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_localizations.dart';
@@ -81,6 +82,7 @@ class AuthUtilsFunction {
               subtitle:
                   AppLocalizations.of(context).translate('loading_your_data'),
               nextRoute: '/homePage',
+              precarico: CheckExamUtils.precaricaBachecaAppelli,
             ),
           ),
         );

@@ -2062,17 +2062,38 @@ class StudentBrandedLoading extends StatelessWidget {
 /// per almeno [minDuration] poi sostituisce se stesso con [nextRoute].
 /// Usato dopo il login/la scelta della carriera, cosi' la Home non appare
 /// mai a meta' popolata mentre i dati arrivano ancora.
+/// Schermata di attesa che precede l'ingresso in una sezione dell'app.
+///
+/// Oltre a mostrare il logo animato, e' il punto in cui vengono scaricati in
+/// anticipo i dati della sezione che sta per aprirsi (vedi [precarico]): lo
+/// studente aspetta una volta sola, qui, e da quel momento le schermate si
+/// aprono senza rotelle.
 class StudentLoadingGate extends StatefulWidget {
   final String title;
   final String? subtitle;
   final String nextRoute;
+
+  /// Permanenza minima, per non far lampeggiare l'animazione.
   final Duration minDuration;
+
+  /// Lavoro da avviare mentre la schermata e' a video, tipicamente il
+  /// precarico di appelli e prenotazioni. Un suo errore non impedisce il
+  /// passaggio alla schermata successiva.
+  final Future<void> Function(BuildContext context)? precarico;
+
+  /// Tetto massimo di attesa del [precarico]: scaduto questo tempo si entra
+  /// comunque e il precarico continua in sottofondo, cosi' una rete lenta
+  /// non trattiene mai lo studente su questa schermata.
+  final Duration attesaMassima;
+
   const StudentLoadingGate({
     super.key,
     required this.title,
     this.subtitle,
     required this.nextRoute,
     this.minDuration = const Duration(milliseconds: 650),
+    this.precarico,
+    this.attesaMassima = const Duration(seconds: 3),
   });
 
   @override
@@ -2083,10 +2104,21 @@ class _StudentLoadingGateState extends State<StudentLoadingGate> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(widget.minDuration, () {
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, widget.nextRoute);
-    });
+    _attendiEProsegui();
+  }
+
+  /// Attende la durata minima dell'animazione e il precarico, che corrono in
+  /// parallelo, poi passa alla schermata successiva.
+  Future<void> _attendiEProsegui() async {
+    final durataMinima = Future<void>.delayed(widget.minDuration);
+    final dati = (widget.precarico?.call(context) ?? Future<void>.value())
+        .catchError((_) {});
+
+    await durataMinima;
+    await dati.timeout(widget.attesaMassima, onTimeout: () {});
+
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, widget.nextRoute);
   }
 
   @override

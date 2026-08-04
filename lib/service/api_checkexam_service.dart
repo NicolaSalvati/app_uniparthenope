@@ -140,9 +140,25 @@ class ApiCheckExamService {
     required String password,
     required int cdsId,
     required List<CourseInfo> courseList,
+    bool forzaAggiornamento = false,
   }) async {
-    // Il libretto delle carriere fuoricorso puo' essere parziale: l'elenco
-    // degli insegnamenti interrogabili unisce libretto e piano di studi.
+    // Via preferita: una sola richiesta al gateway, che ricava il libretto,
+    // interroga Esse3 in parallelo e restituisce gli appelli gia' filtrati.
+    if (AppConfig.useV3Gateway && AppConfig.useV3ElencoAppelli) {
+      final dalGateway = await _getAppelliDalGateway(
+        userId: userId,
+        password: password,
+        cdsId: cdsId,
+        aggiorna: forzaAggiornamento,
+      );
+      if (dalGateway != null) return dalGateway;
+      AppLogger.warning(
+          'Elenco appelli v3 non disponibile: si ripiega sui percorsi per insegnamento');
+    }
+
+    // Ripiego: il libretto delle carriere fuoricorso puo' essere parziale,
+    // percio' l'elenco degli insegnamenti da interrogare unisce libretto e
+    // piano di studi.
     final insegnamenti = await _insegnamentiDaInterrogare(
       userId: userId,
       password: password,
@@ -227,6 +243,135 @@ class ApiCheckExamService {
     if (value is double) return value;
     if (value is num) return value.toDouble();
     return double.tryParse(value?.toString() ?? '');
+  }
+
+  /// Elenco appelli completo esposto dal gateway v3.
+  static const String _percorsoElencoAppelli = '/v3/students/appelli';
+
+  /// Scarica tutti gli appelli con una sola richiesta al gateway.
+  ///
+  /// Il gateway ricava da se' il libretto della carriera attiva, interroga
+  /// Esse3 in parallelo, scarta gli appelli non piu' aperti e ordina il
+  /// risultato per data d'esame; all'app resta solo da tradurre la risposta.
+  /// E' la via piu' veloce e, a differenza del giro per insegnamento,
+  /// restituisce sempre lo stesso numero di appelli.
+  ///
+  /// Restituisce null quando la richiesta non riesce, per lasciare che il
+  /// chiamante ripieghi sui percorsi precedenti.
+  Future<Result<AppelliFetchResponse>?> _getAppelliDalGateway({
+    required String userId,
+    required String password,
+    required int cdsId,
+    required bool aggiorna,
+  }) async {
+    // Con `aggiorna` il gateway ignora la propria copia in memoria e torna a
+    // interrogare ESSE3: serve al trascinamento verso il basso, che
+    // altrimenti riceverebbe per cinque minuti la stessa risposta.
+    final indirizzo = Uri.parse('$baseUrl$_percorsoElencoAppelli').replace(
+      queryParameters: aggiorna ? const {'aggiorna': 'true'} : null,
+    );
+    final cronometro = Stopwatch()..start();
+    try {
+      final risposta = await ApiClient.get(indirizzo, headers: {
+        'Authorization':
+            'Basic ${base64Encode(utf8.encode('$userId:$password'))}',
+        'Accept': 'application/json',
+      });
+
+      if (risposta.statusCode != 200) {
+        AppLogger.warning(
+            'Elenco appelli v3: il gateway ha risposto ${risposta.statusCode}');
+        return null;
+      }
+
+      final corpo = jsonDecode(risposta.body) as Map<String, dynamic>;
+      final appelli = (corpo['appelli'] as List<dynamic>? ?? const <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .map((voce) => CheckAppello.fromJson(voce))
+          .toList();
+
+      final durataMs = cronometro.elapsedMilliseconds;
+      final daCache = corpo['dallaCache'] == true;
+      AppLogger.info('Elenco appelli v3: ${appelli.length} appelli in '
+          '$durataMs ms (cache del gateway: $daCache)');
+
+      return Result.success(AppelliFetchResponse(
+        appelli: appelli,
+        summary: _riepilogoDalGateway(
+          corpo: corpo,
+          appelli: appelli,
+          cdsId: cdsId,
+          durataMs: durataMs,
+        ),
+      ));
+    } catch (errore) {
+      AppLogger.warning('Elenco appelli v3 non riuscito: $errore');
+      return null;
+    } finally {
+      cronometro.stop();
+    }
+  }
+
+  /// Traduce la diagnostica per insegnamento del gateway nel riepilogo che
+  /// la bacheca usa per i suoi contatori e per l'avviso di dati parziali.
+  AppelliFetchSummary _riepilogoDalGateway({
+    required Map<String, dynamic> corpo,
+    required List<CheckAppello> appelli,
+    required int cdsId,
+    required int durataMs,
+  }) {
+    final diagnostica = <CourseAppelliFetchDiagnostic>[];
+
+    for (final voce
+        in (corpo['insegnamenti'] as List<dynamic>? ?? const <dynamic>[])
+            .whereType<Map<String, dynamic>>()) {
+      final stato = _asInt(voce['stato']) ?? 0;
+      final trovati = _asInt(voce['appelli']) ?? 0;
+      diagnostica.add(CourseAppelliFetchDiagnostic(
+        courseName: (voce['insegnamento'] ?? '').toString(),
+        adId: _asInt(voce['adId']) ?? 0,
+        adsceId: _asInt(voce['adsceId']) ?? 0,
+        cdsId: _asInt(voce['cdsId']) ?? cdsId,
+        status: stato != 200
+            ? CourseAppelliFetchStatus.errorOther
+            : trovati > 0
+                ? CourseAppelliFetchStatus.success
+                : CourseAppelliFetchStatus.noAppelli,
+        statusCode: stato,
+        attempts: 1,
+        durationMs: durataMs,
+        acceptedCount: trovati,
+        discardedCount: _asInt(voce['scaduti']) ?? 0,
+      ));
+    }
+
+    int quanti(CourseAppelliFetchStatus stato) =>
+        diagnostica.where((voce) => voce.status == stato).length;
+
+    // Insegnamenti che ESSE3 non ha voluto restituire: i loro appelli
+    // mancano all'appello e la bacheca deve dirlo, invece di mostrare un
+    // elenco piu' corto senza spiegazioni.
+    final falliti = diagnostica
+        .where((voce) => voce.status == CourseAppelliFetchStatus.errorOther)
+        .map((voce) => voce.courseName)
+        .toList();
+
+    final prenotabili =
+        appelli.where((appello) => appello.bookable == true).length;
+
+    return AppelliFetchSummary(
+      totalCourses: diagnostica.length,
+      successCourses: quanti(CourseAppelliFetchStatus.success),
+      noAppelliCourses: quanti(CourseAppelliFetchStatus.noAppelli),
+      error500Courses: 0,
+      errorOtherCourses: quanti(CourseAppelliFetchStatus.errorOther),
+      totalAppelliShown: appelli.length,
+      totalReceivedWithStatoP: prenotabili,
+      totalReceivedWithStatoNonP: appelli.length - prenotabili,
+      discardedForNonPrenotabileState: _asInt(corpo['righeSaltate']) ?? 0,
+      failed500CourseNames: falliti,
+      diagnostics: diagnostica,
+    );
   }
 
   /// Endpoint batch nativo del gateway v3: `/v3/exam-sessions?adIds=...`.
