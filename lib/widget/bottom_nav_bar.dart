@@ -3,7 +3,6 @@ import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:appuniparthenope/widget/native_tab_bar.dart';
-import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:appuniparthenope/widget/student_shell.dart';
 
 /// Barra di navigazione principale dell'area studente. Su iOS e' la tab bar
@@ -89,12 +88,16 @@ class BottomNavBarComponent extends StatelessWidget {
       indiceAttivo = shell?.indice ?? _ultimaTab;
       _ultimaTab = indiceAttivo;
     } else {
-      // Sottopagine (aperte sopra la shell): la voce accesa si deduce dalla
-      // rotta, e nelle schermate che non sono una tab resta accesa l'ultima.
-      final rottaAttuale = ModalRoute.of(context)?.settings.name;
-      final trovato = _routes.indexOf(rottaAttuale ?? '');
-      if (trovato >= 0) _ultimaTab = trovato;
-      indiceAttivo = trovato >= 0 ? trovato : _ultimaTab;
+      // Sottopagine (profilo, cambio carriera, student card, piano dei corsi
+      // ...): aperte SOPRA la shell, che resta viva sotto. La voce accesa e'
+      // quella della tab da cui si e' partiti, che la shell conosce
+      // esattamente: dedurla dalla rotta della sottopagina non funzionava,
+      // perche' quella rotta non e' una tab e restava accesa una voce a caso
+      // (l'ultima vista da QUESTA istanza di barra, appena creata).
+      final daRotta = _routes.indexOf(ModalRoute.of(context)?.settings.name ?? '');
+      final daShell = StudentShell.corrente?.indice;
+      indiceAttivo = daRotta >= 0 ? daRotta : (daShell ?? _ultimaTab);
+      _ultimaTab = indiceAttivo;
     }
     final voci = _items(context);
     return NativeTabBar(
@@ -108,9 +111,10 @@ class BottomNavBarComponent extends StatelessWidget {
       ],
       currentIndex: indiceAttivo,
       onTap: (index) => _open(context, index),
-      // Stesso blu della home (kStudentBlue), non l'azzurro dedicato che
-      // aveva la tab bar: deve essere lo stesso ovunque nell'app.
-      tint: kStudentBlue,
+      // Accento della tab bar: l'azzurro dedicato, lo stesso che usa la
+      // barra dei docenti. (Il blu della home, piu' scuro, per ora non si
+      // applica qui.)
+      tint: kNavBarBlue,
     );
   }
 

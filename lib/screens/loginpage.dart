@@ -10,8 +10,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_localizations.dart';
 import '../main.dart';
-import '../theme/redesign_colors.dart';
 import '../widget/student_design.dart';
+
+/// Blu di ateneo della schermata di login: lo stesso della home.
+const Color kLoginBlue = Color(0xFF2A4C6F);
+
+/// Sfondo tenue dei campi di testo.
+const Color kLoginFieldBg = Color(0xFFF4F8FC);
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
@@ -101,19 +106,22 @@ class _LoginFormState extends State<LoginForm> {
     final biometricEnabled =
         await SecureCredentialsStore.isBiometricEnabled() && bioSalvate != null;
     if (!mounted) return;
+    final String? u = saved?.username;
+    final String? p = saved?.password;
     setState(() {
-      _savedUsername = saved?.username;
-      _savedPassword = saved?.password;
+      // Con "Ricorda credenziali" attivo i campi si compilano da soli al
+      // prossimo avvio: l'utente trova gia' tutto pronto.
+      _savedUsername = u;
+      _savedPassword = p;
       _rememberMe = rememberMe;
       _biometricEnabled = biometricEnabled;
-      // "Ricorda credenziali" deve ripopolare i campi al login successivo,
-      // non solo tenerli pronti dietro un tocco: la lettura da storage e'
-      // asincrona (initState e' sincrono), quindi il setState qui e'
-      // necessario perche' i controller sono gia' stati costruiti e
-      // renderizzati con testo vuoto al primo frame.
-      if (saved != null) {
-        _usernameController.text = saved.username;
-        _passwordController.text = saved.password;
+      if (rememberMe) {
+        if (_usernameController.text.isEmpty && (u?.isNotEmpty ?? false)) {
+          _usernameController.text = u!;
+        }
+        if (_passwordController.text.isEmpty && (p?.isNotEmpty ?? false)) {
+          _passwordController.text = p!;
+        }
       }
     });
   }
@@ -338,13 +346,16 @@ class _LoginFormState extends State<LoginForm> {
   /// quando _loading e true, compare l'overlay di attesa.
   Widget _contenuto(BuildContext context) {
     final double altezzaSchermo = MediaQuery.of(context).size.height;
+    // Testata piu alta: tutta la schermata scende leggermente.
     final double altezzaIntestazione =
-        min(272.0, max(214.0, altezzaSchermo * 0.28));
+        min(320.0, max(262.0, altezzaSchermo * 0.335));
 
     return StudentFrame(
       // La pagina non si accorcia quando sale la tastiera: 'app@Uniparthenope'
       // e il foglio restano fermi al loro posto.
       resizeToAvoidBottomInset: false,
+      // Sotto al foglio bianco non deve spuntare nessuna striscia blu.
+      backgroundColor: Colors.white,
       child: Stack(
         children: [
           Column(
@@ -357,8 +368,8 @@ class _LoginFormState extends State<LoginForm> {
                   offset: const Offset(0, -20),
                   child: Container(
                     width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: AppColors.canvasColor,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
                       borderRadius:
                           BorderRadius.vertical(top: Radius.circular(26)),
                     ),
@@ -403,14 +414,14 @@ class _LoginFormState extends State<LoginForm> {
                         ),
                         // Firma applicazione ancorata in fondo al foglio.
                         Padding(
-                          padding: EdgeInsets.only(top: 2, bottom: 0),
+                          padding: const EdgeInsets.only(top: 2, bottom: 8),
                           child: Text(
                             'app@Uniparthenope',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 10,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.inkFaint,
+                              fontWeight: FontWeight.w600,
+                              color: kLoginBlue.withValues(alpha: .55),
                             ),
                           ),
                         ),
@@ -441,7 +452,7 @@ class _LoginFormState extends State<LoginForm> {
       right: 0,
       bottom: tastiera,
       child: Material(
-        color: AppColors.primaryPaleColor,
+        color: const Color(0xFFEAF1F7),
         child: SafeArea(
           top: false,
           child: InkWell(
@@ -450,8 +461,7 @@ class _LoginFormState extends State<LoginForm> {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
               child: Row(
                 children: [
-                  Icon(Icons.key_outlined,
-                      size: 17, color: AppColors.primaryDarkColor),
+                  const Icon(Icons.key_outlined, size: 17, color: kLoginBlue),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -461,7 +471,7 @@ class _LoginFormState extends State<LoginForm> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.inkColor,
+                        color: kLoginBlue,
                       ),
                     ),
                   ),
@@ -470,7 +480,7 @@ class _LoginFormState extends State<LoginForm> {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.primaryDarkColor,
+                      color: kLoginBlue,
                     ),
                   ),
                 ],
@@ -501,12 +511,10 @@ class _LoginFormState extends State<LoginForm> {
       height: 62,
       padding: const EdgeInsets.symmetric(horizontal: 11),
       decoration: BoxDecoration(
-        color: evidenziato ? AppColors.canvasColor : AppColors.primaryPaleColor,
+        color: evidenziato ? Colors.white : kLoginFieldBg,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: evidenziato
-              ? AppColors.primaryColor.withValues(alpha: .5)
-              : AppColors.lineColor,
+          color: kLoginBlue.withValues(alpha: evidenziato ? .55 : .28),
           width: 1.3,
         ),
       ),
@@ -516,10 +524,10 @@ class _LoginFormState extends State<LoginForm> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: AppColors.primaryPaleColor,
+              color: kLoginBlue.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(icona, size: 20, color: AppColors.primaryDarkColor),
+            child: Icon(icona, size: 21, color: kLoginBlue),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -536,20 +544,23 @@ class _LoginFormState extends State<LoginForm> {
                   : TextCapitalization.characters,
               autocorrect: false,
               enableSuggestions: false,
-              style: TextStyle(
+              cursorColor: kLoginBlue,
+              style: const TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w600,
-                color: AppColors.inkColor,
+                color: kLoginBlue,
               ),
               decoration: InputDecoration(
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
                 border: InputBorder.none,
                 hintText: segnaposto,
+                // Anche i segnaposto "Codice fiscale" e "Password" sono nel
+                // blu di ateneo, appena piu tenui del testo digitato.
                 hintStyle: TextStyle(
                   fontSize: 15.5,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.inkFaint,
+                  fontWeight: FontWeight.w600,
+                  color: kLoginBlue.withValues(alpha: .78),
                 ),
               ),
             ),
@@ -564,7 +575,7 @@ class _LoginFormState extends State<LoginForm> {
                       ? Icons.visibility_off_outlined
                       : Icons.visibility_outlined,
                   size: 21,
-                  color: AppColors.inkFaint,
+                  color: kLoginBlue,
                 ),
               ),
             ),
@@ -584,13 +595,12 @@ class _LoginFormState extends State<LoginForm> {
             width: 22,
             height: 22,
             decoration: BoxDecoration(
-              color:
-                  _rememberMe ? AppColors.primaryDarkColor : Colors.transparent,
+              color: _rememberMe ? kLoginBlue : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: _rememberMe
-                    ? AppColors.primaryDarkColor
-                    : AppColors.inkFaint,
+                    ? kLoginBlue
+                    : kLoginBlue.withValues(alpha: .45),
                 width: 1.4,
               ),
             ),
@@ -605,8 +615,8 @@ class _LoginFormState extends State<LoginForm> {
             'Ricorda credenziali',
             style: TextStyle(
               fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.inkSoft,
+              fontWeight: FontWeight.w700,
+              color: kLoginBlue,
             ),
           ),
         ),
@@ -620,7 +630,7 @@ class _LoginFormState extends State<LoginForm> {
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
-              color: AppColors.primaryDarkColor,
+              color: kLoginBlue,
             ),
           ),
         ),
@@ -642,14 +652,10 @@ class _LoginFormState extends State<LoginForm> {
         height: 62,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [AppColors.primaryDarkColor, AppColors.primaryColor],
-          ),
+          color: kLoginBlue,
           boxShadow: [
             BoxShadow(
-              color: AppColors.primaryDarkColor.withValues(alpha: .34),
+              color: kLoginBlue.withValues(alpha: .28),
               blurRadius: 20,
               spreadRadius: -9,
               offset: const Offset(0, 11),
@@ -684,20 +690,24 @@ class _LoginFormState extends State<LoginForm> {
   Widget _divisoreOspite() {
     return Row(
       children: [
-        Expanded(child: Divider(height: 1, color: AppColors.lineColor)),
+        Expanded(
+            child: Divider(
+                height: 1, color: kLoginBlue.withValues(alpha: .22))),
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
             'OPPURE ENTRA COME OSPITE',
             style: TextStyle(
               fontSize: 9.5,
               letterSpacing: 1.2,
               fontWeight: FontWeight.w700,
-              color: AppColors.inkFaint,
+              color: kLoginBlue.withValues(alpha: .55),
             ),
           ),
         ),
-        Expanded(child: Divider(height: 1, color: AppColors.lineColor)),
+        Expanded(
+            child: Divider(
+                height: 1, color: kLoginBlue.withValues(alpha: .22))),
       ],
     );
   }
@@ -711,21 +721,31 @@ class _LoginFormState extends State<LoginForm> {
         height: 56,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: RColors.goldPale,
+          // Bianco con contorno e alone blu: si legge subito come pulsante.
+          color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: RColors.gold.withValues(alpha: .35)),
+          border: Border.all(color: kLoginBlue, width: 1.6),
+          boxShadow: [
+            BoxShadow(
+              color: kLoginBlue.withValues(alpha: .22),
+              blurRadius: 16,
+              spreadRadius: -6,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.account_balance_outlined, size: 19, color: RColors.gold),
+            const Icon(Icons.account_balance_outlined,
+                size: 19, color: kLoginBlue),
             const SizedBox(width: 9),
             Text(
               'Servizi universitari',
               style: displayStyle(
                 size: 14.5,
                 weight: FontWeight.w700,
-                color: RColors.gold,
+                color: kLoginBlue,
               ),
             ),
           ],
@@ -759,49 +779,8 @@ class _IntestazioneLogin extends StatelessWidget {
       width: double.infinity,
       child: Stack(
         children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment(-0.6, -1),
-                  end: Alignment(0.8, 1),
-                  colors: [
-                    AppColors.primaryDarkColor,
-                    AppColors.primaryColor,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // Alone luminoso in alto a destra.
-          Positioned(
-            right: -60,
-            top: -60,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    Colors.white.withValues(alpha: .12),
-                    Colors.white.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // Skyline in filigrana appoggiato al bordo inferiore.
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 104,
-            child: Opacity(
-              opacity: .12,
-              child: CustomPaint(painter: StudentSkylinePainter()),
-            ),
-          ),
+          // Tinta unita: nessuna sfumatura, nessun alone, nessuna skyline.
+          const Positioned.fill(child: ColoredBox(color: kLoginBlue)),
           // Logo e testi centrati: Positioned.fill fa occupare al blocco
           // tutta l'intestazione, altrimenti il contenuto resterebbe
           // ancorato in alto a sinistra.
@@ -809,58 +788,54 @@ class _IntestazioneLogin extends StatelessWidget {
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+                // Il padding superiore fa scendere il blocco insieme al
+                // resto della schermata.
+                padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Logo ufficiale bianco: il padding ridotto lo fa arrivare
-                    // quasi a filo del cerchio, come nel mockup.
-                    Container(
-                      width: 74,
-                      height: 74,
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: .55),
-                          width: 1.4,
-                        ),
-                      ),
-                      child: Image.asset(
-                        'assets/logoWhite.png',
-                        fit: BoxFit.contain,
-                      ),
+                    // Logo ufficiale bianco, senza cerchio attorno.
+                    Image.asset(
+                      'assets/logoWhite.png',
+                      width: 104,
+                      height: 104,
+                      fit: BoxFit.contain,
                     ),
-                    const SizedBox(height: 8),
+                    // Firma tipografica compatta: soprattitolo, nome e riga di
+                    // servizio si leggono come un unico blocco, con altezze di
+                    // riga bloccate perche' nulla balli.
+                    const SizedBox(height: 10),
                     Text(
                       'UNIVERSITÀ DEGLI STUDI DI NAPOLI',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 9.5,
-                        letterSpacing: 1.6,
+                        fontSize: 9,
+                        letterSpacing: 1.9,
+                        height: 1.0,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: .88),
+                        color: Colors.white.withValues(alpha: .82),
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       'Parthenope',
                       textAlign: TextAlign.center,
                       style: displayStyle(
-                        size: 26,
+                        size: 27,
                         weight: FontWeight.w600,
                         color: Colors.white,
-                      ),
+                      ).copyWith(height: 1.0, letterSpacing: 0.3),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 8),
                     Text(
                       'Accedi con le credenziali di ateneo',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11.5,
+                        height: 1.0,
                         fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: .75),
+                        color: Colors.white.withValues(alpha: .72),
                       ),
                     ),
                   ],

@@ -91,6 +91,29 @@ class CheckExamUtils {
     ]);
   }
 
+  /// Precarico completo della Home studente, eseguito mentre e' ancora a
+  /// video l'unica schermata di caricamento del login: anagrafica,
+  /// statistiche di carriera (card "Percorso accademico"), corsi,
+  /// prenotazioni e appelli (card "Prossimo appello"). Cosi' la Home entra
+  /// con le card gia' stampate, senza il mezzo secondo di attesa.
+  ///
+  /// Le richieste partono tutte insieme e un errore su una non impedisce
+  /// l'ingresso: le utility usate inghiottono gia' le eccezioni.
+  static Future<void> precaricaHomeStudente(BuildContext context) async {
+    final utente = Provider.of<AuthProvider>(context, listen: false)
+        .authenticatedUser
+        ?.user;
+    if (utente == null) return;
+
+    await Future.wait([
+      StudentUtils.anagrafeUser(context, utente),
+      StudentUtils.fetchDataAndUpdateStats(context, utente),
+      StudentUtils.allCourseStudent(context, utente),
+      StudentUtils.allReservationStudent(context, utente),
+      allAppelliStudent(context, utente),
+    ]);
+  }
+
   /// Ottiene e imposta tutti gli appelli disponibili per lo studente.
   ///
   /// Ora usa direttamente il provider invece del controller rimosso

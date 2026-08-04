@@ -67,8 +67,12 @@ final class NativeTabBarView: NSObject, FlutterPlatformView {
             tabBar.scrollEdgeAppearance = tabBar.standardAppearance
         }
 
+        // Un canale PER BARRA, con l'id della vista in coda al nome: il lato
+        // Dart apre lo stesso nome in onPlatformViewCreated. Prima il nome
+        // era uguale per tutte le barre e l'ultima nata rubava i tocchi alle
+        // altre, lasciandole mute quando veniva chiusa.
         channel = FlutterMethodChannel(
-            name: "uniparthenope/native_tab_bar",
+            name: "uniparthenope/native_tab_bar/\(viewId)",
             binaryMessenger: messenger
         )
         channel?.setMethodCallHandler { [weak self] call, _ in

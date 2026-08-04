@@ -5,13 +5,14 @@ import 'package:appuniparthenope/core/logger.dart';
 import 'package:appuniparthenope/model/user_data_login.dart';
 import 'package:appuniparthenope/service/api_login_service.dart';
 import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
+import 'package:appuniparthenope/utilityFunctions/professor_utils_function.dart';
+import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_localizations.dart';
 import '../main.dart';
 import '../provider/auth_provider.dart';
 import '../widget/alert_dialog.dart';
-import '../widget/student_design.dart';
 
 /// Classe di utility per le operazioni di autenticazione e gestione dell'utente.
 class AuthUtilsFunction {
@@ -50,6 +51,12 @@ class AuthUtilsFunction {
       if (authenticatedUser.user.grpDes == 'PTA') {
         Navigator.pushReplacementNamed(context, '/homePTA');
       } else if (authenticatedUser.user.grpDes == 'Docenti') {
+        // Dati della home docente messi in moto subito, senza fermare
+        // l'ingresso: vedi _avviaPrecarico.
+        _avviaPrecarico([
+          ProfessorUtils.professorSession(context, authenticatedUser.user),
+          ProfessorUtils.allCourseProfessor(context, authenticatedUser.user),
+        ]);
         Navigator.pushReplacementNamed(context, '/homeProfessor');
       } else if (authenticatedUser.user.grpDes == 'Ipot. Immatricolati' ||
           authenticatedUser.user.grpDes == 'Preiscritti' ||
@@ -70,25 +77,37 @@ class AuthUtilsFunction {
         );
         throw Exception('Utente non ancora immatricolato');
       } else {
-        // Gate branded invece del salto diretto: la Home non compare piu'
-        // per un istante a meta' popolata mentre piano/appelli/tasse
-        // arrivano ancora (fetch "unawaited" in home.dart).
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => StudentLoadingGate(
-              title: AppLocalizations.of(context)
-                  .translate('preparing_student_area_title'),
-              subtitle:
-                  AppLocalizations.of(context).translate('loading_your_data'),
-              nextRoute: '/homePage',
-              precarico: CheckExamUtils.precaricaBachecaAppelli,
-            ),
-          ),
-        );
+        // UNA sola schermata di caricamento, non due. Prima si passava per
+        // una seconda pagina intera ("Preparazione dell'area studente") che
+        // faceva da attesa: due caricamenti di fila per lo stesso ingresso.
+        //
+        // E nemmeno si aspetta qui: le richieste partono adesso e continuano
+        // mentre la home si apre, cosi' l'accesso resta immediato come prima
+        // e i dati (prossimo appello, percorso accademico) arrivano comunque
+        // prima di quanto arrivassero un tempo, perche' sono partiti con
+        // mezzo secondo di vantaggio invece che dentro la home.
+        _avviaPrecarico([
+          StudentUtils.anagrafeUser(context, authenticatedUser.user),
+          StudentUtils.fetchDataAndUpdateStats(context, authenticatedUser.user),
+          CheckExamUtils.precaricaBachecaAppelli(context),
+        ]);
+        Navigator.pushReplacementNamed(context, '/homePage');
       }
     } catch (_) {
       return;
+    }
+  }
+
+  /// Mette in moto i caricamenti della home e NON li aspetta.
+  ///
+  /// Aspettarli teneva l'utente fermo sull'accesso per tutta la durata delle
+  /// chiamate: l'ingresso sembrava piu' lento di prima. Cosi' invece le
+  /// richieste viaggiano durante il cambio di schermata e la home le trova
+  /// gia' avviate (o concluse) senza rifarle. Gli errori vengono ignorati di
+  /// proposito: se un precarico fallisce, la home rifa' la richiesta da se'.
+  static void _avviaPrecarico(List<Future<dynamic>> lavori) {
+    for (final lavoro in lavori) {
+      unawaited(lavoro.catchError((_) => null));
     }
   }
 

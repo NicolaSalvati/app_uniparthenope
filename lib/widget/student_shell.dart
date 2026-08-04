@@ -78,6 +78,9 @@ class StudentShellState extends State<StudentShell> {
   Widget build(BuildContext context) {
     return StudentShellScope(
       stato: this,
+      // L'indice viaggia come dato dello scope, non solo dentro lo stato:
+      // vedi updateShouldNotify piu' sotto.
+      indice: _indice,
       child: PopScope(
         canPop: _indice == 0,
         onPopInvokedWithResult: (didPop, _) {
@@ -110,10 +113,17 @@ class StudentShellScope extends InheritedWidget {
   const StudentShellScope({
     super.key,
     required this.stato,
+    required this.indice,
     required super.child,
   });
 
   final StudentShellState stato;
+
+  /// Tab attiva. Serve come dato a se': confrontare solo `stato` non bastava,
+  /// perche' lo State e' sempre lo stesso oggetto e cambiando tab il
+  /// confronto risultava "nulla e' cambiato". Risultato: la barra non veniva
+  /// avvisata e restava accesa la voce precedente.
+  final int indice;
 
   static StudentShellState? maybeOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<StudentShellScope>()
@@ -121,7 +131,7 @@ class StudentShellScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(StudentShellScope oldWidget) =>
-      oldWidget.stato != stato;
+      oldWidget.stato != stato || oldWidget.indice != indice;
 }
 
 

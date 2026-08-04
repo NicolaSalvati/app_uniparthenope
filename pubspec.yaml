@@ -99,6 +99,7 @@ flutter:
     - pubspec.yaml
     - assets/logo.png
     - assets/logoWhite.png
+    - assets/logo_loading.png
     
     - assets/textLogo.png
     - assets/pta.png

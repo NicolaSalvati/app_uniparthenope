@@ -2049,7 +2049,7 @@ class StudentBrandedLoading extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const StudentLoading(size: 88),
+              const StudentLoading(size: 96),
               const SizedBox(height: 26),
               Text(title,
                   textAlign: TextAlign.center,
@@ -2179,10 +2179,29 @@ class _StudentLoadingState extends State<StudentLoading>
                 ),
               ),
               Padding(
-                padding: EdgeInsets.all(widget.size * .22),
-                child: Image.asset(
-                    AppTheme.isDark ? 'assets/logoWhite.png' : 'assets/logo.png',
-                    fit: BoxFit.contain),
+                // Margine interno piu' sottile del precedente (.22): il
+                // sigillo dell'ateneo ha molto bianco intorno al tratto,
+                // quindi con lo stesso ingombro si vede piu' grande e
+                // leggibile dentro l'anello.
+                padding: EdgeInsets.all(widget.size * .13),
+                child: AppTheme.isDark
+                    // Il sigillo e' un PNG a tratto blu su fondo
+                    // trasparente: al buio sparirebbe. Questa matrice
+                    // riscrive ogni pixel in bianco conservandone la
+                    // trasparenza, cosi' il tratto resta nitido senza
+                    // bisogno di una seconda immagine.
+                    ? ColorFiltered(
+                        colorFilter: const ColorFilter.matrix(<double>[
+                          0, 0, 0, 0, 255,
+                          0, 0, 0, 0, 255,
+                          0, 0, 0, 0, 255,
+                          0, 0, 0, 1, 0,
+                        ]),
+                        child: Image.asset('assets/logo_loading.png',
+                            fit: BoxFit.contain),
+                      )
+                    : Image.asset('assets/logo_loading.png',
+                        fit: BoxFit.contain),
               ),
             ],
           ),
@@ -2198,7 +2217,10 @@ class _BrandRingPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .06
+      // Filo dell'anello leggermente piu' sottile (era .06): il sigillo
+      // adesso occupa piu' spazio e l'anello deve restare una cornice, non
+      // competere con il logo.
+      ..strokeWidth = size.width * .055
       ..strokeCap = StrokeCap.round
       ..shader = SweepGradient(
         startAngle: 0,

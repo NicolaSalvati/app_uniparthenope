@@ -57,28 +57,35 @@ class NativeTabBar extends StatefulWidget {
 }
 
 class _NativeTabBarState extends State<NativeTabBar> {
-  static const _channel = MethodChannel('uniparthenope/native_tab_bar');
+  /// Canale PROPRIO di questa barra, non condiviso: il nome porta in coda
+  /// l'id della vista nativa (`uniparthenope/native_tab_bar/<id>`).
+  ///
+  /// Prima il canale era uno solo per tutta l'app (`static const`): ogni
+  /// barra che nasceva si registrava come unico ascoltatore dei tocchi e lo
+  /// rubava alla precedente. Quando la barra piu' recente veniva chiusa,
+  /// nessuno restituiva il canale a quella rimasta a video: si vedeva ma i
+  /// tocchi non arrivavano a nessuno. Con un canale per barra il problema
+  /// non puo' piu' esistere, quante che siano vive insieme.
+  MethodChannel? _channel;
 
   @override
-  void initState() {
-    super.initState();
-    _channel.setMethodCallHandler(_handleNativeCall);
+  void dispose() {
+    // Sgancia l'ascoltatore: senza questo resterebbe agganciato a uno State
+    // smontato.
+    _channel?.setMethodCallHandler(null);
+    _channel = null;
+    super.dispose();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Il canale nativo e' condiviso (stesso nome) da OGNI istanza di questo
-    // widget nell'app: se una schermata non ancora migrata alla StudentShell
-    // monta una propria tab bar sopra quella della shell, il suo handler
-    // sovrascrive quello della shell — e quando quella schermata si chiude
-    // nessuno lo ripristina, lasciando i tap della shell "morti" (bug
-    // segnalato: la barra si blocca / apre la schermata sbagliata). Ogni
-    // volta che questa istanza torna a far parte dell'albero attivo (prima
-    // build dopo essere ricomparsa da sotto una schermata chiusa), si
-    // riprende il possesso dell'handler: e' un'assegnazione innocua anche
-    // quando lo possiede gia'.
-    _channel.setMethodCallHandler(_handleNativeCall);
+  /// Chiamata quando la UITabBar nativa e' pronta: solo qui si conosce l'id
+  /// della vista, quindi solo qui si puo' aprire il canale dedicato.
+  void _onPlatformViewCreated(int id) {
+    final channel = MethodChannel('uniparthenope/native_tab_bar/$id');
+    channel.setMethodCallHandler(_handleNativeCall);
+    _channel = channel;
+    // Riallinea subito voci, accento e voce accesa: la barra appena creata
+    // deve rispecchiare la tab in cui ci si trova davvero.
+    _pushItemsToNative();
   }
 
   @override
@@ -96,6 +103,7 @@ class _NativeTabBarState extends State<NativeTabBar> {
 
   Future<dynamic> _handleNativeCall(MethodCall call) async {
     if (call.method != 'onTap') return null;
+    if (!mounted) return null;
     final index = (call.arguments as Map?)?['index'] as int?;
     if (index == null) return null;
     widget.onTap(index);
@@ -103,7 +111,7 @@ class _NativeTabBarState extends State<NativeTabBar> {
   }
 
   void _pushItemsToNative() {
-    _channel.invokeMethod<void>('setItems', _payloadNativo());
+    _channel?.invokeMethod<void>('setItems', _payloadNativo());
   }
 
   /// Configurazione mandata al lato nativo. Include SEMPRE la voce accesa:
@@ -129,6 +137,7 @@ class _NativeTabBarState extends State<NativeTabBar> {
           viewType: 'uniparthenope/native_tab_bar',
           creationParams: _payloadNativo(),
           creationParamsCodec: const StandardMessageCodec(),
+          onPlatformViewCreated: _onPlatformViewCreated,
         ),
       );
     }

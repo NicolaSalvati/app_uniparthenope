@@ -48,8 +48,12 @@ class _HomePageState extends State<HomePage> {
     final auth = context.read<AuthProvider>().authenticatedUser;
     if (auth == null) return;
     final user = auth.user;
-    await StudentUtils.anagrafeUser(context, user);
-    if (!mounted) return;
+    // Anagrafica e statistiche NON bloccano piu' la prima comparsa della
+    // home: sono gia' state caricate subito dopo l'accesso (vedi
+    // AuthUtilsFunction.authUser), quindi qui servono solo ad aggiornarle e
+    // possono correre in background. Prima l'`await` su anagrafeUser teneva
+    // la home ferma anche quando i dati c'erano gia'.
+    unawaited(StudentUtils.anagrafeUser(context, user));
     unawaited(AuthUtilsFunction.userImg(context));
     unawaited(StudentUtils.fetchDataAndUpdateStats(context, user));
     unawaited(StudentUtils.allCourseStudent(context, user));

@@ -7,8 +7,27 @@ import 'package:appuniparthenope/provider/professor_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'student_utils_function.dart';
+
 /// Classe di utility per le operazioni legate ai professori.
 class ProfessorUtils {
+  /// Precarico della Home docente, eseguito mentre e' ancora a video l'unica
+  /// schermata di caricamento del login: sessione, insegnamenti e aule di
+  /// oggi. Cosi' anche il docente vede una sola attesa e la Home si apre
+  /// gia' popolata invece di riempirsi sotto i suoi occhi.
+  static Future<void> precaricaHomeDocente(BuildContext context) async {
+    final docente = Provider.of<AuthProvider>(context, listen: false)
+        .authenticatedUser
+        ?.user;
+    if (docente == null) return;
+
+    await Future.wait<void>([
+      professorSession(context, docente),
+      allCourseProfessor(context, docente),
+      StudentUtils.allRooms(context),
+    ]);
+  }
+
   /// Ottiene tutti i corsi di un professore.
   ///
   /// Restituisce `true` se il caricamento e' andato a buon fine, `false` se

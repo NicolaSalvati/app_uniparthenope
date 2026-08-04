@@ -58,10 +58,15 @@ class ProfessorNavBarComponent extends StatelessWidget {
       indiceAttivo = shell?.indice ?? _ultimaTab;
       _ultimaTab = indiceAttivo;
     } else {
-      final rottaAttuale = ModalRoute.of(context)?.settings.name;
-      final trovato = _routes.indexOf(rottaAttuale ?? '');
-      if (trovato >= 0) _ultimaTab = trovato;
-      indiceAttivo = trovato >= 0 ? trovato : _ultimaTab;
+      // Sottopagine aperte SOPRA la shell (profilo, laureandi, dettaglio
+      // aula ...): la loro rotta non e' una tab, quindi la voce accesa e'
+      // quella della tab da cui si e' partiti, che la shell conosce con
+      // certezza. Senza questo restava accesa una voce a caso.
+      final daRotta =
+          _routes.indexOf(ModalRoute.of(context)?.settings.name ?? '');
+      final daShell = ProfessorShell.corrente?.indice;
+      indiceAttivo = daRotta >= 0 ? daRotta : (daShell ?? _ultimaTab);
+      _ultimaTab = indiceAttivo;
     }
     final voci = _items(context);
     return NativeTabBar(
