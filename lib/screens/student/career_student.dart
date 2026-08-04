@@ -148,10 +148,22 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
       );
     }
 
+    // Ordine: sostenuti prima di quelli in corso; a parita' di stato, data
+    // crescente (il primo esame dato in cima, come si legge un libretto vero
+    // via via che si va avanti negli anni). Chi non ha una data valida
+    // (rara, dato mancante dall'API) scivola in fondo al proprio gruppo
+    // invece di alterare l'ordine di chi ce l'ha.
     final lista = voci.values.toList()
       ..sort((a, b) {
         if (a.sostenuto != b.sostenuto) return a.sostenuto ? -1 : 1;
-        return a.anno.compareTo(b.anno);
+        final dataA = parseStudentDate(a.data);
+        final dataB = parseStudentDate(b.data);
+        if (dataA == null && dataB == null) {
+          return a.nome.toLowerCase().compareTo(b.nome.toLowerCase());
+        }
+        if (dataA == null) return 1;
+        if (dataB == null) return -1;
+        return dataA.compareTo(dataB);
       });
     return lista;
   }
@@ -187,6 +199,10 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
     final mostrate = _annoScelto == 0
         ? tutte
         : tutte.where((v) => v.anno == _annoScelto).toList();
+    // Le idoneita' (convalide/riconoscimenti, badge "OK") sono una sezione
+    // a parte: non sono esami con un voto, mescolarle confondeva la lista.
+    final mostrateEsami = mostrate.where((v) => !v.idoneita).toList();
+    final mostrateConvalide = mostrate.where((v) => v.idoneita).toList();
 
     final sostenute = tutte.where((v) => v.sostenuto).length;
     final cfuPar = (stats?.cfuPar ?? 0).toDouble();
@@ -207,10 +223,15 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
         children: [
           StudentHero(
             eyebrow: (career['cdsDes'] ??
-                    AppLocalizations.of(context).translate('academic_path_title'))
+                    AppLocalizations.of(context)
+                        .translate('academic_path_title'))
                 .toString(),
             title: AppLocalizations.of(context).translate('nav_transcript'),
             bottomSpace: 32,
+            // Stesso blu piatto della home (kStudentBlue), non il gradiente
+            // di default: le altre schermate studente devono avere lo
+            // stesso azzurro, non uno leggermente diverso a testa.
+            background: kStudentBlue,
           ),
           // Fisso insieme all'header, come il dock della Home.
           StudentDock(
@@ -244,7 +265,8 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
                               : avg.centodieci.toStringAsFixed(0),
                           suffix: '/110'),
                       StudentKv(
-                        AppLocalizations.of(context).translate('exams_taken_label'),
+                        AppLocalizations.of(context)
+                            .translate('exams_taken_label'),
                         '$sostenute',
                         suffix: '/${tutte.length}',
                         divider: false,
@@ -261,7 +283,7 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
             child: StudentTabs(
               items: [
                 for (final a in anni)
-                  '$a\u00b0 ${AppLocalizations.of(context).translate('year_ordinal_suffix')}',
+                  '$a${AppLocalizations.of(context).translate('year_ordinal_suffix')}',
                 AppLocalizations.of(context).translate('all_years_label'),
               ],
               selected: _annoScelto == 0 ? anni.length : _annoScelto - 1,
@@ -284,10 +306,28 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
                         else if (mostrate.isEmpty)
                           StudentEmpty(AppLocalizations.of(context)
                               .translate('no_exams_this_year'))
-                        else
-                          StudentListCard(
-                            children: mostrate.map(_riga).toList(),
+                        else ...[
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: mostrateEsami.map(_rigaCard).toList(),
                           ),
+                          // Le idoneita' (voto "OK") sono convalide, non
+                          // esami veri e propri: stanno a parte, sotto la
+                          // propria intestazione, invece di mescolarsi nella
+                          // stessa lista.
+                          if (mostrateConvalide.isNotEmpty) ...[
+                            SizedBox(height: mostrateEsami.isEmpty ? 0 : 22),
+                            _intestazioneSezione(AppLocalizations.of(context)
+                                .translate('convalide_section_label',
+                                    fallback: 'Convalide')),
+                            const SizedBox(height: 10),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children:
+                                  mostrateConvalide.map(_rigaCard).toList(),
+                            ),
+                          ],
+                        ],
                       ],
                     ),
                   ),
@@ -300,8 +340,32 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
     );
   }
 
-  /// Riga dell'elenco: badge del voto, insegnamento, data ed esito, CFU.
-  Widget _riga(VoceLibretto v) {
+  /// Intestazione di sezione: testo maiuscolo grigio + linea orizzontale.
+  Widget _intestazioneSezione(String titolo) => Row(
+        children: [
+          Text(
+            titolo.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10.5,
+              letterSpacing: 1.4,
+              fontWeight: FontWeight.w800,
+              color: AppColors.inkFaint,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Divider(height: 1, thickness: 1, color: AppColors.lineColor),
+          ),
+        ],
+      );
+
+  /// Card dell'esame: badge del voto, insegnamento, data ed esito, CFU.
+  ///
+  /// Ogni esame e' una card isolata (bordo + raggio + margine), non piu' una
+  /// riga separata da un divisorio dentro un'unica lista: cosi' l'esame con
+  /// lode puo' distinguersi con un trattamento cromatico dedicato invece di
+  /// perdersi identico agli altri.
+  Widget _rigaCard(VoceLibretto v) {
     // Tutti gli esami sono mostrati, sostenuti o no: quando l'API non
     // restituisce il voto (idoneita') compare "\u2013", quando l'esame non
     // e' ancora superato compare il badge "In corso".
@@ -314,8 +378,11 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
             dashed: true,
             fontSize: 15)
         : v.lode
-            ? StudentBadge('30L',
-                background: Color(0xFF22543D), fontSize: 11)
+            // "30L" con un verde più scuro di quello dei "30" semplici: la
+            // lode si distingue solo qui, non con un trattamento diverso
+            // dell'intera card (tutte le card restano uguali tra loro).
+            ? StudentBadge('${(v.voto ?? 30).toInt()}L',
+                background: kLodeGreen, fontSize: 11)
             : v.voto != null
                 ? StudentBadge.grade(v.voto)
                 : StudentBadge(AppLocalizations.of(context).translate('ok'),
@@ -326,26 +393,71 @@ class _StudentCarrerPageState extends State<StudentCarrerPage> {
     final String data = _soloData(v.data);
     final String esito = v.voto != null
         ? (v.lode
-            ? AppLocalizations.of(context).translate('with_honors_label')
+            ? AppLocalizations.of(context)
+                .translate('with_honors_label', fallback: 'Con lode')
             : AppLocalizations.of(context).translate('exam_passed_state'))
         : v.idoneita
-            ? AppLocalizations.of(context).translate('suitability_label')
+            ? AppLocalizations.of(context)
+                .translate('suitability_label', fallback: 'Idoneit\u00e0')
             : AppLocalizations.of(context).translate('exam_passed_state');
     final String sottotitolo = v.inCorso
         ? AppLocalizations.of(context).translate('exam_pending_state')
         : (data.isEmpty ? esito : '$data \u00b7 $esito');
 
-    return StudentRow(
-      leading: badge,
-      title: v.nome,
-      subtitle: sottotitolo.trim(),
-      trailing: Text(
-        '${v.cfu.toInt()} ${AppLocalizations.of(context).translate('cfu_label')}',
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: AppColors.inkSoft,
-        ),
+    // Tutte le card sono uguali tra loro: la lode si legge solo dal badge
+    // (verde più scuro + "L"), non da un bordo/sfondo diverso della card.
+    final Color testoSecondario = AppColors.inkSoft;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: BoxDecoration(
+        color: AppColors.canvasColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.lineColor),
+        boxShadow: studentShadowSm,
+      ),
+      child: Row(
+        children: [
+          badge,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  v.nome,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkColor,
+                  ),
+                ),
+                if (sottotitolo.trim().isNotEmpty)
+                  Text(
+                    sottotitolo.trim(),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: testoSecondario,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '${v.cfu.toInt()} ${AppLocalizations.of(context).translate('cfu_label')}',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: testoSecondario,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -66,6 +66,22 @@ class _NativeTabBarState extends State<NativeTabBar> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Il canale nativo e' condiviso (stesso nome) da OGNI istanza di questo
+    // widget nell'app: se una schermata non ancora migrata alla StudentShell
+    // monta una propria tab bar sopra quella della shell, il suo handler
+    // sovrascrive quello della shell — e quando quella schermata si chiude
+    // nessuno lo ripristina, lasciando i tap della shell "morti" (bug
+    // segnalato: la barra si blocca / apre la schermata sbagliata). Ogni
+    // volta che questa istanza torna a far parte dell'albero attivo (prima
+    // build dopo essere ricomparsa da sotto una schermata chiusa), si
+    // riprende il possesso dell'handler: e' un'assegnazione innocua anche
+    // quando lo possiede gia'.
+    _channel.setMethodCallHandler(_handleNativeCall);
+  }
+
+  @override
   void didUpdateWidget(covariant NativeTabBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     // La tab bar nativa riceve solo la configurazione che cambia a runtime:

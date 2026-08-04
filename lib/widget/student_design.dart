@@ -826,15 +826,29 @@ class StudentSectionTitle extends StatelessWidget {
                   style: displayStyle(size: 16.5, weight: FontWeight.w600)),
             ),
             if (action != null)
-              GestureDetector(
-                onTap: onAction,
-                child: Text(
-                  action!.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: .55,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryDarkColor,
+              // NON un `Flexible`/`Expanded`: avendo lo stesso flex (1) del
+              // titolo sopra, divideva la riga a meta' e il link finiva
+              // allineato al centro dello schermo invece che a destra. Un
+              // `ConstrainedBox` senza flex resta agganciato al bordo destro
+              // (lo spazio libero lo assorbe tutto l'`Expanded` del titolo)
+              // e limita comunque la larghezza massima in caso di stringhe
+              // molto lunghe.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: GestureDetector(
+                  onTap: onAction,
+                  child: Text(
+                    action!.toUpperCase(),
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: .55,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryDarkColor,
+                    ),
                   ),
                 ),
               ),

@@ -299,6 +299,8 @@ class _ListaAppelliPageState extends State<ListaAppelliPage> {
             eyebrow: loc.translate('student_area_eyebrow'),
             title: loc.translate('exam_board_title'),
             bottomSpace: 30,
+            // Stesso blu piatto della home, non il gradiente di default.
+            background: kStudentBlue,
           ),
           StudentDock(
             padding: const EdgeInsets.all(8),

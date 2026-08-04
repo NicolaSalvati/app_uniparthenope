@@ -3,6 +3,7 @@ import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:appuniparthenope/widget/native_tab_bar.dart';
+import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:appuniparthenope/widget/student_shell.dart';
 
 /// Barra di navigazione principale dell'area studente. Su iOS e' la tab bar
@@ -107,7 +108,9 @@ class BottomNavBarComponent extends StatelessWidget {
       ],
       currentIndex: indiceAttivo,
       onTap: (index) => _open(context, index),
-      tint: kNavBarBlue,
+      // Stesso blu della home (kStudentBlue), non l'azzurro dedicato che
+      // aveva la tab bar: deve essere lo stesso ovunque nell'app.
+      tint: kStudentBlue,
     );
   }
 

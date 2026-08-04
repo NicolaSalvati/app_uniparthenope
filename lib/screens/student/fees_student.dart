@@ -207,6 +207,8 @@ class _FeesUniStudentPageState extends State<FeesUniStudentPage> {
             bottomSpace: 40,
             // La freccia torna alla home (sezione raggiunta direttamente,
             // non sottopagina di un'altra sezione).
+            // Stesso blu piatto della home, non il gradiente di default.
+            background: kStudentBlue,
           ),
           // Fisso insieme all'header, come il dock della Home/Libretto.
           StudentDock(

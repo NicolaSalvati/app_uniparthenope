@@ -190,7 +190,6 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
     final cfuFatti =
         dellAnno.where((v) => v.superata).fold<double>(0, (s, v) => s + v.cfu);
     final superati = dellAnno.where((v) => v.superata).length;
-    final inCorso = dellAnno.length - superati;
     final pct = cfuAnno > 0 ? (cfuFatti / cfuAnno).clamp(0.0, 1.0) : 0.0;
 
     final now = DateTime.now();
@@ -210,68 +209,59 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
           StudentHero(
             eyebrow: AppLocalizations.of(context).translate('academic_path_title'),
             title: AppLocalizations.of(context).translate('menu_course_plan'),
-            bottomSpace: 40,
+            bottomSpace: 30,
             // La freccia torna alla home (sezione raggiunta direttamente).
-          ),
-
-          // ------------- dock: anello CFU + metriche -------------
-          StudentDock(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+            // Stesso blu piatto della home, non il gradiente di default.
+            background: kStudentBlue,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                StudentRing(
-                  percent: pct.toDouble(),
-                  value: cfuAnno.toInt().toString(),
-                  label: AppLocalizations.of(context).translate('cfu_label'),
-                  color: AppColors.primaryColor,
-                  size: 92,
-                ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '$_annoScelto\u00b0 ${AppLocalizations.of(context).translate('academic_year_ordinal_suffix')}',
-                        style: displayStyle(
-                          size: 17,
-                          weight: FontWeight.w700,
-                          color: AppColors.primaryDarkColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${(career['cdsDes'] ?? AppLocalizations.of(context).translate('home_degree_fallback'))} \u00b7 $aa',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.3,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.inkSoft,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          _metrica('${dellAnno.length}',
-                              AppLocalizations.of(context).translate('courses')),
-                          const SizedBox(width: 16),
-                          _metrica(
-                              '$superati',
-                              AppLocalizations.of(context)
-                                  .translate('passed_count_label')),
-                          const SizedBox(width: 16),
-                          _metrica(
-                              '$inCorso',
-                              AppLocalizations.of(context)
-                                  .translate('exam_pending_state')),
-                        ],
-                      ),
-                    ],
+                Text(
+                  '${(career['cdsDes'] ?? AppLocalizations.of(context).translate('home_degree_fallback'))} \u00b7 $aa',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: .75),
                   ),
                 ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '$_annoScelto${AppLocalizations.of(context).translate('year_ordinal_suffix')} \u00b7 ${cfuAnno.toInt()} CFU',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        '$superati/${dellAnno.length} ${AppLocalizations.of(context).translate('passed_suffix')}',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white.withValues(alpha: .85),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _progressoCfu(pct.toDouble()),
               ],
             ),
           ),
@@ -279,7 +269,10 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
           Expanded(
             child: SingleChildScrollView(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 140),
+                // Il top a 26 (sommato al bottomSpace dell'header) e' lo
+                // spazio deliberato fra la fascia blu e lo switch anni:
+                // prima erano attaccati (nessun gap fra i due widget).
+                padding: const EdgeInsets.fromLTRB(20, 26, 20, 140),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -287,7 +280,7 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
                     StudentTabs(
                       items: [
                         for (final a in anni)
-                          '$a\u00b0 ${AppLocalizations.of(context).translate('year_ordinal_suffix')}'
+                          '$a${AppLocalizations.of(context).translate('year_ordinal_suffix')}'
                       ],
                       selected: (_annoScelto - 1).clamp(0, anni.length - 1),
                       onChanged: (i) => setState(() => _annoScelto = anni[i]),
@@ -306,7 +299,7 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
                       StudentEmpty(AppLocalizations.of(context)
                           .translate('no_courses_this_year'))
                     else
-                      ..._sezioni(dellAnno),
+                      _timeline(dellAnno),
                   ],
                 ),
               ),
@@ -317,231 +310,345 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
     );
   }
 
-  /// Metrica del dock: numero serif + etichetta maiuscola.
-  Widget _metrica(String numero, String etichetta) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            numero,
-            style: displayStyle(
-              size: 18,
-              weight: FontWeight.w700,
-              color: AppColors.primaryDarkColor,
-              height: 1,
+  /// Barra di avanzamento CFU dell'header: track bianco a bassa opacita' con
+  /// un secondo strato piu' tenue (effetto "doppio tono") e riempimento con
+  /// un lieve degrade bianco pieno -> semi-trasparente, invece del look
+  /// piatto di default di [LinearProgressIndicator].
+  Widget _progressoCfu(double percentuale) {
+    final p = percentuale.clamp(0.0, 1.0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: SizedBox(
+        height: 7,
+        child: Stack(
+          children: [
+            Container(color: Colors.white.withValues(alpha: .16)),
+            Container(
+              margin: const EdgeInsets.all(1),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(99),
+              ),
             ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            etichetta.toUpperCase(),
-            style: TextStyle(
-              fontSize: 8.5,
-              letterSpacing: .8,
-              fontWeight: FontWeight.w800,
-              color: AppColors.inkFaint,
+            FractionallySizedBox(
+              widthFactor: p,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(99),
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: .85),
+                      Colors.white,
+                    ],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.white.withValues(alpha: .35),
+                      blurRadius: 4,
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
-      );
+          ],
+        ),
+      ),
+    );
+  }
 
-  /// Sezioni per semestre (1, 2 e insegnamenti annuali).
-  List<Widget> _sezioni(List<VoceCorso> voci) {
-    final blocchi = <Widget>[];
+  /// Blocchi in cui si divide il piano: un blocco per semestre (numero
+  /// romano) piu', se presenti, gli insegnamenti senza semestre definito.
+  List<_BloccoPiano> _blocchi(List<VoceCorso> voci) {
+    final blocchi = <_BloccoPiano>[];
+    final semestre1 = _ordina(voci.where((v) => v.semestre == 1).toList());
+    final semestre2 = _ordina(voci.where((v) => v.semestre == 2).toList());
+    final annuali = _ordina(
+        voci.where((v) => v.semestre != 1 && v.semestre != 2).toList());
 
-    void aggiungi(String titolo, List<VoceCorso> items) {
-      if (items.isEmpty) return;
-      blocchi.add(_intestazione(titolo));
-      for (final v in items) {
-        blocchi.add(Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _cardCorso(v),
-        ));
-      }
-      blocchi.add(const SizedBox(height: 10));
+    final etichettaSemestre = AppLocalizations.of(context)
+        .translate('table_semester_label', fallback: 'Semestre');
+
+    if (semestre1.isNotEmpty) {
+      blocchi.add(_BloccoPiano('$etichettaSemestre ${_romano(1)}', semestre1,
+          semestrale: true));
     }
-
-    aggiungi(AppLocalizations.of(context).translate('semester_1_label'),
-        voci.where((v) => v.semestre == 1).toList());
-    aggiungi(AppLocalizations.of(context).translate('semester_2_label'),
-        voci.where((v) => v.semestre == 2).toList());
-
-    final altri =
-        voci.where((v) => v.semestre != 1 && v.semestre != 2).toList();
-    // Se nessun corso ha il semestre, si evita l'intestazione inutile.
-    if (altri.length == voci.length) {
-      for (final v in altri) {
-        blocchi.add(Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _cardCorso(v),
-        ));
-      }
-    } else {
-      aggiungi(
-          AppLocalizations.of(context).translate('annual_courses_label'),
-          altri);
+    if (semestre2.isNotEmpty) {
+      blocchi.add(_BloccoPiano('$etichettaSemestre ${_romano(2)}', semestre2,
+          semestrale: true));
     }
-
+    if (annuali.isNotEmpty) {
+      blocchi.add(_BloccoPiano(
+        AppLocalizations.of(context)
+            .translate('annual_courses_label', fallback: 'Corsi annuali'),
+        annuali,
+        semestrale: false,
+      ));
+    }
     return blocchi;
   }
 
-  /// Intestazione di sezione: testo maiuscolo grigio + linea orizzontale.
-  Widget _intestazione(String titolo) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(
-          children: [
-            Text(
-              titolo.toUpperCase(),
-              style: TextStyle(
-                fontSize: 10.5,
-                letterSpacing: 1.4,
-                fontWeight: FontWeight.w800,
-                color: AppColors.inkFaint,
+  /// Ordina i corsi di un blocco: prima i superati, poi gli altri; a parita'
+  /// di stato, alfabetico per nome (senza distinguere maiuscole/minuscole).
+  /// Nessun criterio era stato specificato: e' una scelta di default,
+  /// cambiabile facilmente (es. per CFU o per codice) se non va bene.
+  List<VoceCorso> _ordina(List<VoceCorso> voci) {
+    final ordinati = [...voci];
+    ordinati.sort((a, b) {
+      if (a.superata != b.superata) return a.superata ? -1 : 1;
+      return a.nome.toLowerCase().compareTo(b.nome.toLowerCase());
+    });
+    return ordinati;
+  }
+
+  String _romano(int n) {
+    const numerali = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+    if (n < 1 || n > numerali.length) return '$n';
+    return numerali[n - 1];
+  }
+
+  /// Timeline dei semestri: filo verticale, nodo per blocco (verde con
+  /// spunta se tutti i corsi sono superati, blu numerato altrimenti) e,
+  /// per ogni blocco, una tabella Corso/CFU/Stato invece delle card colorate.
+  Widget _timeline(List<VoceCorso> voci) {
+    final blocchi = _blocchi(voci);
+    // Il numero nel nodo conta solo i blocchi che sono davvero un semestre:
+    // "Corsi annuali" non e' il semestre 1, quindi resta fuori da questo
+    // conteggio (altrimenti mostrerebbe sempre "1" per errore).
+    var numeroSemestre = 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < blocchi.length; i++)
+          _rigaBlocco(
+            blocchi[i],
+            blocchi[i].semestrale ? ++numeroSemestre : 0,
+            i < blocchi.length - 1,
+          ),
+      ],
+    );
+  }
+
+  Widget _rigaBlocco(_BloccoPiano blocco, int numero, bool continua) {
+    final completo =
+        blocco.voci.isNotEmpty && blocco.voci.every((v) => v.superata);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 22,
+            child: Column(
+              children: [
+                _nodo(completo, blocco.semestrale, numero),
+                if (continua)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.only(top: 4),
+                      color: AppColors.lineColor,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: continua ? 26 : 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    blocco.titolo,
+                    style: displayStyle(size: 14, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 12),
+                  _tabellaHeader(),
+                  for (final v in blocco.voci) _tabellaRiga(v),
+                ],
               ),
             ),
-            const SizedBox(width: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Nodo della timeline: pieno e con spunta se il blocco e' completo;
+  /// altrimenti un cerchio numerato per i veri semestri, o un pallino
+  /// neutro con icona per "Corsi annuali" (che non e' un semestre e non
+  /// deve mostrare un numero fuorviante, es. sempre "1").
+  Widget _nodo(bool completo, bool semestrale, int numero) {
+    if (completo) {
+      return Container(
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.greenColor,
+        ),
+        child: const Icon(Icons.check, size: 12, color: Colors.white),
+      );
+    }
+    if (!semestrale) {
+      return Container(
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.inkFaint.withValues(alpha: .15),
+          border: Border.all(color: AppColors.inkFaint, width: 2),
+        ),
+        child: Icon(Icons.event_note_rounded,
+            size: 12, color: AppColors.inkSoft),
+      );
+    }
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.primaryPaleColor,
+        border: Border.all(color: AppColors.primaryColor, width: 2),
+      ),
+      child: Text(
+        '$numero',
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          color: AppColors.primaryDarkColor,
+        ),
+      ),
+    );
+  }
+
+  /// Intestazione della tabella: Corso \u00b7 CFU \u00b7 Stato, maiuscolo e sottile.
+  Widget _tabellaHeader() => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
             Expanded(
-              child:
-                  Divider(height: 1, thickness: 1, color: AppColors.lineColor),
+              child: Text(
+                AppLocalizations.of(context)
+                    .translate('table_course_label', fallback: 'Corso')
+                    .toUpperCase(),
+                style: _stileColonna(),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 34,
+              child: Text(
+                AppLocalizations.of(context)
+                    .translate('cfu_label')
+                    .toUpperCase(),
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _stileColonna(),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 66,
+              child: Text(
+                AppLocalizations.of(context).translate('state').toUpperCase(),
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _stileColonna(),
+              ),
             ),
           ],
         ),
       );
 
-  /// Card corso: quadrato CFU colorato, titolo serif, codice e chip di stato.
-  Widget _cardCorso(VoceCorso v) {
-    final superata = v.superata;
-    final accento = superata ? kLodeGreen : AppColors.primaryColor;
-    final chip = superata
-        ? (v.voto != null
-            ? (v.lode
-                ? '30L \u00b7 ${AppLocalizations.of(context).translate('with_honors_short_label')}'
-                : '${AppLocalizations.of(context).translate('course_passed_label')} \u00b7 ${v.voto!.toInt()}')
-            : AppLocalizations.of(context).translate('course_passed_label'))
-        : AppLocalizations.of(context).translate('course_attended_label');
+  TextStyle _stileColonna() => TextStyle(
+        fontSize: 8.5,
+        letterSpacing: .5,
+        fontWeight: FontWeight.w800,
+        color: AppColors.inkFaint,
+      );
 
-    // Sfondo della card sempre neutro: la striscia laterale + il badge CFU +
-    // il chip portano il colore di stato, cosi non "spariscono" fusi con uno
-    // sfondo verde identico (come accadeva quando l'intera card diventava
-    // verde pallido sugli esami superati).
+  /// Riga della tabella: titolo del corso, CFU e stato testuale.
+  Widget _tabellaRiga(VoceCorso v) {
+    final String stato = v.superata
+        ? (v.lode
+            ? '30L'
+            : AppLocalizations.of(context).translate('exam_passed_state'))
+        : AppLocalizations.of(context)
+            .translate('course_status_attended', fallback: 'Frequentato');
+    final Color coloreStato =
+        v.superata ? AppColors.greenColor : AppColors.primaryColor;
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.canvasColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.lineColor),
-        boxShadow: studentShadowSm,
+        border: Border(bottom: BorderSide(color: AppColors.lineColor)),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(width: 4, color: accento),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [accento, accento.withValues(alpha: .78)],
-                        ),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            v.cfu.toInt().toString(),
-                            style: displayStyle(
-                              size: 18,
-                              weight: FontWeight.w700,
-                              color: Colors.white,
-                              height: 1,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            AppLocalizations.of(context)
-                                .translate('cfu_label'),
-                            style: TextStyle(
-                              fontSize: 7.5,
-                              letterSpacing: .7,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            v.nome,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: displayStyle(
-                              size: 14.5,
-                              weight: FontWeight.w700,
-                              color: AppColors.inkColor,
-                              height: 1.25,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              if (v.codice.isNotEmpty) ...[
-                                Flexible(
-                                  child: Text(
-                                    v.codice,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.inkFaint,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: accento.withValues(alpha: .14),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  chip,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: accento,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Text(
+              v.nome,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.inkColor,
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 34,
+            child: Text(
+              v.cfu.toInt().toString(),
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.inkSoft,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 66,
+            child: Text(
+              stato,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: coloreStato,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Un blocco della timeline del piano di studi: un semestre (o gli
+/// insegnamenti senza semestre) con il relativo elenco di corsi.
+class _BloccoPiano {
+  final String titolo;
+  final List<VoceCorso> voci;
+
+  /// true per i blocchi Semestre I/II, false per "Corsi annuali": serve al
+  /// nodo della timeline per decidere se mostrare un numero o un pallino
+  /// neutro (un blocco non-semestre non e' "il semestre 1").
+  final bool semestrale;
+  const _BloccoPiano(this.titolo, this.voci, {required this.semestrale});
 }

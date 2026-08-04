@@ -295,7 +295,7 @@ class _HomePageState extends State<HomePage> {
                             const SizedBox(width: 9),
                             Expanded(
                               child: StudentQuickAction(
-                                icon: Icons.chat_bubble_outline_rounded,
+                                icon: Icons.menu_book_rounded,
                                 filled: true,
                                 tint: kHomeBlue,
                                 label: AppLocalizations.of(context)

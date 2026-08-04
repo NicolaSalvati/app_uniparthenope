@@ -102,12 +102,19 @@ class _LoginFormState extends State<LoginForm> {
         await SecureCredentialsStore.isBiometricEnabled() && bioSalvate != null;
     if (!mounted) return;
     setState(() {
-      // I campi restano vuoti: le credenziali si inseriscono solo se
-      // l'utente tocca il suggerimento sopra la tastiera.
       _savedUsername = saved?.username;
       _savedPassword = saved?.password;
       _rememberMe = rememberMe;
       _biometricEnabled = biometricEnabled;
+      // "Ricorda credenziali" deve ripopolare i campi al login successivo,
+      // non solo tenerli pronti dietro un tocco: la lettura da storage e'
+      // asincrona (initState e' sincrono), quindi il setState qui e'
+      // necessario perche' i controller sono gia' stati costruiti e
+      // renderizzati con testo vuoto al primo frame.
+      if (saved != null) {
+        _usernameController.text = saved.username;
+        _passwordController.text = saved.password;
+      }
     });
   }
 

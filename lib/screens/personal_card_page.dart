@@ -31,9 +31,6 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
   /// Validita' del QR prima della rigenerazione automatica.
   static const int _durataCodice = 60;
 
-  /// Larghezza della fascia blu verticale a sinistra.
-  static const double _fascia = 44;
-
   Timer? _timer;
   int _secondiRimanenti = _durataCodice;
   bool _aggiornamentoInCorso = false;
@@ -125,53 +122,9 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
       backgroundColor: AppColors.canvasColor,
       child: Stack(
         children: [
-          // ---------------- fascia blu verticale ----------------
-          Positioned(
-            top: 0,
-            bottom: 0,
-            left: 0,
-            width: _fascia,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    const Color(0xFF0C233B),
-                    AppColors.primaryDarkColor,
-                    AppColors.primaryColor,
-                  ],
-                  stops: const [0, .55, 1],
-                ),
-              ),
-              alignment: Alignment.center,
-              // Il margine in alto compensa il tasto indietro: senza, la
-              // scritta verticale gli finirebbe addosso.
-              child: Padding(
-                padding: EdgeInsets.only(top: topSafe + 46),
-                child: RotatedBox(
-                  quarterTurns: 3,
-                  child: Text(
-                    loc
-                        .translate('card_side_label', fallback: 'Studente')
-                        .toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 7,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
           // ---------------- contenuto ----------------
           Positioned.fill(
-            left: _fascia,
             child: SafeArea(
-              left: false,
               child: LayoutBuilder(
                 builder: (context, vincoli) => SingleChildScrollView(
                   child: ConstrainedBox(
@@ -217,7 +170,9 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                             ),
                             const SizedBox(height: 14),
                             _colonnine(loc, anagrafe, user, career, aa),
-                            Expanded(child: _zonaQr(loc)),
+                            const SizedBox(height: 18),
+                            _zonaQr(loc),
+                            const SizedBox(height: 18),
                             _azioni(loc),
                           ],
                         ),
@@ -229,10 +184,10 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
             ),
           ),
 
-          // ---------------- tasto indietro, tondo, sulla fascia ----------
+          // ---------------- tasto indietro, tondo ----------
           Positioned(
             top: topSafe + 6,
-            left: 5,
+            left: 18,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => StudentBackButton.indietro(context),
@@ -242,12 +197,11 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: .18),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: .44)),
+                  color: AppColors.primaryPaleColor,
+                  border: Border.all(color: AppColors.lineColor),
                 ),
-                child: const Icon(Icons.arrow_back_ios_new_rounded,
-                    size: 15, color: Colors.white),
+                child: Icon(Icons.arrow_back_ios_new_rounded,
+                    size: 15, color: AppColors.primaryDarkColor),
               ),
             ),
           ),
@@ -574,8 +528,8 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
               label: Text(
                 loc.translate('add_to_wallet_action',
                     fallback: 'Aggiungi a Wallet'),
-                style:
-                    const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w800),
               ),
             ),
           ),
@@ -595,8 +549,8 @@ class _PersonalCardPageState extends State<PersonalCardPage> {
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
               label: Text(
                 loc.translate('pdf_label', fallback: 'PDF'),
-                style:
-                    const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w800),
               ),
             ),
           ),
