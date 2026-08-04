@@ -15,6 +15,9 @@ import 'package:appuniparthenope/screens/student/career_selector_page.dart';
 import 'package:appuniparthenope/screens/student/reservation_student.dart';
 import 'package:appuniparthenope/widget/ServicesWidget/CourseWidget/professor/sessions_available_professor_courses.dart';
 import 'package:appuniparthenope/widget/student_shell.dart';
+import 'package:appuniparthenope/widget/professor_shell.dart';
+import 'package:appuniparthenope/screens/teacher/appelli_professor_test_page.dart';
+import 'package:appuniparthenope/screens/teacher/professor_menu_page.dart';
 import 'package:flutter/material.dart';
 import 'screens/guest/home_guest.dart';
 import 'screens/loginpage.dart';
@@ -60,11 +63,13 @@ class AppRoutes {
   static const String courseTeachers = '/courseTeachers';
   static const String sessionsAvailableProfessorCourses = '/sessAvProfCourses';
   static const String homeProfessor = '/homeProfessor';
+  static const String esamiProfessor = '/esamiProfessor';
   static const String auleProfessor = '/auleProfessor';
   static const String corsiProfessor = '/corsiProfessor';
   static const String eventiProfessor = '/eventiProfessor';
   static const String qrCodeProfessor = '/qrCodeProfessor';
   static const String profileProfessor = '/profileProfessor';
+  static const String menuProfessor = '/menuProfessor';
 
   //Library roots
   static const String libraryPage = '/libraryPage';
@@ -101,11 +106,13 @@ class AppRoutes {
     sessionsAvailableProfessorCourses: (context) =>
         const SessionsAvailableProfessorCourses(),
     homeProfessor: (context) => const HomeProfessorPage(),
+    esamiProfessor: (context) => const AppelliProfessorTestPage(),
     auleProfessor: (context) => const AuleProfessorPage(),
     corsiProfessor: (context) => const CorsiProfessorPage(),
     eventiProfessor: (context) => const EventiProfessorPage(),
     qrCodeProfessor: (context) => const PersonalCardProfessorPage(),
     profileProfessor: (context) => const PersonalProfileProfessorPage(),
+    menuProfessor: (context) => const ProfessorMenuPage(),
 
     //Library roots
     libraryPage: (context) => const LibraryPage(),
@@ -126,6 +133,23 @@ class AppRoutes {
       return PageRouteBuilder(
         settings: settings,
         pageBuilder: (context, _, __) => StudentShell(tabIniziale: tabRichiesta),
+        transitionDuration: const Duration(milliseconds: 260),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        transitionsBuilder: (context, animation, _, child) => FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: child,
+        ),
+      );
+    }
+
+    // Stessa cosa per l'area docente: vedi ProfessorShell.
+    final int tabProfRichiesta =
+        ProfessorShell.rotteTab.indexOf(settings.name ?? '');
+    if (tabProfRichiesta >= 0) {
+      return PageRouteBuilder(
+        settings: settings,
+        pageBuilder: (context, _, __) =>
+            ProfessorShell(tabIniziale: tabProfRichiesta),
         transitionDuration: const Duration(milliseconds: 260),
         reverseTransitionDuration: const Duration(milliseconds: 200),
         transitionsBuilder: (context, animation, _, child) => FadeTransition(
