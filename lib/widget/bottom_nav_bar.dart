@@ -1,487 +1,176 @@
 import 'package:appuniparthenope/app_localizations.dart';
-import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
-import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
-import 'package:appuniparthenope/widget/logout_dialog_confirm.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:ui';
-import '../provider/auth_provider.dart';
-import '../provider/exam_provider.dart';
+import 'package:appuniparthenope/widget/native_tab_bar.dart';
+import 'package:appuniparthenope/widget/student_shell.dart';
 
+/// Barra di navigazione principale dell'area studente. Su iOS e' la tab bar
+/// nativa (Liquid Glass di sistema), altrove la replica Flutter: vedi
+/// `NativeTabBar`.
 class BottomNavBarComponent extends StatelessWidget {
-  const BottomNavBarComponent({super.key});
+  const BottomNavBarComponent({super.key}) : _perShell = false;
+
+  /// Costruttore usato SOLO da [StudentShell]: e' l'unica istanza che
+  /// disegna davvero la barra nell'area studente. Tutte le altre, quando
+  /// si trovano dentro la shell, si azzerano (vedi [build]) per evitare
+  /// due platform view native vive insieme.
+  const BottomNavBarComponent.perShell({super.key}) : _perShell = true;
+
+  final bool _perShell;
+
+  /// Ingombro reale della capsula (58) + il margine inferiore (12).
+  static const double barHeight = 70;
+
+  /// Simboli SF per la tab bar nativa iOS, uno per voce, nello stesso ordine
+  /// di [_icons].
+  static const _sfSymbols = [
+    'house.fill',
+    'calendar',
+    'graduationcap.fill',
+    'person.text.rectangle.fill',
+    'line.3.horizontal',
+  ];
+  static const _icons = [
+    Icons.home_rounded,
+    Icons.calendar_month_outlined,
+    Icons.school_outlined,
+    Icons.contact_page_outlined,
+    Icons.menu_rounded,
+  ];
+  static const _labelKeys = [
+    'nav_home',
+    'nav_exams',
+    'nav_transcript',
+    'nav_card',
+    'nav_menu',
+  ];
+
+  List<_StudentNavItem> _items(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return List.generate(
+      _icons.length,
+      (i) => _StudentNavItem(_icons[i], loc.translate(_labelKeys[i])),
+    );
+  }
+
+  /// Rotte associate a ciascuna tab (le stesse di [_open]): usate per capire
+  /// quale icona evidenziare guardando la rotta VERA in cui ci si trova,
+  /// non una variabile aggiornata a mano da ogni schermata (che una pagina
+  /// su tre si dimenticava di chiamare, lasciando l'icona sbagliata attiva).
+  static const _routes = [
+    '/homePage',
+    '/listaAppelliStudent',
+    '/carrerStudent',
+    '/qrCodePage',
+    '/menuStudent',
+  ];
+
+  /// Ultima tab riconosciuta. Nelle sottopagine (aperte dal menu o dalla
+  /// home) la rotta non e' una tab: prima non si accendeva nulla e non si
+  /// capiva piu' dove si fosse. Ora la voce resta accesa, fissa.
+  static int _ultimaTab = 0;
 
   @override
   Widget build(BuildContext context) {
-    final navigationProvider = Provider.of<BottomNavBarProvider>(context);
-    final authenticatedUser =
-        Provider.of<AuthProvider>(context).authenticatedUser;
-    final examDataProvider =
-        Provider.of<ExamDataProvider>(context, listen: false);
-    final currentIndex = navigationProvider.currentIndex;
+    final shell = StudentShellScope.maybeOf(context);
 
-    final items = [
-      'assets/icon/careerIcon.png', // Carriera
-      'assets/icon/homeIcon.png', // Home
-      'assets/icon/menubarIcon.png', // Menu
+    // Dentro la shell la barra e' gia' disegnata una volta sola dalla shell
+    // stessa: le copie che le pagine si portano dietro spariscono. Prima
+    // ogni schermata ne creava una propria, quindi durante ogni cambio tab
+    // c'erano due UITabBar native da comporre insieme.
+    if (shell != null && !_perShell) return const SizedBox.shrink();
+
+    final int indiceAttivo;
+    if (_perShell) {
+      // La barra della shell segue l'indice della shell: nessuna deduzione
+      // dalla rotta, perche' la rotta non cambia piu' cambiando tab.
+      indiceAttivo = shell?.indice ?? _ultimaTab;
+      _ultimaTab = indiceAttivo;
+    } else {
+      // Sottopagine (profilo, cambio carriera, student card, piano dei corsi
+      // ...): aperte SOPRA la shell, che resta viva sotto. La voce accesa e'
+      // quella della tab da cui si e' partiti, che la shell conosce
+      // esattamente: dedurla dalla rotta della sottopagina non funzionava,
+      // perche' quella rotta non e' una tab e restava accesa una voce a caso
+      // (l'ultima vista da QUESTA istanza di barra, appena creata).
+      final daRotta = _routes.indexOf(ModalRoute.of(context)?.settings.name ?? '');
+      final daShell = StudentShell.corrente?.indice;
+      indiceAttivo = daRotta >= 0 ? daRotta : (daShell ?? _ultimaTab);
+      _ultimaTab = indiceAttivo;
+    }
+    final voci = _items(context);
+    return NativeTabBar(
+      items: [
+        for (var i = 0; i < voci.length; i++)
+          NavTabSpec(
+            iconName: _sfSymbols[i],
+            icon: voci[i].icon,
+            label: voci[i].label,
+          ),
+      ],
+      currentIndex: indiceAttivo,
+      onTap: (index) => _open(context, index),
+      // Accento della tab bar: l'azzurro dedicato, lo stesso che usa la
+      // barra dei docenti. (Il blu della home, piu' scuro, per ora non si
+      // applica qui.)
+      tint: kNavBarBlue,
+    );
+  }
+
+  void _open(BuildContext context, int index) {
+    final navigation = context.read<BottomNavBarProvider>();
+
+    // Percorso normale dell'area studente: nessun push, nessuna
+    // transizione, nessuna pagina ricostruita. Si scambia solo quale delle
+    // cinque schermate gia' vive e' visibile: cambio istantaneo, scroll e
+    // dati conservati, barra ferma.
+    if (apriTabStudente(context, StudentShell.rotteTab[index])) {
+      navigation.updateIndex(index);
+      return;
+    }
+
+    if (index == 4) {
+      // Il menu non e' piu' un pannello a comparsa: e' una pagina vera.
+      if (ModalRoute.of(context)?.settings.name == '/menuStudent') return;
+      Navigator.pushNamedAndRemoveUntil(
+          context, '/menuStudent', ModalRoute.withName('/homePage'));
+      return;
+    }
+    navigation.updateIndex(index);
+    const routes = [
+      '/homePage',
+      '/listaAppelliStudent',
+      '/carrerStudent',
+      '/qrCodePage'
     ];
-
-    return Container(
-      margin: const EdgeInsets.all(16),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(35),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            height: 70,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withValues(alpha: 0.15),
-                  Colors.white.withValues(alpha: 0.05),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(35),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.2),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 30,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: List.generate(items.length, (index) {
-                final isSelected = index == currentIndex &&
-                    index != 2; // Il menu non è mai "selezionato"
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      navigationProvider.updateIndex(index);
-                      _handleNavigation(
-                          context, index, authenticatedUser, examDataProvider);
-                    },
-                    child: Container(
-                      color: Colors.transparent,
-                      child: Center(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 400),
-                          curve: Curves.easeInOutCubicEmphasized,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 8),
-                          decoration: BoxDecoration(
-                            gradient: isSelected
-                                ? LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      AppColors.primaryColor
-                                          .withValues(alpha: 0.3),
-                                      AppColors.primaryColor
-                                          .withValues(alpha: 0.2),
-                                    ],
-                                  )
-                                : null,
-                            borderRadius: BorderRadius.circular(25),
-                            border: isSelected
-                                ? Border.all(
-                                    color: Colors.white.withValues(alpha: 0.4),
-                                    width: 1.5,
-                                  )
-                                : null,
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: AppColors.primaryColor
-                                          .withValues(alpha: 0.15),
-                                      blurRadius: 20,
-                                      spreadRadius: 0,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: AnimatedScale(
-                            scale: isSelected ? 1.0 : 0.85,
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOutCubic,
-                            child: Image.asset(
-                              items[index],
-                              width: 32,
-                              height: 32,
-                              color: isSelected
-                                  ? AppColors.primaryColor
-                                  : Colors.grey[400],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _handleNavigation(BuildContext context, int index,
-      dynamic authenticatedUser, ExamDataProvider examDataProvider) {
-    switch (index) {
-      case 0:
-        StudentUtils.fetchDataAndUpdateStats(context, authenticatedUser.user);
-        _pushIfNeeded(context, '/carrerStudent');
-        break;
-      case 1:
-        _replaceIfNeeded(context, '/homePage');
-        break;
-      case 2:
-        _showMenu(context, authenticatedUser, examDataProvider);
-        break;
+    final route = routes[index];
+    if (ModalRoute.of(context)?.settings.name == route) return;
+    if (index == 0) {
+      Navigator.pushNamedAndRemoveUntil(context, route, (r) => false);
+    } else {
+      // Fix: passare da una tab all'altra con pushNamed semplice accumulava
+      // schermate sullo stack senza mai pulirlo (Home -> Appelli -> Libretto
+      // -> Tessera -> ...): la freccia indietro tornava alla tab precedente
+      // invece che alla home. Si tiene solo la home sotto, si toglie tutto
+      // il resto, poi si spinge la tab scelta: indietro torna sempre lì.
+      Navigator.pushNamedAndRemoveUntil(
+          context, route, ModalRoute.withName('/homePage'));
     }
   }
 
-  void _showMenu(BuildContext context, dynamic authenticatedUser,
-      ExamDataProvider examDataProvider) {
-    final pageContext = context;
-
-    showModalBottomSheet(
-      context: pageContext,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      isDismissible: true,
-      enableDrag: true,
-      builder: (context) => ClipRRect(
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(30),
-          topRight: Radius.circular(30),
-        ),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white.withValues(alpha: 0.94),
-                  const Color(0xFFF7FBFF).withValues(alpha: 0.96),
-                ],
-              ),
-              border: Border(
-                top: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.78),
-                  width: 1.4,
-                ),
-                left: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.28),
-                  width: 1,
-                ),
-                right: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.28),
-                  width: 1,
-                ),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.10),
-                  blurRadius: 34,
-                  spreadRadius: 0,
-                  offset: const Offset(0, -12),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Colors.grey[300]!.withValues(alpha: 0.65),
-                            Colors.grey[400]!.withValues(alpha: 0.9),
-                            Colors.grey[300]!.withValues(alpha: 0.65),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            AppColors.primaryColor.withValues(alpha: 0.12),
-                            AppColors.primaryColor.withValues(alpha: 0.05),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: AppColors.primaryColor.withValues(alpha: 0.10),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              gradient: AppColors.blueGradient,
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primaryColor
-                                      .withValues(alpha: 0.18),
-                                  blurRadius: 18,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.menu_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              AppLocalizations.of(context).translate('menu'),
-                              style: const TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primaryDarkColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    // Menu Items
-                    // _buildMenuItem(
-                    //   context,
-                    //   icon: Icons.school,
-                    //   title: AppLocalizations.of(context).translate('career'),
-                    //   onTap: () {
-                    //     Navigator.pop(context);
-                    //     StudentUtils.fetchDataAndUpdateStats(
-                    //         context, authenticatedUser.user);
-                    //     Navigator.pushNamed(context, '/carrerStudent');
-                    //   },
-                    // ),
-                    _buildMenuItem(
-                      context,
-                      icon: Icons.credit_card,
-                      title:
-                          AppLocalizations.of(context).translate('studentcard'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _pushIfNeeded(pageContext, '/qrCodePage');
-                      },
-                    ),
-                    _buildMenuItem(
-                      context,
-                      icon: Icons.event_note,
-                      title:
-                          AppLocalizations.of(context).translate('reservation'),
-                      onTap: () async {
-                        // Prima carichiamo i dati
-                        await StudentUtils.allReservationStudent(
-                            pageContext, authenticatedUser.user);
-                        // Poi chiudiamo il menu e navighiamo
-                        if (pageContext.mounted) {
-                          Navigator.pop(context);
-                          _pushIfNeeded(pageContext, '/reservationStudent');
-                        }
-                      },
-                    ),
-                    // _buildMenuItem(
-                    //   context,
-                    //   icon: Icons.book,
-                    //   title: AppLocalizations.of(context).translate('courses'),
-                    //   onTap: () async {
-                    //     // Prima carichiamo i dati
-                    //     await StudentUtils.allCourseStudent(
-                    //         context, authenticatedUser.user);
-                    //     if (context.mounted) {
-                    //       await StudentUtils.allReservationStudent(
-                    //           context, authenticatedUser.user);
-                    //     }
-                    //     // Poi chiudiamo il menu e navighiamo
-                    //     if (context.mounted) {
-                    //       Navigator.pop(context);
-                    //       Navigator.pushNamed(context, '/courseStudent');
-                    //     }
-                    //   },
-                    // ),
-                    // _buildMenuItem(
-                    //   context,
-                    //   icon: Icons.account_balance,
-                    //   title: AppLocalizations.of(context).translate('fees_uni'),
-                    //   onTap: () async {
-                    //     // Prima carichiamo i dati
-                    //     await StudentUtils.taxesStudent(
-                    //         context, authenticatedUser.user);
-                    //     // Poi chiudiamo il menu e navighiamo
-                    //     if (context.mounted) {
-                    //       Navigator.pop(context);
-                    //       Navigator.pushNamed(context, '/feesStudent');
-                    //     }
-                    //   },
-                    // ),
-                    _buildMenuItem(
-                      context,
-                      icon: Icons.info_outline,
-                      title: AppLocalizations.of(context).translate('info_app'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _pushIfNeeded(pageContext, '/infoAppPage');
-                      },
-                    ),
-                    _buildMenuItem(
-                      context,
-                      icon: Icons.logout,
-                      title: AppLocalizations.of(context).translate('logout'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        showDialog(
-                          context: context,
-                          builder: (BuildContext context) {
-                            return const LogoutConfirmationDialog();
-                          },
-                        );
-                      },
-                      isLast: true,
-                      iconColor: Colors.red,
-                      showArrow: false,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _pushIfNeeded(BuildContext context, String routeName) {
-    if (ModalRoute.of(context)?.settings.name == routeName) {
-      return;
-    }
-
-    Navigator.pushNamed(context, routeName);
-  }
-
-  void _replaceIfNeeded(BuildContext context, String routeName) {
-    if (ModalRoute.of(context)?.settings.name == routeName) {
-      return;
-    }
-
-    Navigator.pushReplacementNamed(context, routeName);
-  }
-
-  Widget _buildMenuItem(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-    bool isLast = false,
-    Color? iconColor,
-    bool showArrow = true,
-  }) {
-    final displayIconColor = iconColor ?? AppColors.primaryColor;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        splashColor: displayIconColor.withValues(alpha: 0.06),
-        highlightColor: displayIconColor.withValues(alpha: 0.03),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.78),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: displayIconColor.withValues(
-                alpha: isLast ? 0.18 : 0.10,
-              ),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      displayIconColor.withValues(alpha: 0.18),
-                      displayIconColor.withValues(alpha: 0.08),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  icon,
-                  color: displayIconColor,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: isLast ? FontWeight.w700 : FontWeight.w600,
-                    color: Colors.black87,
-                  ),
-                ),
-              ),
-              if (showArrow)
-                Icon(
-                  Icons.arrow_forward_ios,
-                  size: 16,
-                  color: Colors.grey[400],
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
+
+/// Torna alla pagina "Menu" dopo essere usciti da un sottomenu.
+void studentBackToMenu(BuildContext context) {
+  if (apriTabStudente(context, '/menuStudent')) return;
+  Navigator.pushNamedAndRemoveUntil(
+      context, '/menuStudent', ModalRoute.withName('/homePage'));
+}
+
+class _StudentNavItem {
+  final IconData icon;
+  final String label;
+  const _StudentNavItem(this.icon, this.label);
+}
+

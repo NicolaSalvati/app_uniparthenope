@@ -1,5 +1,6 @@
 import 'package:appuniparthenope/main.dart';
 import 'package:flutter/material.dart';
+import 'package:appuniparthenope/app_localizations.dart';
 import '../../../model/studentService/check_appello_data.dart';
 
 class AppelloCard extends StatelessWidget {
@@ -22,10 +23,12 @@ class AppelloCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (appello.dataEsame != null && appello.dataEsame!.isNotEmpty)
-              Text('Data: ${appello.dataEsame}'),
+              Text(
+                  '${AppLocalizations.of(context).translate('date')}: ${appello.dataEsame}'),
             if (appello.docenteCompleto != null &&
                 appello.docenteCompleto!.isNotEmpty)
-              Text('Docente: ${appello.docenteCompleto}'),
+              Text(
+                  '${AppLocalizations.of(context).translate('teacher_label')}: ${appello.docenteCompleto}'),
             const SizedBox(height: 6),
             Row(
               children: [
@@ -40,7 +43,7 @@ class AppelloCard extends StatelessWidget {
                       ),
                       child: Text(
                         appello.dataEsame!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           color: AppColors.primaryColor,
                           fontWeight: FontWeight.bold,
@@ -61,8 +64,8 @@ class AppelloCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: const Text(
-                    'Prenota',
+                  child: Text(
+                    AppLocalizations.of(context).translate('exam_book_button'),
                     style: TextStyle(
                         color: AppColors.backgroundColor,
                         fontSize: 14,
@@ -75,7 +78,7 @@ class AppelloCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 5.0),
                 child: Text(
-                  'Note: ${appello.note}',
+                  '${AppLocalizations.of(context).translate('notes_label')}: ${appello.note}',
                   style: const TextStyle(fontSize: 12, color: Colors.black54),
                 ),
               ),

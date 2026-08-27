@@ -8,6 +8,7 @@ import 'dart:ui';
 import '../provider/auth_provider.dart';
 import '../provider/exam_provider.dart';
 import '../utilityFunctions/weather_function.dart';
+import 'package:appuniparthenope/widget/native_tab_bar.dart';
 
 class BottomNavBarProfComponent extends StatelessWidget {
   const BottomNavBarProfComponent({super.key});
@@ -20,117 +21,33 @@ class BottomNavBarProfComponent extends StatelessWidget {
     final examDataProvider =
         Provider.of<ExamDataProvider>(context, listen: false);
     final currentIndex = navigationProvider.currentIndex;
+    final loc = AppLocalizations.of(context);
 
-    final items = [
-      'assets/icon/services/courses.png', // Corsi
-      'assets/icon/homeIcon.png', // Home
-      'assets/icon/menubarIcon.png', // Menu
-    ];
-
-    return Container(
-      margin: const EdgeInsets.all(16),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(35),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            height: 70,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withValues(alpha: 0.15),
-                  Colors.white.withValues(alpha: 0.05),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(35),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.2),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 30,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: List.generate(items.length, (index) {
-                final isSelected = index == currentIndex &&
-                    index != 2; // Il menu non è mai "selezionato"
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      navigationProvider.updateIndex(index);
-                      _handleNavigation(
-                          context, index, authenticatedUser, examDataProvider);
-                    },
-                    child: Container(
-                      color: Colors.transparent,
-                      child: Center(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 400),
-                          curve: Curves.easeInOutCubicEmphasized,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 8),
-                          decoration: BoxDecoration(
-                            gradient: isSelected
-                                ? LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      AppColors.primaryColor.withValues(alpha: 0.3),
-                                      AppColors.primaryColor.withValues(alpha: 0.2),
-                                    ],
-                                  )
-                                : null,
-                            borderRadius: BorderRadius.circular(25),
-                            border: isSelected
-                                ? Border.all(
-                                    color: Colors.white.withValues(alpha: 0.4),
-                                    width: 1.5,
-                                  )
-                                : null,
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: AppColors.primaryColor
-                                          .withValues(alpha: 0.15),
-                                      blurRadius: 20,
-                                      spreadRadius: 0,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: AnimatedScale(
-                            scale: isSelected ? 1.0 : 0.85,
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOutCubic,
-                            child: Image.asset(
-                              items[index],
-                              width: 32,
-                              height: 32,
-                              color: isSelected
-                                  ? AppColors.primaryColor
-                                  : Colors.grey[400],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
+    return NativeTabBar(
+      items: [
+        NavTabSpec(
+          iconName: 'book.closed.fill',
+          icon: Icons.menu_book_outlined,
+          label: loc.translate('courses_prof'),
         ),
-      ),
+        NavTabSpec(
+          iconName: 'house.fill',
+          icon: Icons.home_rounded,
+          label: loc.translate('nav_home'),
+        ),
+        NavTabSpec(
+          iconName: 'line.3.horizontal',
+          icon: Icons.menu_rounded,
+          label: loc.translate('menu'),
+        ),
+      ],
+      // Il menu (indice 2) apre un pannello: non e' una destinazione.
+      currentIndex: currentIndex == 2 ? null : currentIndex,
+      onTap: (index) {
+        navigationProvider.updateIndex(index);
+        _handleNavigation(context, index, authenticatedUser, examDataProvider);
+      },
+      tint: kNavBarBlue,
     );
   }
 
@@ -264,7 +181,7 @@ class BottomNavBarProfComponent extends StatelessWidget {
                           Expanded(
                             child: Text(
                               AppLocalizations.of(context).translate('menu'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 21,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDarkColor,

@@ -30,7 +30,7 @@ class LabelValueText extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               color: AppColors.detailsColor,
             ),

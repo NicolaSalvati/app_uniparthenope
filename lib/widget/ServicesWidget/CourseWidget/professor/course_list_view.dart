@@ -52,7 +52,7 @@ class CourseListProfessorWidget extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error,
                           color: AppColors.detailsColor,
                           size: 48.0,
@@ -61,7 +61,7 @@ class CourseListProfessorWidget extends StatelessWidget {
                         Text(
                           AppLocalizations.of(context)
                               .translate('error_loading_courses_prof'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.detailsColor,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,

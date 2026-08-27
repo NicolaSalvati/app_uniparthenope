@@ -1,6 +1,7 @@
 import 'package:appuniparthenope/widget/ServicesWidget/EventWidget/seat_availability.dart';
 import 'package:flutter/material.dart';
 import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/app_localizations.dart';
 
 class EventsCard extends StatelessWidget {
   final String title;
@@ -54,9 +55,10 @@ class EventsCard extends StatelessWidget {
             Text.rich(
               TextSpan(
                 children: [
-                  const TextSpan(
-                    text: '\u2022 Aula: ',
-                    style: TextStyle(
+                  TextSpan(
+                    text:
+                        '\u2022 ${AppLocalizations.of(context).translate('rooms')}: ',
+                    style: const TextStyle(
                       fontSize: 16,
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -64,7 +66,7 @@ class EventsCard extends StatelessWidget {
                   ),
                   TextSpan(
                     text: '$aula ($descrizioneAula)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.detailsColor,
                       fontWeight: FontWeight.bold,
                     ),
@@ -78,9 +80,10 @@ class EventsCard extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
-                        text: '\u2022 Inizio: ',
-                        style: TextStyle(
+                      TextSpan(
+                        text:
+                            '\u2022 ${AppLocalizations.of(context).translate('start_label')}: ',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -88,7 +91,7 @@ class EventsCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: dateI,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.detailsColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -99,9 +102,10 @@ class EventsCard extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
-                        text: '\u2022 Ora: ',
-                        style: TextStyle(
+                      TextSpan(
+                        text:
+                            '\u2022 ${AppLocalizations.of(context).translate('time_label')}: ',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -109,7 +113,7 @@ class EventsCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: timeI,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.detailsColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -125,9 +129,10 @@ class EventsCard extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
-                        text: '\u2022 Fine: ',
-                        style: TextStyle(
+                      TextSpan(
+                        text:
+                            '\u2022 ${AppLocalizations.of(context).translate('end_label')}: ',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -135,7 +140,7 @@ class EventsCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: dateF,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.detailsColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -146,9 +151,10 @@ class EventsCard extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
-                        text: '\u2022 Ora: ',
-                        style: TextStyle(
+                      TextSpan(
+                        text:
+                            '\u2022 ${AppLocalizations.of(context).translate('time_label')}: ',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -156,7 +162,7 @@ class EventsCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: timeF,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.detailsColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -170,9 +176,9 @@ class EventsCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                const Text(
-                  'Posti:',
-                  style: TextStyle(
+                Text(
+                  AppLocalizations.of(context).translate('seats_label'),
+                  style: const TextStyle(
                     fontSize: 14,
                     color: Colors.white,
                     fontWeight: FontWeight.bold,

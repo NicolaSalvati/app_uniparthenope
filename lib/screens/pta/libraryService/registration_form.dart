@@ -81,7 +81,7 @@ class _RegistrationFormState extends State<RegistrationForm> {
                   child: Text(
                     AppLocalizations.of(context)
                         .translate('registration_title'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                       color: AppColors.primaryColor,
@@ -192,8 +192,9 @@ class _RegistrationFormState extends State<RegistrationForm> {
                           _showWarning(context);
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        _isFormValid ? AppColors.primaryColor : Colors.grey,
+                    backgroundColor: _isFormValid
+                        ? AppColors.primaryColor
+                        : AppColors.lineColor,
                   ),
                   child: Text(
                     AppLocalizations.of(context)
@@ -217,15 +218,15 @@ class _RegistrationFormState extends State<RegistrationForm> {
   InputDecoration _buildInputDecoration(String labelText) {
     return InputDecoration(
       labelText: labelText,
-      labelStyle: const TextStyle(color: AppColors.primaryColor, fontSize: 12),
-      border: const OutlineInputBorder(
+      labelStyle: TextStyle(color: AppColors.primaryColor, fontSize: 12),
+      border: OutlineInputBorder(
         borderSide: BorderSide(color: AppColors.primaryColor),
       ),
       focusedBorder: OutlineInputBorder(
-        borderSide: const BorderSide(color: AppColors.primaryColor),
+        borderSide: BorderSide(color: AppColors.primaryColor),
         borderRadius: BorderRadius.circular(10.0),
       ),
-      enabledBorder: const OutlineInputBorder(
+      enabledBorder: OutlineInputBorder(
         borderSide: BorderSide(color: AppColors.primaryColor),
       ),
     );

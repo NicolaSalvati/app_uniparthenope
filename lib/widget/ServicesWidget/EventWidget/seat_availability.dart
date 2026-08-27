@@ -46,7 +46,7 @@ class ProgressiveCircleSeat extends StatelessWidget {
           children: [
             Text(
               availableSeats.toString(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 8,
                 fontWeight: FontWeight.w800,
                 color: AppColors.detailsColor,

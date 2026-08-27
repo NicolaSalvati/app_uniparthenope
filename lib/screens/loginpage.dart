@@ -1,17 +1,22 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:appuniparthenope/core/secure_credentials_store.dart';
 import 'package:appuniparthenope/utilityFunctions/auth_utils_function.dart';
-import 'package:appuniparthenope/widget/custom_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../app_localizations.dart';
 import '../main.dart';
-import '../widget/wave_widget.dart';
+import '../widget/student_design.dart';
+
+/// Blu di ateneo della schermata di login: lo stesso della home.
+const Color kLoginBlue = Color(0xFF2A4C6F);
+
+/// Sfondo tenue dei campi di testo.
+const Color kLoginFieldBg = Color(0xFFF4F8FC);
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
@@ -27,31 +32,36 @@ class _LoginFormState extends State<LoginForm> {
 
   final List<String> universityImages = [
     'assets/university/uni_monte.jpg',
-    'assets/university/uni_cdn.png',
-    'assets/university/uni_centrale.png',
+    'assets/university/uni_cdn.jpg',
+    'assets/university/uni_centrale.jpg',
     'assets/university/uni_medina.jpeg',
     'assets/university/uni_nola.jpeg',
     'assets/university/uni_villadoria.jpeg',
-    'assets/university/caroselloSedi/SedeC2.png',
-    'assets/university/caroselloSedi/SedeC3.png',
-    'assets/university/caroselloSedi/SedeCD2.png',
-    'assets/university/caroselloSedi/SedeCD3.png',
-    'assets/university/caroselloSedi/SedeCD4.png',
-    'assets/university/caroselloSedi/SedePaca2.png',
-    'assets/university/caroselloSedi/SedePaca3.png',
-    'assets/university/caroselloSedi/SedeVDA1.png',
-    'assets/university/caroselloSedi/SedeVDA2.png',
-    'assets/university/caroselloSedi/SedeVDA3.png',
+    'assets/university/caroselloSedi/SedeC2.jpg',
+    'assets/university/caroselloSedi/SedeC3.jpg',
+    'assets/university/caroselloSedi/SedeCD2.jpg',
+    'assets/university/caroselloSedi/SedeCD3.jpg',
+    'assets/university/caroselloSedi/SedeCD4.jpg',
+    'assets/university/caroselloSedi/SedePaca2.jpg',
+    'assets/university/caroselloSedi/SedePaca3.jpg',
+    'assets/university/caroselloSedi/SedeVDA1.jpg',
+    'assets/university/caroselloSedi/SedeVDA2.jpg',
+    'assets/university/caroselloSedi/SedeVDA3.jpg',
   ];
 
   late String currentImage;
   Timer? _timer;
-  bool _biometricAvailable = false;
+  bool _biometricAvailable = false; // il DEVICE supporta Face ID/Touch ID
+  bool _biometricEnabled = false; // l'utente lo ha attivato in quest'app
   BiometricType? _biometricType;
   bool _loading = false;
   bool _rememberMe = false; // Variabile per il salvataggio delle credenziali
   bool _obscurePassword = true; // Variabile per la visibilità della password
   bool _authInProgress = false;
+  // Credenziali memorizzate: NON vengono scritte da sole nei campi. Restano
+  // qui e l'utente decide se usarle, dalla barra sopra la tastiera.
+  String? _savedUsername;
+  String? _savedPassword;
 
   @override
   void initState() {
@@ -80,11 +90,54 @@ class _LoginFormState extends State<LoginForm> {
 
   Future<void> _loadSavedCredentials() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final rememberMe = prefs.getBool('rememberMe') ?? false;
+    final saved = rememberMe ? await SecureCredentialsStore.read() : null;
+
+    // Ripulitura una tantum: nelle versioni precedenti la biometria poteva
+    // essere stata attivata dal vecchio prompt automatico. Ora l'accesso
+    // con Face ID/Touch ID si accende SOLO dalle impostazioni, quindi si
+    // riparte da spento.
+    if (!(prefs.getBool('biometric_optin_reset_v2') ?? false)) {
+      await SecureCredentialsStore.clearBiometricCredentials();
+      await prefs.setBool('biometric_optin_reset_v2', true);
+    }
+
+    final bioSalvate = await SecureCredentialsStore.readBiometricCredentials();
+    final biometricEnabled =
+        await SecureCredentialsStore.isBiometricEnabled() && bioSalvate != null;
+    if (!mounted) return;
+    final String? u = saved?.username;
+    final String? p = saved?.password;
     setState(() {
-      _usernameController.text = prefs.getString('username') ?? '';
-      _passwordController.text = prefs.getString('password') ?? '';
-      _rememberMe = prefs.getBool('rememberMe') ?? false;
+      // Con "Ricorda credenziali" attivo i campi si compilano da soli al
+      // prossimo avvio: l'utente trova gia' tutto pronto.
+      _savedUsername = u;
+      _savedPassword = p;
+      _rememberMe = rememberMe;
+      _biometricEnabled = biometricEnabled;
+      if (rememberMe) {
+        if (_usernameController.text.isEmpty && (u?.isNotEmpty ?? false)) {
+          _usernameController.text = u!;
+        }
+        if (_passwordController.text.isEmpty && (p?.isNotEmpty ?? false)) {
+          _passwordController.text = p!;
+        }
+      }
     });
+  }
+
+  bool get _haCredenzialiSalvate =>
+      (_savedUsername?.isNotEmpty ?? false) &&
+      (_savedPassword?.isNotEmpty ?? false);
+
+  /// Un tocco solo: riempie insieme codice fiscale e password.
+  void _usaCredenzialiSalvate() {
+    if (!_haCredenzialiSalvate) return;
+    setState(() {
+      _usernameController.text = _savedUsername!;
+      _passwordController.text = _savedPassword!;
+    });
+    FocusScope.of(context).unfocus();
   }
 
   Future<void> _checkBiometricAvailability() async {
@@ -134,12 +187,11 @@ class _LoginFormState extends State<LoginForm> {
     return availableBiometrics.first;
   }
 
-  bool get _shouldUseBiometricLoginShortcut {
-    if (!_biometricAvailable) return false;
-    final username = _usernameController.text.trim();
-    final password = _passwordController.text;
-    return username.isEmpty && password.isEmpty;
-  }
+  /// La biometria e' una scorciatoia, non un obbligo: si usa solo se il
+  /// device la supporta E l'utente l'ha attivata di sua volonta' dalle
+  /// impostazioni. L'accesso normale resta codice fiscale + password.
+  bool get _shouldUseBiometricLoginShortcut =>
+      _biometricAvailable && _biometricEnabled;
 
   @override
   void dispose() {
@@ -149,13 +201,20 @@ class _LoginFormState extends State<LoginForm> {
 
   Future<void> _authenticateBiometric() async {
     if (_authInProgress) return;
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String? savedUsername = prefs.getString('username');
-    final String? savedPassword = prefs.getString('password');
+    final saved = await SecureCredentialsStore.readBiometricCredentials();
+    final String? savedUsername = saved?.username;
+    final String? savedPassword = saved?.password;
 
     if (!mounted) return;
 
     if (savedUsername == null || savedPassword == null) {
+      // Store biometrico vuoto ma il flag "attivo" era rimasto true (es.
+      // disinstallazione/reinstallazione con Keychain iOS sopravvissuto in
+      // modo incoerente): disattiviamo e facciamo cadere sui campi manuali
+      // invece di un vicolo cieco che si ripete ad ogni tap.
+      await SecureCredentialsStore.setBiometricEnabled(false);
+      if (!mounted) return;
+      setState(() => _biometricEnabled = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             backgroundColor: AppColors.detailsColor,
@@ -228,17 +287,20 @@ class _LoginFormState extends State<LoginForm> {
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     if (_rememberMe) {
-      await prefs.setString('username', username);
-      await prefs.setString('password', password);
+      await SecureCredentialsStore.save(username: username, password: password);
     } else {
-      await prefs.remove('username');
-      await prefs.remove('password');
+      await SecureCredentialsStore.clear();
     }
     await prefs.setBool('rememberMe', _rememberMe);
   }
 
   Future<void> _handlePrimaryLoginAction() async {
-    if (_shouldUseBiometricLoginShortcut) {
+    // L'accesso normale e' sempre codice fiscale + password. La biometria
+    // parte solo se l'utente l'ha attivata dalle impostazioni E non ha
+    // scritto nulla nei campi: cosi' non ruba mai il posto alla password.
+    final campiVuoti = _usernameController.text.trim().isEmpty &&
+        _passwordController.text.isEmpty;
+    if (campiVuoti && _shouldUseBiometricLoginShortcut) {
       await _authenticateBiometric();
       return;
     }
@@ -246,7 +308,7 @@ class _LoginFormState extends State<LoginForm> {
   }
 
   Widget? _buildPrimaryLoginIcon() {
-    if (!_biometricAvailable) return null;
+    if (!_biometricAvailable || !_biometricEnabled) return null;
 
     final isFaceBiometric = _biometricType == BiometricType.face;
     final iconPath = isFaceBiometric
@@ -264,210 +326,102 @@ class _LoginFormState extends State<LoginForm> {
     );
   }
 
+  // Larghezza di riferimento del mockup HTML: 390px di frame meno i 22px di
+  // margine per lato della login-card. Su schermi piu grandi il contenuto
+  // resta di questa larghezza e viene centrato, come nel mockup.
+
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
-    final topInset = MediaQuery.of(context).padding.top;
-    final primaryLoginIcon = _buildPrimaryLoginIcon();
+    // Il mockup e disegnato su un frame di 390x844 senza ingrandimento dei
+    // testi: withClampedTextScaling blocca il fattore di scala a 1 cosi le
+    // proporzioni restano identiche anche se in iOS e attivo il testo grande.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.0,
+      child: _contenuto(context),
+    );
+  }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF6FAFE),
-      body: Stack(
+  /// Struttura della schermata: intestazione azzurra in alto e foglio bianco
+  /// a tutta larghezza con gli angoli superiori arrotondati. Sopra a tutto,
+  /// quando _loading e true, compare l'overlay di attesa.
+  Widget _contenuto(BuildContext context) {
+    final double altezzaSchermo = MediaQuery.of(context).size.height;
+    // Testata piu alta: tutta la schermata scende leggermente.
+    final double altezzaIntestazione =
+        min(320.0, max(262.0, altezzaSchermo * 0.335));
+
+    return StudentFrame(
+      // La pagina non si accorcia quando sale la tastiera: 'app@Uniparthenope'
+      // e il foglio restano fermi al loro posto.
+      resizeToAvoidBottomInset: false,
+      // Sotto al foglio bianco non deve spuntare nessuna striscia blu.
+      backgroundColor: Colors.white,
+      child: Stack(
         children: [
-          Positioned.fill(
-            child: Container(
-              color: const Color(0xFFF6FAFE),
-            ),
-          ),
-          SingleChildScrollView(
-            child: Column(
-              children: [
-                SizedBox(
-                  height: kIsWeb ? 430 : 310,
-                  width: double.infinity,
-                  child: Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: const BorderRadius.only(
-                          bottomLeft: Radius.circular(42),
-                          bottomRight: Radius.circular(42),
-                        ),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(seconds: 1),
-                          transitionBuilder:
-                              (Widget child, Animation<double> animation) {
-                            return FadeTransition(
-                              opacity: animation,
-                              child: child,
-                            );
-                          },
-                          child: Stack(
-                            key: ValueKey<String>(currentImage),
-                            fit: StackFit.expand,
-                            children: [
-                              Image.asset(
-                                currentImage,
-                                fit: BoxFit.cover,
-                              ),
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.black.withValues(alpha: 0.16),
-                                      AppColors.primaryDarkColor
-                                          .withValues(alpha: 0.64),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            24,
-                            topInset + 18,
-                            24,
-                            28,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Spacer(),
-                              Container(
-                                width: 86,
-                                height: 86,
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Image.asset('assets/logoWhite.png'),
-                              ),
-                              const SizedBox(height: 18),
-                              Text(
-                                localizations.translate('login'),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          Column(
+            children: [
+              _IntestazioneLogin(altezza: altezzaIntestazione),
+              // Foglio: nessun margine laterale (come nel mockup) e
+              // risalita di 20px per incastrarsi sotto l'intestazione.
+              Expanded(
+                child: Transform.translate(
+                  offset: const Offset(0, -20),
                   child: Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(30),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 28,
-                          offset: const Offset(0, 16),
-                        ),
-                      ],
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(26)),
                     ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TextFormField(
-                          cursorColor: AppColors.primaryColor,
-                          controller: _usernameController,
-                          decoration: _buildInputDecoration(
-                            context,
-                            label: localizations.translate('username'),
-                            prefixIcon: Icons.person_outline_rounded,
-                          ),
+                        Expanded(
+                          // I due campi devono stare nello stesso gruppo,
+                          // altrimenti iOS non li tratta come una coppia
+                          // utente+password e suggerisce solo la password.
+                          child: AutofillGroup(
+                              child: ListView(
+                            padding: const EdgeInsets.fromLTRB(24, 26, 24, 10),
+                            children: [
+                              _campoTesto(
+                                controller: _usernameController,
+                                icona: Icons.person_outline_rounded,
+                                segnaposto: 'Codice fiscale',
+                                autofill: const [
+                                  AutofillHints.username,
+                                  AutofillHints.newUsername,
+                                ],
+                                evidenziato: true,
+                              ),
+                              const SizedBox(height: 14),
+                              _campoTesto(
+                                controller: _passwordController,
+                                icona: Icons.lock_outline_rounded,
+                                segnaposto: 'Password',
+                                autofill: const [AutofillHints.password],
+                                password: true,
+                              ),
+                              const SizedBox(height: 16),
+                              _rigaRicordaCredenziali(),
+                              const SizedBox(height: 18),
+                              _bottoneAccedi(),
+                              const SizedBox(height: 20),
+                              _divisoreOspite(),
+                              const SizedBox(height: 16),
+                              _bottoneServiziOspite(),
+                            ],
+                          )),
                         ),
-                        const SizedBox(height: 15),
-                        TextFormField(
-                          controller: _passwordController,
-                          decoration: _buildInputDecoration(
-                            context,
-                            label: 'Password',
-                            prefixIcon: Icons.lock_outline_rounded,
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                color: AppColors.primaryColor,
-                              ),
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
-                            ),
-                          ),
-                          obscureText: _obscurePassword,
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Checkbox(
-                              value: _rememberMe,
-                              onChanged: (bool? value) {
-                                setState(() {
-                                  _rememberMe = value ?? false;
-                                });
-                              },
-                              activeColor: AppColors.primaryColor,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                localizations.translate('rememberme'),
-                                style: const TextStyle(
-                                  color: AppColors.lightGray,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _handlePrimaryLoginAction,
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              backgroundColor: AppColors.primaryColor,
-                              elevation: 0,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (primaryLoginIcon != null) primaryLoginIcon,
-                                Text(
-                                  localizations.translate('login'),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ],
+                        // Firma applicazione ancorata in fondo al foglio.
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2, bottom: 8),
+                          child: Text(
+                            'app@Uniparthenope',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: kLoginBlue.withValues(alpha: .55),
                             ),
                           ),
                         ),
@@ -475,234 +429,421 @@ class _LoginFormState extends State<LoginForm> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                _buildSecondaryAction(
-                  title: localizations.translate('resetpsw'),
-                  onTap: () async {
-                    final uri =
-                        Uri.parse('https://passwordreset.microsoftonline.com');
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(
-                        uri,
-                        mode: LaunchMode.externalApplication,
-                      );
-                    } else {
-                      throw 'Impossibile aprire l\'URL: $uri';
-                    }
-                  },
-                  icon: Icons.lock_reset_rounded,
-                ),
-                const SizedBox(height: 8),
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(24),
-                    onTap: () {
-                      Navigator.pushReplacementNamed(context, '/homeGuest');
-                    },
-                    child: Ink(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColors.primaryColor.withValues(alpha: 0.08),
-                            AppColors.primaryLightColor.withValues(alpha: 0.14),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: AppColors.primaryColor.withValues(alpha: 0.16),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(
-                              Icons.explore_outlined,
-                              color: AppColors.primaryColor,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  localizations.translate('guest_access_title'),
-                                  style: const TextStyle(
-                                    color: AppColors.primaryDarkColor,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  localizations.translate('guest_access_hint'),
-                                  style: const TextStyle(
-                                    color: AppColors.lightGray,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12,
-                                    height: 1.25,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            color: AppColors.primaryColor,
-                            size: 16,
-                          ),
-                        ],
+              ),
+            ],
+          ),
+          _barraCredenzialiSalvate(),
+          if (_loading) _overlayCaricamento(),
+        ],
+      ),
+    );
+  }
+
+  /// Suggerimento agganciato sopra la tastiera: appare solo se ci sono
+  /// credenziali memorizzate e la tastiera e' aperta. Un tocco compila
+  /// insieme codice fiscale e password.
+  Widget _barraCredenzialiSalvate() {
+    final double tastiera = MediaQuery.viewInsetsOf(context).bottom;
+    final bool visibile = tastiera > 0 && _haCredenzialiSalvate;
+    if (!visibile) return const SizedBox.shrink();
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: tastiera,
+      child: Material(
+        color: const Color(0xFFEAF1F7),
+        child: SafeArea(
+          top: false,
+          child: InkWell(
+            onTap: _usaCredenzialiSalvate,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+              child: Row(
+                children: [
+                  const Icon(Icons.key_outlined, size: 17, color: kLoginBlue),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Credenziali salvate \u00b7 $_savedUsername',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: kLoginBlue,
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-              ],
+                  Text(
+                    'Inserisci',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: kLoginBlue,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          if (_loading)
-            Positioned.fill(
-              child: Container(
-                color: Colors.transparent,
-                child: Center(
-                  child: Container(
-                    width: 300,
-                    height: 300,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20.0),
-                      child: CustomLoadingIndicator(
-                        text: AppLocalizations.of(context).translate('loading'),
-                        slowText: AppLocalizations.of(context)
-                            .translate('loading_slow'),
-                        myColor: AppColors.primaryColor,
-                      ),
-                    ),
-                  ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Blocchi del form
+  // ---------------------------------------------------------------------------
+
+  /// Campo di testo alto 52 con pastiglia icona 34x34 e raggio 14.
+  /// [evidenziato] disegna il bordo azzurro del campo nome utente,
+  /// [password] aggiunge l'occhio mostra/nascondi.
+  Widget _campoTesto({
+    required TextEditingController controller,
+    required IconData icona,
+    required String segnaposto,
+    List<String>? autofill,
+    bool password = false,
+    bool evidenziato = false,
+  }) {
+    return Container(
+      height: 62,
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      decoration: BoxDecoration(
+        color: evidenziato ? Colors.white : kLoginFieldBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: kLoginBlue.withValues(alpha: evidenziato ? .55 : .28),
+          width: 1.3,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: kLoginBlue.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icona, size: 21, color: kLoginBlue),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              obscureText: password && _obscurePassword,
+              // Senza questi suggerimenti iOS proponeva la password salvata
+              // ma non il nome utente: il campo non era riconosciuto come
+              // tale dal portachiavi.
+              autofillHints: autofill,
+              keyboardType: TextInputType.text,
+              textCapitalization: password
+                  ? TextCapitalization.none
+                  : TextCapitalization.characters,
+              autocorrect: false,
+              enableSuggestions: false,
+              cursorColor: kLoginBlue,
+              style: const TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w600,
+                color: kLoginBlue,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+                hintText: segnaposto,
+                // Anche i segnaposto "Codice fiscale" e "Password" sono nel
+                // blu di ateneo, appena piu tenui del testo digitato.
+                hintStyle: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w600,
+                  color: kLoginBlue.withValues(alpha: .78),
+                ),
+              ),
+            ),
+          ),
+          if (password)
+            GestureDetector(
+              onTap: () => setState(() => _obscurePassword = !_obscurePassword),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 6, right: 3),
+                child: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 21,
+                  color: kLoginBlue,
                 ),
               ),
             ),
         ],
       ),
-      bottomNavigationBar: SizedBox(
-        height: 78,
-        child: Stack(
-          alignment: Alignment.bottomCenter,
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                size: Size(
-                  MediaQuery.of(context).size.width,
-                  MediaQuery.of(context).size.height * 0.0,
-                ),
-                painter: BottomWavePainter(),
+    );
+  }
+
+  /// Riga con la spunta "Ricorda credenziali" e, a destra, il link
+  /// "Password?" verso il reset delle credenziali di ateneo.
+  Widget _rigaRicordaCredenziali() {
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: () => setState(() => _rememberMe = !_rememberMe),
+          child: Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: _rememberMe ? kLoginBlue : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: _rememberMe
+                    ? kLoginBlue
+                    : kLoginBlue.withValues(alpha: .45),
+                width: 1.4,
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 18),
-              child: Text(
-                'app@Uniparthenope',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                ),
-              ),
+            child: _rememberMe
+                ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                : null,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Ricorda credenziali',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: kLoginBlue,
+            ),
+          ),
+        ),
+        GestureDetector(
+          onTap: () => launchUrl(
+            Uri.parse('https://passwordreset.microsoftonline.com'),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: Text(
+            'Password?',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: kLoginBlue,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Pulsante principale alto 54 con sfumatura orizzontale.
+  /// Se i campi sono vuoti e la biometria e disponibile, mostra l'icona
+  /// Face ID / impronta e avvia lo sblocco biometrico.
+  Widget _bottoneAccedi() {
+    final Widget? iconaBiometrica = _buildPrimaryLoginIcon();
+    final bool usaBiometria =
+        _shouldUseBiometricLoginShortcut && iconaBiometrica != null;
+
+    return GestureDetector(
+      onTap: _loading ? null : _handlePrimaryLoginAction,
+      child: Container(
+        height: 62,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          color: kLoginBlue,
+          boxShadow: [
+            BoxShadow(
+              color: kLoginBlue.withValues(alpha: .28),
+              blurRadius: 20,
+              spreadRadius: -9,
+              offset: const Offset(0, 11),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  InputDecoration _buildInputDecoration(
-    BuildContext context, {
-    required String label,
-    required IconData prefixIcon,
-    Widget? suffixIcon,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(
-        color: AppColors.primaryColor,
-        fontWeight: FontWeight.w600,
-      ),
-      prefixIcon: Icon(
-        prefixIcon,
-        color: AppColors.primaryColor,
-      ),
-      suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: const Color(0xFFF8FBFF),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 18,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderSide: BorderSide(
-          color: AppColors.primaryColor.withValues(alpha: 0.10),
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderSide: const BorderSide(
-          color: AppColors.primaryColor,
-          width: 1.4,
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-    );
-  }
-
-  Widget _buildSecondaryAction({
-    required String title,
-    required VoidCallback onTap,
-    IconData? icon,
-  }) {
-    return SizedBox(
-      width: double.infinity,
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.lightGray,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
-              Icon(icon, size: 18),
-              const SizedBox(width: 8),
-            ],
+            if (usaBiometria)
+              iconaBiometrica
+            else
+              const Padding(
+                padding: EdgeInsets.only(right: 9),
+                child: Icon(Icons.login_rounded, size: 21, color: Colors.white),
+              ),
             Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
+              'Accedi',
+              style: displayStyle(
+                size: 18,
+                weight: FontWeight.w700,
+                color: Colors.white,
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Separatore tra area riservata e area pubblica.
+  Widget _divisoreOspite() {
+    return Row(
+      children: [
+        Expanded(
+            child: Divider(
+                height: 1, color: kLoginBlue.withValues(alpha: .22))),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Text(
+            'OPPURE ENTRA COME OSPITE',
+            style: TextStyle(
+              fontSize: 9.5,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w700,
+              color: kLoginBlue.withValues(alpha: .55),
+            ),
+          ),
+        ),
+        Expanded(
+            child: Divider(
+                height: 1, color: kLoginBlue.withValues(alpha: .22))),
+      ],
+    );
+  }
+
+  /// Area pubblica: un bottone e basta, nel giallo tenue dell'app.
+  /// Porta a /homeGuest, che non richiede il login.
+  Widget _bottoneServiziOspite() {
+    return GestureDetector(
+      onTap: () => Navigator.pushNamed(context, '/homeGuest'),
+      child: Container(
+        height: 56,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          // Bianco con contorno e alone blu: si legge subito come pulsante.
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: kLoginBlue, width: 1.6),
+          boxShadow: [
+            BoxShadow(
+              color: kLoginBlue.withValues(alpha: .22),
+              blurRadius: 16,
+              spreadRadius: -6,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.account_balance_outlined,
+                size: 19, color: kLoginBlue),
+            const SizedBox(width: 9),
+            Text(
+              'Servizi universitari',
+              style: displayStyle(
+                size: 14.5,
+                weight: FontWeight.w700,
+                color: kLoginBlue,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Velo scuro con finestrella centrale mostrato durante il login.
+  Widget _overlayCaricamento() {
+    return const Positioned.fill(
+      child: StudentBrandedLoading(
+        title: 'Accesso in corso…',
+        subtitle: 'Stiamo verificando le tue credenziali',
+      ),
+    );
+  }
+}
+
+/// Intestazione azzurra della schermata di login: sfumatura diagonale,
+/// alone luminoso, skyline in filigrana, logo dell'ateneo e testi centrati.
+class _IntestazioneLogin extends StatelessWidget {
+  final double altezza;
+
+  const _IntestazioneLogin({required this.altezza});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: altezza,
+      width: double.infinity,
+      child: Stack(
+        children: [
+          // Tinta unita: nessuna sfumatura, nessun alone, nessuna skyline.
+          const Positioned.fill(child: ColoredBox(color: kLoginBlue)),
+          // Logo e testi centrati: Positioned.fill fa occupare al blocco
+          // tutta l'intestazione, altrimenti il contenuto resterebbe
+          // ancorato in alto a sinistra.
+          Positioned.fill(
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                // Il padding superiore fa scendere il blocco insieme al
+                // resto della schermata.
+                padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Logo ufficiale bianco, senza cerchio attorno.
+                    Image.asset(
+                      'assets/logoWhite.png',
+                      width: 104,
+                      height: 104,
+                      fit: BoxFit.contain,
+                    ),
+                    // Firma tipografica compatta: soprattitolo, nome e riga di
+                    // servizio si leggono come un unico blocco, con altezze di
+                    // riga bloccate perche' nulla balli.
+                    const SizedBox(height: 10),
+                    Text(
+                      'UNIVERSITÀ DEGLI STUDI DI NAPOLI',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 9,
+                        letterSpacing: 1.9,
+                        height: 1.0,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: .82),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Parthenope',
+                      textAlign: TextAlign.center,
+                      style: displayStyle(
+                        size: 27,
+                        weight: FontWeight.w600,
+                        color: Colors.white,
+                      ).copyWith(height: 1.0, letterSpacing: 0.3),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Accedi con le credenziali di ateneo',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.0,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: .72),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

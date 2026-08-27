@@ -1,3 +1,5 @@
+import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 
 class CustomAlertDialog extends StatelessWidget {
@@ -13,66 +15,82 @@ class CustomAlertDialog extends StatelessWidget {
     required this.content,
     required this.buttonText,
     required this.color,
-    this.icon = Icons.error, // Default icon for error
+    this.icon = Icons.error,
   });
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
-      titlePadding: const EdgeInsets.all(0),
-      title: Container(
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
-          ),
-        ),
-        padding: const EdgeInsets.all(10),
-        child: Row(
-          children: [
-            Icon(icon, color: Colors.white),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
+    // Card bianca con icona rotonda sfumata centrata (stesso linguaggio di
+    // StudentErrorDialog) invece del banner colorato in testa: coerenza
+    // visiva tra il dialog "legacy" (login, immatricolazione) e quello
+    // nuovo per gli errori delle azioni (prenotazioni).
+    final scuro = Color.lerp(color, Colors.black, .28)!;
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      backgroundColor: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 350),
+        child: Material(
+          color: AppColors.canvasColor,
+          elevation: 18,
+          shadowColor: AppColors.inkColor.withValues(alpha: .25),
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 26, 22, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                StudentIconBadge(
+                  icon: icon,
+                  base: color,
+                  dark: scuro,
+                  size: 52,
+                  iconSize: 26,
                 ),
-              ),
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.inkColor,
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  content,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.inkSoft,
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: color,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
+                    child: Text(
+                      buttonText,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-      content: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Text(
-          content,
-          style: const TextStyle(
-            color: Colors.black,
-            fontSize: 16,
           ),
         ),
       ),
-      actions: <Widget>[
-        TextButton(
-          child: Text(
-            buttonText,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-        ),
-      ],
     );
   }
 }

@@ -3,7 +3,8 @@ import 'package:appuniparthenope/model/studentService/student_course_data.dart';
 import 'package:appuniparthenope/model/studentService/exam_data.dart';
 import 'package:appuniparthenope/model/studentService/student_career_data.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
+import '../utilityFunctions/date_parsing.dart';
 
 import '../model/studentService/events_data.dart';
 import '../service/grade_sync_service.dart';
@@ -156,15 +157,22 @@ class ExamDataProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Ordina le prenotazioni per data più recente
+  // Ordina le prenotazioni dalla piu' recente alla piu' vecchia.
+  //
+  // Prima si usava `DateFormat('yyyy/MM/dd HH:mm').parse(...)` diretto: con le
+  // date Esse3 in `dd/MM/yyyy` (o con `dataEsa` nullo) lanciava un'eccezione
+  // PRIMA di `notifyListeners()`, e le schede "Prenotati"/"Scaduti" restavano
+  // vuote senza alcun messaggio d'errore.
   void _sortReservationByDate() {
-    if (_allReservation != null) {
-      final dateFormat = DateFormat('yyyy/MM/dd HH:mm');
-      _allReservation!.sort((a, b) {
-        DateTime dateA = dateFormat.parse(a.dataEsa!);
-        DateTime dateB = dateFormat.parse(b.dataEsa!);
-        return dateB.compareTo(dateA);
-      });
-    }
+    final prenotazioni = _allReservation;
+    if (prenotazioni == null || prenotazioni.length < 2) return;
+    prenotazioni.sort((a, b) {
+      final dataA = parseEsse3Date(a.dataEsa);
+      final dataB = parseEsse3Date(b.dataEsa);
+      if (dataA == null && dataB == null) return 0;
+      if (dataA == null) return 1; // senza data in fondo
+      if (dataB == null) return -1;
+      return dataB.compareTo(dataA);
+    });
   }
 }

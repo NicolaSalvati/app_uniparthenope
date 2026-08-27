@@ -48,7 +48,7 @@ class BannerWidget extends StatelessWidget {
               children: [
                 Text(
                   AppLocalizations.of(context).translate('actual_situation'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primaryDarkColor,
@@ -86,22 +86,22 @@ class BannerWidget extends StatelessWidget {
 
   Icon getIconForStatus(String? status) {
     if (status == 'ROSSO') {
-      return const Icon(
+      return Icon(
         Icons.error,
         color: AppColors.errorColor,
       );
     } else if (status == 'GIALLO') {
-      return const Icon(
+      return Icon(
         Icons.warning,
         color: AppColors.detailsColor,
       );
     } else if (status == 'VERDE') {
-      return const Icon(
+      return Icon(
         Icons.check_circle,
         color: AppColors.successColor,
       );
     } else {
-      return const Icon(
+      return Icon(
         Icons.help_outline,
         color: AppColors.lightGray,
       );

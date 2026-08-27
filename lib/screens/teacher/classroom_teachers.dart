@@ -38,25 +38,28 @@ class _ClassroomTeacherPageState extends State<ClassroomTeacherPage> {
         Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
 
     return Scaffold(
+      // Il contenuto passa dietro la barra di vetro: senza questo la
+      // rifrazione non avrebbe nulla da piegare.
+      extendBody: true,
       appBar: NavbarComponent(
         role: authenticatedUser!.user.grpDes.toString(),
       ),
       body: Container(
-        color: Colors.white,
+        color: AppColors.canvasColor,
         child: Center(
           child: Column(
             children: [
               const SizedBox(height: 20),
               Text(
                 AppLocalizations.of(context).translate('classroom_label'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: AppColors.primaryColor,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const Divider(
+              Divider(
                 color: AppColors.primaryColor,
                 thickness: 2.5,
                 indent: 70,
@@ -92,7 +95,7 @@ class _ClassroomTeacherPageState extends State<ClassroomTeacherPage> {
                             child: Text(
                               AppLocalizations.of(context)
                                   .translate('select_classroom_label'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppColors.primaryColor,
                                 fontSize: 16,
                               ),

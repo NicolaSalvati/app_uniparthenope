@@ -131,7 +131,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
               });
               _showEventDialog(selectedDay);
             },
-            daysOfWeekStyle: const DaysOfWeekStyle(
+            daysOfWeekStyle: DaysOfWeekStyle(
               weekdayStyle: TextStyle(
                 color: AppColors.primaryColor,
                 fontWeight: FontWeight.bold,
@@ -157,7 +157,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
             calendarStyle: CalendarStyle(
               outsideDaysVisible: false,
               cellMargin: const EdgeInsets.all(3),
-              defaultTextStyle: const TextStyle(
+              defaultTextStyle: TextStyle(
                 color: AppColors.primaryDarkColor,
                 fontWeight: FontWeight.w700,
               ),
@@ -169,7 +169,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                 color: AppColors.primaryColor.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              todayTextStyle: const TextStyle(
+              todayTextStyle: TextStyle(
                 color: AppColors.primaryDarkColor,
                 fontWeight: FontWeight.w800,
               ),
@@ -230,7 +230,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
               // Parte superiore blu con il titolo e l'icona
               Container(
                 padding: const EdgeInsets.all(25.0),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: AppColors.primaryColor,
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(20.0),
@@ -266,7 +266,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                     Center(
                       child: Text(
                         event.description,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: AppColors.primaryColor,
                             fontSize: 17,
                             fontWeight: FontWeight.bold),
@@ -275,7 +275,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                     const SizedBox(height: 20),
                     Text(
                       '\u2022 ${AppLocalizations.of(context).translate('rooms')}: ${event.aula}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.primaryColor,
                         fontSize: 17,
                       ),
@@ -283,7 +283,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                     const SizedBox(height: 10),
                     Text(
                       '\u2022 ${AppLocalizations.of(context).translate('date')}: $formattedDate',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.primaryColor,
                         fontSize: 17,
                       ),

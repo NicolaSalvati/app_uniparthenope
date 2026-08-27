@@ -59,7 +59,7 @@ class WeatherInfoWidget extends StatelessWidget {
         Text(
           toCamelCase(municipalita),
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
               color: AppColors.detailsColor,
               fontSize: 16,
               fontWeight: FontWeight.bold),
@@ -67,7 +67,7 @@ class WeatherInfoWidget extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           toCamelCase(dayOfWeek),
-          style: const TextStyle(
+          style: TextStyle(
               color: AppColors.backgroundColor,
               fontSize: 12,
               fontWeight: FontWeight.bold),
@@ -83,7 +83,7 @@ class WeatherInfoWidget extends StatelessWidget {
         Center(
           child: Text(
             '$temperature°',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.backgroundColor,
               fontSize: 40,
               fontWeight: FontWeight.bold,
@@ -93,7 +93,7 @@ class WeatherInfoWidget extends StatelessWidget {
         Center(
           child: Text(
             toCamelCase(description.replaceAll('It.', '').replaceAll('_', ' ')),
-            style: const TextStyle(
+            style: TextStyle(
                 color: AppColors.backgroundColor,
                 fontSize: 14,
                 fontWeight: FontWeight.bold),
@@ -115,7 +115,7 @@ class WeatherInfoWidget extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             children: [
               _buildWeatherDetail(
-                const FaIcon(
+                FaIcon(
                   FontAwesomeIcons.wind,
                   color: AppColors.backgroundColor,
                   size: 24,
@@ -123,7 +123,7 @@ class WeatherInfoWidget extends StatelessWidget {
                 '$velocitaVento km/h',
               ),
               _buildWeatherDetail(
-                const FaIcon(
+                FaIcon(
                   FontAwesomeIcons.cloudShowersHeavy,
                   color: AppColors.backgroundColor,
                   size: 24,
@@ -131,7 +131,7 @@ class WeatherInfoWidget extends StatelessWidget {
                 '$probPioggia%',
               ),
               _buildWeatherDetail(
-                const FaIcon(
+                FaIcon(
                   FontAwesomeIcons.droplet,
                   color: AppColors.backgroundColor,
                   size: 24,
@@ -139,7 +139,7 @@ class WeatherInfoWidget extends StatelessWidget {
                 relativeHumidity,
               ),
               _buildWeatherDetail(
-                const Icon(
+                Icon(
                   Icons.air,
                   color: AppColors.backgroundColor,
                   size: 24,
@@ -161,7 +161,7 @@ class WeatherInfoWidget extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             color: AppColors.backgroundColor,
             fontSize: 14,
           ),

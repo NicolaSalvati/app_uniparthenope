@@ -1,3 +1,4 @@
+import 'package:appuniparthenope/provider/settings_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -18,11 +19,14 @@ class NotificationService {
     const AndroidInitializationSettings androidInitSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
 
+    // Nessun permesso chiesto all'avvio: la richiesta di sistema deve
+    // comparire SOLO quando l'utente accende le notifiche dalle
+    // impostazioni (vedi requestPermissions).
     const DarwinInitializationSettings iosInitSettings =
         DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
 
     const InitializationSettings initSettings = InitializationSettings(
@@ -53,6 +57,11 @@ class NotificationService {
     required String grade,
     required String date,
   }) async {
+    // Interruttore delle impostazioni: se l'utente ha spento le notifiche
+    // (o solo quelle sui voti) non si manda nulla, anche se il permesso di
+    // sistema resta concesso.
+    if (!SettingsProvider.gradeNotificationsEnabled) return;
+
     const AndroidNotificationDetails androidNotificationDetails =
         AndroidNotificationDetails(
       'grade_channel',
@@ -92,6 +101,8 @@ class NotificationService {
     String? payload,
     int? id,
   }) async {
+    if (!SettingsProvider.notificationsEnabled) return;
+
     const AndroidNotificationDetails androidNotificationDetails =
         AndroidNotificationDetails(
       'general_channel',
@@ -127,6 +138,8 @@ class NotificationService {
     required String newVersion,
     required String releaseNotes,
   }) async {
+    if (!SettingsProvider.updateNotificationsEnabled) return;
+
     const AndroidNotificationDetails androidNotificationDetails =
         AndroidNotificationDetails(
       'update_channel',

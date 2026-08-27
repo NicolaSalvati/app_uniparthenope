@@ -29,6 +29,9 @@ class _PTAHomePageState extends State<PTAHomePage> {
 
     if (authenticatedUser == null) {
       return Scaffold(
+        // Il contenuto passa dietro la barra di vetro: senza questo la
+        // rifrazione non avrebbe nulla da piegare.
+        extendBody: true,
         appBar: const NavbarComponent(
           role: 'PTA',
           showBackButton: false,
@@ -36,7 +39,7 @@ class _PTAHomePageState extends State<PTAHomePage> {
         body: Center(
           child: Text(
             AppLocalizations.of(context).translate('not_auth'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
               color: AppColors.errorColor,
@@ -140,7 +143,7 @@ class _PTAHomePageState extends State<PTAHomePage> {
                     shape: BoxShape.circle,
                     color: _currentPage == index
                         ? AppColors.primaryColor
-                        : Colors.grey,
+                        : AppColors.lineColor,
                   ),
                 ),
               ),

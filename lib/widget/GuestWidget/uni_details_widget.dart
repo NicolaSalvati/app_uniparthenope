@@ -109,7 +109,7 @@ class _UniversityDetailWidgetState extends State<UniversityDetailWidget> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                const Divider(
+                Divider(
                   color: AppColors.backgroundColor,
                   indent: 30,
                   endIndent: 30,

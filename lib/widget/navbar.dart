@@ -1,8 +1,7 @@
-import 'package:appuniparthenope/screens/home.dart';
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/widget/student_shell.dart';
 
 import '../screens/loginpage.dart';
 import '../screens/pta/home_pta.dart';
@@ -12,14 +11,19 @@ class NavbarComponent extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     this.role,
     this.showBackButton = true,
+    this.onBack,
   });
 
-  final String title = 'Università degli studi di Napoli Parthenope';
   final String? role;
   final bool showBackButton;
 
+  /// Azione personalizzata della freccia indietro (usata dai sottomenu).
+  final VoidCallback? onBack;
+
   @override
   Widget build(BuildContext context) {
+    final title =
+        AppLocalizations.of(context).translate('university_full_name');
     return AppBar(
       backgroundColor: AppColors.primaryColor,
       centerTitle: true,
@@ -45,7 +49,8 @@ class NavbarComponent extends StatelessWidget implements PreferredSizeWidget {
           ? IconButton(
               color: Colors.white,
               icon: const Icon(Icons.arrow_back),
-              onPressed: () {
+              onPressed: onBack ??
+                  () {
                 // Controlla il valore di role e naviga di conseguenza
                 if (role == 'PTA') {
                   Navigator.pushReplacement(
@@ -62,30 +67,19 @@ class NavbarComponent extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   );
                 } else {
-                  // Default: Vai alla HomePage
-                  final bottomNavBarProvider =
-                      Provider.of<BottomNavBarProvider>(context, listen: false);
-                  bottomNavBarProvider.updateIndex(0);
-                  Navigator.pushReplacement(
-                    context,
-                    PageRouteBuilder(
-                      pageBuilder: (context, animation1, animation2) =>
-                          const HomePage(),
-                      transitionsBuilder:
-                          (context, animation1, animation2, child) {
-                        const begin = Offset(-1.0, 0.0);
-                        const end = Offset.zero;
-                        const curve = Curves.easeInOut;
-                        final tween = Tween(begin: begin, end: end)
-                            .chain(CurveTween(curve: curve));
-                        final offsetAnimation = animation1.drive(tween);
-                        return SlideTransition(
-                          position: offsetAnimation,
-                          child: child,
-                        );
-                      },
-                    ),
-                  );
+                  // Default: torna alla home. Questa pagina e' aperta SOPRA
+                  // la StudentShell gia' viva (le 5 tab con la tab bar
+                  // nativa "liquid glass"): un `pushReplacement` verso una
+                  // `HomePage()` nuova ne costruiva una seconda, fuori dalla
+                  // shell, con una sua tab bar nativa indipendente che
+                  // condivideva lo stesso canale della prima — da li' i tap
+                  // che aprivano la schermata sbagliata o restavano bloccati.
+                  // `apriTabStudente` invece chiude questa pagina e
+                  // riattiva la tab Home della shell esistente.
+                  if (!apriTabStudente(context, '/homePage')) {
+                    Navigator.of(context)
+                        .pushNamedAndRemoveUntil('/homePage', (r) => false);
+                  }
                 }
               },
             )

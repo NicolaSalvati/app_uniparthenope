@@ -11,6 +11,7 @@ import '../provider/auth_provider.dart';
 import '../provider/bottom_nav_bar_provider.dart';
 import '../widget/bottom_nav_bar.dart';
 import '../widget/navbar.dart';
+import '../widget/student_design.dart' show StudentLoading;
 
 class InfoAppPage extends StatefulWidget {
   const InfoAppPage({super.key});
@@ -29,7 +30,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         Provider.of<BottomNavBarProvider>(context, listen: false)
-            .updateIndex(3); // Indice 3 = nessun selettore
+            .updateIndex(4); // Indice 4 = voce "Menu" della navbar
       }
     });
   }
@@ -60,6 +61,10 @@ class _InfoAppPageState extends State<InfoAppPage> {
           final versionApp = snapshot.data ?? 'Unknown version';
 
           return Scaffold(
+            // Il contenuto passa dietro la barra di vetro: senza questo la
+            // rifrazione non avrebbe nulla da piegare.
+            extendBody: true,
+            // La freccia in alto a sinistra torna alla home.
             appBar: const NavbarComponent(),
             body: SingleChildScrollView(
               child: Column(
@@ -83,37 +88,82 @@ class _InfoAppPageState extends State<InfoAppPage> {
                           ),
                         ],
                       ),
+                      // Testata compatta: logo a sinistra, nome e versione a
+                      // destra, poi le informazioni rapide dell'ateneo.
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 88,
-                            height: 88,
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Image.asset('assets/logoWhite.png'),
+                          Row(
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                padding: const EdgeInsets.all(11),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.20),
+                                  ),
+                                ),
+                                child: Image.asset('assets/logoWhite.png'),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'UNIVERSIT\u00c0 DEGLI STUDI DI NAPOLI',
+                                      style: TextStyle(
+                                        fontSize: 8.5,
+                                        letterSpacing: 1.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'app@Uniparthenope',
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.16),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        'versione $versionApp',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'app@Uniparthenope',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Version $versionApp',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white.withValues(alpha: 0.88),
-                            ),
-                            textAlign: TextAlign.center,
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              _infoChip(Icons.school_outlined, 'Ateneo',
+                                  'Parthenope'),
+                              const SizedBox(width: 10),
+                              _infoChip(Icons.verified_outlined, 'Stato',
+                                  'Ufficiale'),
+                            ],
                           ),
                         ],
                       ),
@@ -125,7 +175,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.canvasColor,
                         borderRadius: BorderRadius.circular(28),
                         border: Border.all(
                           color: AppColors.primaryColor.withValues(alpha: 0.10),
@@ -141,7 +191,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
                               Icon(
                                 Icons.groups_rounded,
@@ -171,14 +221,15 @@ class _InfoAppPageState extends State<InfoAppPage> {
                         vertical: 22, horizontal: 22),
                     margin: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FBFF),
+                      color: AppColors.canvasColor,
                       borderRadius: BorderRadius.circular(26),
                       border: Border.all(
                         color: AppColors.primaryColor.withValues(alpha: 0.10),
                       ),
-                      boxShadow: const [
+                      boxShadow: [
                         BoxShadow(
-                          color: Colors.black12,
+                          color: Colors.black.withValues(
+                              alpha: AppTheme.isDark ? 0.28 : 0.08),
                           blurRadius: 16,
                           offset: Offset(0, 8),
                         ),
@@ -208,7 +259,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
                         Text(
                           AppLocalizations.of(context).translate('contact'),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             color: AppColors.primaryDarkColor,
                             fontWeight: FontWeight.w700,
@@ -238,11 +289,54 @@ class _InfoAppPageState extends State<InfoAppPage> {
             body: Center(child: Text('Error loading app version')),
           );
         } else {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: StudentLoading());
         }
       },
     );
   }
+
+  /// Piccolo riquadro informativo usato nella testata blu.
+  Widget _infoChip(IconData icona, String etichetta, String valore) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          ),
+          child: Row(
+            children: [
+              Icon(icona, size: 17, color: Colors.white70),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      etichetta.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 8,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white60,
+                      ),
+                    ),
+                    Text(
+                      valore,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   List<Widget> _buildDeveloperInfoList() {
     final developers = [
@@ -310,7 +404,7 @@ class _InfoAppPageState extends State<InfoAppPage> {
                 constraints: const BoxConstraints(maxWidth: 640),
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.canvasColor,
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
@@ -345,7 +439,8 @@ class _InfoAppPageState extends State<InfoAppPage> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              localizations.translate('report_problem_subtitle'),
+                              localizations
+                                  .translate('report_problem_subtitle'),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: Colors.white.withValues(alpha: 0.9),
@@ -533,19 +628,22 @@ class _InfoAppPageState extends State<InfoAppPage> {
   }) {
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: AppColors.primaryColor),
-      prefixIcon: icon == null ? null : Icon(icon, color: AppColors.primaryColor),
+      labelStyle: TextStyle(color: AppColors.primaryColor),
+      prefixIcon:
+          icon == null ? null : Icon(icon, color: AppColors.primaryColor),
       filled: true,
       fillColor: const Color(0xFFF6FAFF),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
+        borderSide:
+            BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
+        borderSide:
+            BorderSide(color: AppColors.primaryColor.withValues(alpha: 0.14)),
       ),
-      focusedBorder: const OutlineInputBorder(
+      focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),
         borderSide: BorderSide(color: AppColors.primaryColor, width: 1.4),
       ),
@@ -748,7 +846,7 @@ class DeveloperInfo extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FBFF),
+        color: AppColors.canvasColor,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: AppColors.primaryColor.withValues(alpha: 0.08),
@@ -759,7 +857,7 @@ class DeveloperInfo extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(3),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: AppColors.blueGradient,
               shape: BoxShape.circle,
             ),
@@ -775,10 +873,10 @@ class DeveloperInfo extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.primaryDarkColor,
+                    color: AppColors.inkColor,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -793,7 +891,7 @@ class DeveloperInfo extends StatelessWidget {
                   ),
                   child: Text(
                     role,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.primaryColor,
                       fontWeight: FontWeight.w700,

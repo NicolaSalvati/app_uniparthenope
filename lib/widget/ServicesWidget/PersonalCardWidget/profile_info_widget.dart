@@ -72,7 +72,7 @@ class ProfileSingleInfoRow extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.lightGray,
                       fontWeight: FontWeight.w700,
@@ -82,7 +82,7 @@ class ProfileSingleInfoRow extends StatelessWidget {
                   allowCopy
                       ? SelectableText(
                           value,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             color: AppColors.primaryDarkColor,
                             fontWeight: FontWeight.w700,
@@ -92,7 +92,7 @@ class ProfileSingleInfoRow extends StatelessWidget {
                           value,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             color: AppColors.primaryDarkColor,
                             fontWeight: FontWeight.w700,
@@ -141,7 +141,7 @@ class ProfileSingleInfoRow extends StatelessWidget {
                         color: AppColors.primaryColor.withValues(alpha: 0.14),
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.content_copy_rounded,
                       size: 19,
                       color: AppColors.primaryColor,

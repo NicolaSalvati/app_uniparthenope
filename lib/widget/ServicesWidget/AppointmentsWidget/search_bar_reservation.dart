@@ -35,10 +35,10 @@ class SearchBarReservationWidget extends StatelessWidget {
             borderRadius: BorderRadius.circular(18.0),
           ),
           focusedBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: AppColors.primaryColor),
+            borderSide: BorderSide(color: AppColors.primaryColor),
             borderRadius: BorderRadius.circular(18.0),
           ),
-          prefixIcon: const Icon(Icons.search, color: AppColors.primaryColor),
+          prefixIcon: Icon(Icons.search, color: AppColors.primaryColor),
         ),
       ),
     );

@@ -13,7 +13,8 @@ dependencies:
   provider: ^6.1.2
   get_it: ^9.2.1
   logger: ^2.4.0
-  
+  google_fonts: ^6.2.1
+
   animated_notch_bottom_bar: ^1.0.4
 
   # The following adds the Cupertino Icons font to your application.
@@ -22,12 +23,14 @@ dependencies:
   http: ^1.6.0
   table_calendar: ^3.2.0
   path_provider: ^2.1.6
+  share_plus: ^13.3.0
   flutter_svg: ^2.3.0
   intl: ^0.20.2
   url_launcher: ^6.3.2
   font_awesome_flutter: ^11.0.0
   local_auth: ^3.0.1
   shared_preferences: ^2.5.5
+  flutter_secure_storage: ^10.0.0
   location: ^8.0.1
   package_info_plus: ^10.1.0
   device_info_plus: ^13.1.0
@@ -47,10 +50,31 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_native_splash: ^2.4.8
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  image_path: "assets/icon/launcher/icon_light.png"
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  adaptive_icon_background: "#0C233B"
+  adaptive_icon_foreground: "assets/icon/launcher/icon_foreground.png"
+  image_path_ios_dark_transparent: "assets/icon/launcher/icon_dark.png"
+  image_path_ios_tinted_grayscale: "assets/icon/launcher/icon_tinted.png"
 
 flutter_native_splash:
-  color: "#458bb1" # colore di sfondo blu
-  image: assets/logo.png # immagine da mostrare al centro
+  color: "#1B4D72" # blu profondo del brand (era il vecchio teal #458bb1)
+  color_dark: "#0A1A26"
+  image: assets/logoWhite.png # sigillo bianco, leggibile sia in chiaro che in scuro
+  image_dark: assets/logoWhite.png
+  branding: assets/splash_branding.png # "Università degli Studi di Napoli Parthenope"
+  branding_dark: assets/splash_branding.png
+  branding_mode: bottom
+  android_12:
+    color: "#1B4D72"
+    color_dark: "#0A1A26"
+    image: assets/logoWhite.png
+    image_dark: assets/logoWhite.png
 
 
 # For information on the generic Dart part of this file, see the
@@ -64,11 +88,18 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Shader del Liquid Glass: compilato da Impeller allo stesso modo su
+  # iOS e Android, ed e' per questo che il vetro e' identico sulle due
+  # piattaforme.
+  shaders:
+    - shaders/liquid_glass.frag
+
   # To add assets to your application, add an assets section, like this:
   assets:
     - pubspec.yaml
     - assets/logo.png
     - assets/logoWhite.png
+    - assets/logo_loading.png
     
     - assets/textLogo.png
     - assets/pta.png
@@ -128,8 +159,8 @@ flutter:
 
     # Universitye Image:
     - assets/university/uni_monte.jpg
-    - assets/university/uni_cdn.png
-    - assets/university/uni_centrale.png 
+    - assets/university/uni_cdn.jpg
+    - assets/university/uni_centrale.jpg 
     - assets/university/uni_medina.jpeg
     - assets/university/uni_nola.jpeg
     - assets/university/uni_villadoria.jpeg
@@ -137,40 +168,42 @@ flutter:
     # Universitye Image Carousel:
     #Central
     - assets/university/caroselloSedi/SedeC1.jpg
-    - assets/university/caroselloSedi/SedeC2.png
-    - assets/university/caroselloSedi/SedeC3.png
-    - assets/university/caroselloSedi/SedeC4.png
-    - assets/university/caroselloSedi/SedeC5.png
-    - assets/university/caroselloSedi/SedeC6.png
+    - assets/university/caroselloSedi/SedeC2.jpg
+    - assets/university/caroselloSedi/SedeC2-2.jpg
+    - assets/university/caroselloSedi/SedeC3.jpg
+    - assets/university/caroselloSedi/SedeC3-3.jpg
+    - assets/university/caroselloSedi/SedeC4.jpg
+    - assets/university/caroselloSedi/SedeC5.jpg
+    - assets/university/caroselloSedi/SedeC6.jpg
     #CDN
-    - assets/university/caroselloSedi/SedeCD0.png
-    - assets/university/caroselloSedi/SedeCD1.png
-    - assets/university/caroselloSedi/SedeCD2.png
-    - assets/university/caroselloSedi/SedeCD3.png
-    - assets/university/caroselloSedi/SedeCD4.png
-    - assets/university/caroselloSedi/SedeCD5.png
-    - assets/university/caroselloSedi/SedeCD6.png
-    - assets/university/caroselloSedi/SedeCD7.png
-    - assets/university/caroselloSedi/SedeCD8.png
+    - assets/university/caroselloSedi/SedeCD0.jpg
+    - assets/university/caroselloSedi/SedeCD1.jpg
+    - assets/university/caroselloSedi/SedeCD2.jpg
+    - assets/university/caroselloSedi/SedeCD3.jpg
+    - assets/university/caroselloSedi/SedeCD4.jpg
+    - assets/university/caroselloSedi/SedeCD5.jpg
+    - assets/university/caroselloSedi/SedeCD6.jpg
+    - assets/university/caroselloSedi/SedeCD7.jpg
+    - assets/university/caroselloSedi/SedeCD8.jpg
     #Medina
-    - assets/university/caroselloSedi/SedeMed0.png
-    - assets/university/caroselloSedi/SedeMed1.png
+    - assets/university/caroselloSedi/SedeMed0.jpg
+    - assets/university/caroselloSedi/SedeMed1.jpg
     #Pacanowski
-    - assets/university/caroselloSedi/SedePaca0.png
-    - assets/university/caroselloSedi/SedePaca1.png
-    - assets/university/caroselloSedi/SedePaca2.png
-    - assets/university/caroselloSedi/SedePaca3.png
-    - assets/university/caroselloSedi/SedePaca4.png
-    - assets/university/caroselloSedi/SedePaca5.png
-    - assets/university/caroselloSedi/SedePaca6.png
+    - assets/university/caroselloSedi/SedePaca0.jpg
+    - assets/university/caroselloSedi/SedePaca1.jpg
+    - assets/university/caroselloSedi/SedePaca2.jpg
+    - assets/university/caroselloSedi/SedePaca3.jpg
+    - assets/university/caroselloSedi/SedePaca4.jpg
+    - assets/university/caroselloSedi/SedePaca5.jpg
+    - assets/university/caroselloSedi/SedePaca6.jpg
     #VillaDA
-    - assets/university/caroselloSedi/SedeVDA0.png
-    - assets/university/caroselloSedi/SedeVDA1.png
-    - assets/university/caroselloSedi/SedeVDA2.png
-    - assets/university/caroselloSedi/SedeVDA3.png
-    - assets/university/caroselloSedi/SedeVDA4.png
-    - assets/university/caroselloSedi/SedeVDA5.png
-    - assets/university/caroselloSedi/SedeVDA6.png
+    - assets/university/caroselloSedi/SedeVDA0.jpg
+    - assets/university/caroselloSedi/SedeVDA1.jpg
+    - assets/university/caroselloSedi/SedeVDA2.jpg
+    - assets/university/caroselloSedi/SedeVDA3.jpg
+    - assets/university/caroselloSedi/SedeVDA4.jpg
+    - assets/university/caroselloSedi/SedeVDA5.jpg
+    - assets/university/caroselloSedi/SedeVDA6.jpg
 
      # Contact Icon:
     - assets/icon/contact/fb.png

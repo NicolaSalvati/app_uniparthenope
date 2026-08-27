@@ -4,6 +4,7 @@ import 'package:appuniparthenope/model/studentService/reservation_data.dart';
 import 'package:appuniparthenope/model/studentService/student_course_data.dart';
 import 'package:appuniparthenope/model/studentService/exam_data.dart';
 import 'package:appuniparthenope/model/user_data_login.dart';
+import 'package:appuniparthenope/service/api_student_plan_service.dart';
 import 'package:appuniparthenope/service/api_student_service.dart';
 import 'package:flutter/material.dart';
 
@@ -12,6 +13,7 @@ import '../model/studentService/taxes_data.dart';
 
 class StudentController {
   final ApiStudentService apiService = ApiStudentService();
+  final ApiStudentPlanService _planService = ApiStudentPlanService();
 
   /// Ottiene le statistiche totali degli esami di uno studente.
   /// Ritorna un [TotalExamStudent].
@@ -84,6 +86,59 @@ class StudentController {
   /// Ottiene lo stato di tutti i corsi di uno studente.
   /// Ritorna una mappa di [StatusCourse] con il codice del corso come chiave.
   Future<Map<String, StatusCourse>> fetchAllCourseStatus(
+    User student,
+    List<CourseInfo> courses, {
+    required String matId,
+    required String password,
+  }) async {
+    final userId = student.userId?.toString();
+    if (userId != null) {
+      final risultato = await _planService.plan(userId: userId, password: password);
+      if (risultato.isSuccess) {
+        return _statusMapDaPiano(risultato.data!, courses);
+      }
+      AppLogger.warning(
+          'Piano con esiti (v3) non disponibile, torno alla lettura corso per corso: '
+          '${risultato.errorMessage}');
+    }
+    return _fetchAllCourseStatusUnoAllaVolta(student, courses,
+        matId: matId, password: password);
+  }
+
+  /// Converte gli elementi di `/v3/students/me/plan` nella stessa mappa che
+  /// prima richiedeva un `checkExams` per insegnamento: il resto dell'app
+  /// (schermate Corsi/Libretto) non deve cambiare, cambia solo come i dati
+  /// arrivano — tutti insieme in una chiamata, non uno alla volta.
+  Map<String, StatusCourse> _statusMapDaPiano(
+    List<Map<String, dynamic>> piano,
+    List<CourseInfo> courses,
+  ) {
+    final perAdId = <int, Map<String, dynamic>>{
+      for (final voce in piano)
+        if (voce['ad_id'] != null) voce['ad_id'] as int: voce,
+    };
+
+    final Map<String, StatusCourse> statusCoursesMap = {};
+    for (final course in courses) {
+      final voce = perAdId[course.adId];
+      if (voce == null) continue;
+      final voto = voce['grade'] as String? ?? '';
+      statusCoursesMap[_courseStatusKey(course)] = StatusCourse(
+        stato: voce['stato_des'] as String? ?? '',
+        tipo: '',
+        data: voce['exam_date'] as String? ?? '',
+        lode: (voce['honors'] == true) ? 1 : 0,
+        voto: voto.isEmpty ? null : double.tryParse(voto),
+        anno: voce['anno'] as int? ?? 0,
+      );
+    }
+    return statusCoursesMap;
+  }
+
+  /// Vecchio percorso, un `checkExams` per insegnamento: tenuto come
+  /// riserva se il gateway v3 non risponde (es. sessione non ancora
+  /// disponibile), cosi' la schermata non resta vuota.
+  Future<Map<String, StatusCourse>> _fetchAllCourseStatusUnoAllaVolta(
     User student,
     List<CourseInfo> courses, {
     required String matId,

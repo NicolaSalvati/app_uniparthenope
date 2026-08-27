@@ -26,7 +26,7 @@ class SingleProfessorCourseCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const CircularProgressIndicator(
+                  CircularProgressIndicator(
                     valueColor:
                         AlwaysStoppedAnimation<Color>(AppColors.primaryColor),
                   ),
@@ -71,7 +71,7 @@ class SingleProfessorCourseCard extends StatelessWidget {
                     color: AppColors.backgroundColor,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.school,
                     color: AppColors.primaryColor,
                     size: 40,

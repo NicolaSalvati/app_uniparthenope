@@ -57,16 +57,61 @@ class CheckExamUtils {
         AppLogger.warning(
             'Caricamento lista corsi fallito: ${examProvider.courseLoadError}');
       }
-      AppLogger.warning('Lista corsi non disponibile per la sessione esami');
-      return null;
+      AppLogger.warning(
+          'Libretto vuoto: gli appelli verranno cercati dal piano di studi');
     }
 
     return StudentExamSessionContext(
       user: user,
       password: password,
       selectedCareer: selectedCareer,
-      courseList: courseList,
+      courseList: courseList ?? const <CourseInfo>[],
     );
+  }
+
+  /// Precarica i dati della bacheca appelli.
+  ///
+  /// La richiama la schermata di caricamento che segue il login e il cambio
+  /// carriera: scarica in parallelo elenco appelli e prenotazioni, cosi'
+  /// quando lo studente apre la bacheca trova tutto pronto e non vede alcun
+  /// caricamento.
+  ///
+  /// Gli errori restano confinati nelle due funzioni chiamate: un precarico
+  /// non riuscito non impedisce l'ingresso nell'app e la bacheca riprovera'
+  /// da sola.
+  static Future<void> precaricaBachecaAppelli(BuildContext context) async {
+    final utente = Provider.of<AuthProvider>(context, listen: false)
+        .authenticatedUser
+        ?.user;
+    if (utente == null) return;
+
+    await Future.wait([
+      StudentUtils.allReservationStudent(context, utente),
+      allAppelliStudent(context, utente),
+    ]);
+  }
+
+  /// Precarico completo della Home studente, eseguito mentre e' ancora a
+  /// video l'unica schermata di caricamento del login: anagrafica,
+  /// statistiche di carriera (card "Percorso accademico"), corsi,
+  /// prenotazioni e appelli (card "Prossimo appello"). Cosi' la Home entra
+  /// con le card gia' stampate, senza il mezzo secondo di attesa.
+  ///
+  /// Le richieste partono tutte insieme e un errore su una non impedisce
+  /// l'ingresso: le utility usate inghiottono gia' le eccezioni.
+  static Future<void> precaricaHomeStudente(BuildContext context) async {
+    final utente = Provider.of<AuthProvider>(context, listen: false)
+        .authenticatedUser
+        ?.user;
+    if (utente == null) return;
+
+    await Future.wait([
+      StudentUtils.anagrafeUser(context, utente),
+      StudentUtils.fetchDataAndUpdateStats(context, utente),
+      StudentUtils.allCourseStudent(context, utente),
+      StudentUtils.allReservationStudent(context, utente),
+      allAppelliStudent(context, utente),
+    ]);
   }
 
   /// Ottiene e imposta tutti gli appelli disponibili per lo studente.

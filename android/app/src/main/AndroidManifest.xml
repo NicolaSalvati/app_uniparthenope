@@ -19,8 +19,7 @@
 
 
     <application
-        android:label="app@uniparthenope"
-
+        android:label="Uniparthenope"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

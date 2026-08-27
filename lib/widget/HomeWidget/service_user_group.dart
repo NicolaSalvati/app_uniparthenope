@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
+import 'package:appuniparthenope/widget/student_shell.dart';
 import 'package:appuniparthenope/utilityFunctions/weather_function.dart';
 // import 'package:appuniparthenope/utilityFunctions/exam_utils_function.dart';
 import '../../provider/bottom_nav_bar_provider.dart';
@@ -161,8 +162,8 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
               context, widget.authenticatedUser.user);
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(0);
-          Navigator.pushNamed(context, '/carrerStudent');
+          bottomNavBarProvider.updateIndex(2);
+          apriTabStudente(context, '/carrerStudent');
         },
       ),
       _StudentServiceData(
@@ -174,8 +175,8 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
           if (!context.mounted) return;
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
-          Navigator.pushNamed(context, '/listaAppelliStudent');
+          bottomNavBarProvider.updateIndex(1);
+          apriTabStudente(context, '/listaAppelliStudent');
         },
       ),
       _StudentServiceData(
@@ -190,7 +191,7 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
           if (!context.mounted) return;
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/courseStudent');
         },
       ),
@@ -201,7 +202,7 @@ class _ServiceGroupStudentCardState extends State<ServiceGroupStudentCard> {
           StudentUtils.taxesStudent(context, widget.authenticatedUser.user);
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/feesStudent');
         },
       ),
@@ -276,7 +277,7 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
           StudentUtils.allRooms(context);
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/classroomTeachers');
         },
       ),
@@ -299,7 +300,7 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
           StudentUtils.allEvents(context);
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/eventsTeachers');
         },
       ),
@@ -310,7 +311,7 @@ class _ServiceGroupProfCardState extends State<ServiceGroupProfCard> {
           WeatherFunctions.getWeather(context);
           final bottomNavBarProvider =
               Provider.of<BottomNavBarProvider>(context, listen: false);
-          bottomNavBarProvider.updateIndex(3);
+          bottomNavBarProvider.updateIndex(4);
           Navigator.pushNamed(context, '/watherPage');
         },
       ),

@@ -9,6 +9,10 @@ class CourseInfo {
   final int adsceId;
   final int numAppelliPrenotabili;
 
+  /// Periodo didattico, quando l'API lo espone ("1", "II", "Primo Semestre").
+  final String? semestre;
+  final String? semestreDes;
+
   CourseInfo({
     required this.nome,
     required this.codice,
@@ -17,6 +21,8 @@ class CourseInfo {
     required this.annoId,
     required this.adsceId,
     required this.numAppelliPrenotabili,
+    this.semestre,
+    this.semestreDes,
   });
 
   factory CourseInfo.fromRawJson(String str) =>
@@ -32,6 +38,9 @@ class CourseInfo {
         annoId: _parseInt(json["annoId"]) ?? 1,
         adsceId: _parseInt(json["adsceId"]) ?? 0,
         numAppelliPrenotabili: _parseInt(json["numAppelliPrenotabili"]) ?? 0,
+        semestre: (json["semestre"] ?? json["periodo"])?.toString(),
+        semestreDes:
+            (json["semestreDes"] ?? json["periodoDes"])?.toString(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -42,6 +51,8 @@ class CourseInfo {
         "annoId": annoId,
         "adsceId": adsceId,
         "numAppelliPrenotabili": numAppelliPrenotabili,
+        "semestre": semestre,
+        "semestreDes": semestreDes,
       };
 }
 

@@ -48,7 +48,7 @@ class LibraryCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.primaryColor,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -57,7 +57,7 @@ class LibraryCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.lightGray,
                         fontSize: 14,
                       ),

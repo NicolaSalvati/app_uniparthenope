@@ -5,7 +5,8 @@ import 'package:appuniparthenope/model/studentService/student_course_data.dart';
 import 'package:appuniparthenope/model/studentService/exam_data.dart';
 import 'package:appuniparthenope/provider/auth_provider.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:http/http.dart' as http;
+import 'package:appuniparthenope/core/api_client.dart';
+import 'package:appuniparthenope/core/app_config.dart';
 import 'package:appuniparthenope/model/user_data_login.dart';
 import 'package:provider/provider.dart';
 
@@ -13,7 +14,7 @@ import '../model/studentService/reservation_data.dart';
 import '../provider/exam_provider.dart';
 
 class ApiStudentService {
-  final String baseUrl = "https://api.uniparthenope.it";
+  final String baseUrl = AppConfig.baseUrl;
 
   Future<Map<String, dynamic>> studentTotalExamsStats(
       User student, BuildContext context) async {
@@ -34,7 +35,7 @@ class ApiStudentService {
       final url =
           Uri.parse('$baseUrl/UniparthenopeApp/v1/students/totalExams/$matId');
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
       });
@@ -76,7 +77,7 @@ class ApiStudentService {
         'AVERAGE API start type=$averageType matId=$matId userId=$userId url=$url',
       );
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
       });
@@ -118,7 +119,7 @@ class ApiStudentService {
       final url =
           Uri.parse('$baseUrl/UniparthenopeApp/v2/students/myExams/$matId');
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
       });
@@ -154,7 +155,7 @@ class ApiStudentService {
     final url =
         Uri.parse('$baseUrl/UniparthenopeApp/v1/students/pianoId/$stuId');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("${student.userId}:$password"))}',
     });
@@ -191,18 +192,28 @@ class ApiStudentService {
     String stuId = selectedCareer['stuId'].toString();
     final String password = authProvider.password!;
 
-    final pianoIdMap = await getPianoId(student, context);
-    final pianoId =
-        pianoIdMap['pianoId']?.toString(); // Controlla se il pianoId è null
+    // Senza pianoId il libretto non e' interrogabile: succede con carriere
+    // sospese, ordinamenti chiusi e piani non piu' attivi. In quel caso si
+    // prosegue con libretto vuoto, gli insegnamenti restano recuperabili
+    // dal piano di studi.
+    String? pianoId;
+    try {
+      final pianoIdMap = await getPianoId(student, context);
+      pianoId = pianoIdMap['pianoId']?.toString();
+    } catch (e) {
+      AppLogger.warning('Piano non disponibile per stuId=$stuId', e);
+      return <CourseInfo>[];
+    }
 
     if (pianoId == null) {
-      throw Exception('Il pianoId non è disponibilie');
+      AppLogger.warning('pianoId assente per stuId=$stuId');
+      return <CourseInfo>[];
     }
 
     final url = Uri.parse(
         '$baseUrl/UniparthenopeApp/v1/students/exams/$stuId/$pianoId');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("${student.userId}:$password"))}',
     });
@@ -219,14 +230,10 @@ class ApiStudentService {
 
       for (final course in rawCourses) {
         final nome = course.nome.trim();
-        final codice = course.codice.trim();
-        final hasValidYear = course.annoId > 0;
-        final isValid = course.adId > 0 &&
-            course.adsceId > 0 &&
-            nome.isNotEmpty &&
-            course.cfu > 0 &&
-            codice.isNotEmpty &&
-            hasValidYear;
+        // Requisiti minimi: identificativo e nome. Adsce, CFU, codice e anno
+        // mancano spesso nei piani piu' vecchi e non sono necessari per
+        // richiedere gli appelli.
+        final isValid = course.adId > 0 && nome.isNotEmpty;
 
         if (!isValid) {
           invalidCount++;
@@ -274,8 +281,8 @@ class ApiStudentService {
       );
 
       if (finalCourses.isEmpty) {
-        throw Exception(
-            'Payload corsi inconsistente: tutti i corsi ricevuti sono stati scartati (record incompleti o duplicati non validi).');
+        AppLogger.warning(
+            'Libretto vuoto dopo filtro e deduplica: raw=${rawCourses.length}');
       }
 
       return finalCourses;
@@ -310,7 +317,7 @@ class ApiStudentService {
       final url = Uri.parse(
           '$baseUrl/UniparthenopeApp/v1/students/checkExams/$matId/$adsceId');
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$password"))}',
       });
@@ -354,7 +361,7 @@ class ApiStudentService {
       final url = Uri.parse(
           '$baseUrl/UniparthenopeApp/v1/students/getReservations/$matId');
 
-      final response = await http.get(url, headers: {
+      final response = await ApiClient.get(url, headers: {
         'Authorization':
             'Basic ${base64Encode(utf8.encode("$userId:$userPassword"))}',
       });
@@ -389,7 +396,7 @@ class ApiStudentService {
 
     final url = Uri.parse('$baseUrl/GAUniparthenope/v1/getLectures/$matId');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("${user.userId}:$password"))}',
     });
@@ -439,7 +446,7 @@ class ApiStudentService {
     final url =
         Uri.parse('$baseUrl/UniparthenopeApp/v1/students/taxes/$persId');
 
-    final response = await http.get(url, headers: {
+    final response = await ApiClient.get(url, headers: {
       'Authorization':
           'Basic ${base64Encode(utf8.encode("${student.userId}:$password"))}',
     });

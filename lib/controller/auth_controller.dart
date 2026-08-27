@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:appuniparthenope/service/api_login_service.dart';
 import 'package:appuniparthenope/model/user_data_login.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../screens/student/career_selector_page.dart';
 import '../widget/alert_dialog.dart';
-import '../widget/career_selector_dialog.dart';
 
 class AuthController {
   final ApiService apiService = ApiService();
@@ -67,12 +69,32 @@ class AuthController {
         String? selectedCareerKey;
 
         if (careers.length > 1) {
-          selectedCareerKey = await showCareerSelectionDialog(context, careers);
+          // Se lo studente ha gia' scelto una carriera predefinita nel
+          // Selettore Carriera (toggle verde), quella si apre da sola
+          // all'accesso: non ha senso richiederla di nuovo ogni volta.
+          final prefs = await SharedPreferences.getInstance();
+          final defaultKey =
+              prefs.getString(CareerSelectorPage.defaultCareerPrefKey);
+          final hasDefault = defaultKey != null &&
+              careers.any((c) => buildCareerSelectionKey(c) == defaultKey);
           if (!context.mounted) {
             throw Exception('Context non piu disponibile');
           }
-          if (selectedCareerKey == null) {
-            throw Exception('Carriera non selezionata');
+          if (hasDefault) {
+            AppLogger.info(
+                'AUTH carriera predefinita trovata, selettore saltato: $defaultKey');
+            selectedCareerKey = defaultKey;
+          } else {
+            AppLogger.info(
+                'AUTH selettore carriera aperto (carriere: ${careers.length}, nessuna predefinita)');
+            selectedCareerKey =
+                await showCareerSelectionDialog(context, careers);
+            if (!context.mounted) {
+              throw Exception('Context non piu disponibile');
+            }
+            if (selectedCareerKey == null) {
+              throw Exception('Carriera non selezionata');
+            }
           }
         } else {
           selectedCareerKey = buildCareerSelectionKey(careers[0]);
@@ -165,11 +187,14 @@ class AuthController {
   /// Ritorna l'ID della carriera selezionata.
   Future<String?> showCareerSelectionDialog(
       BuildContext context, List<Map<String, dynamic>> careers) async {
-    return showDialog<String>(
-      context: context,
-      builder: (BuildContext context) {
-        return CustomCareerSelectionDialog(careers: careers);
-      },
+    return Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        settings: const RouteSettings(name: '/careerSelector'),
+        builder: (BuildContext context) => CareerSelectorPage(
+          careers: careers,
+          selectionMode: true,
+        ),
+      ),
     );
   }
 
@@ -190,10 +215,17 @@ class AuthController {
 
   /// Ottiene l'immagine di profilo dello studente.
   /// Ritorna una stringa con il percorso dell'immagine.
-  Future<String> getUserProfileImage(User student, BuildContext context) async {
+  Future<String> getUserProfileImage(
+    User student,
+    BuildContext context, {
+    String? passwordOverride,
+  }) async {
     try {
-      final String profileImage =
-          await apiService.userProfileImage(student, context);
+      final String profileImage = await apiService.userProfileImage(
+        student,
+        context,
+        passwordOverride: passwordOverride,
+      );
 
       return profileImage;
     } catch (e) {

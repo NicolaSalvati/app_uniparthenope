@@ -1,17 +1,61 @@
 import 'package:appuniparthenope/app_localizations.dart';
 import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/model/studentService/exam_data.dart';
+import 'package:appuniparthenope/model/studentService/student_course_data.dart';
+import 'package:appuniparthenope/provider/auth_provider.dart';
+import 'package:appuniparthenope/provider/bottom_nav_bar_provider.dart';
 import 'package:appuniparthenope/provider/exam_provider.dart';
-import 'package:appuniparthenope/widget/ServicesWidget/CareerWidget/total_exam_student_card.dart';
-import 'package:appuniparthenope/widget/ServicesWidget/CareerWidget/single_exam_card.dart';
+import 'package:appuniparthenope/utilityFunctions/student_utils_function.dart';
 import 'package:appuniparthenope/widget/bottom_nav_bar.dart';
-import 'package:appuniparthenope/widget/navbar.dart';
+import 'package:appuniparthenope/widget/student_design.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../provider/auth_provider.dart';
-import '../../provider/bottom_nav_bar_provider.dart';
-import '../../widget/custom_loading_indicator.dart';
+enum CareerState { loading, empty, populated }
 
+/// Stato del libretto in base ai dati ricevuti.
+CareerState checkCareerState({
+  required dynamic totalExamStats,
+  required dynamic aritmeticAverageStats,
+  required dynamic weightedAverageStats,
+  required dynamic allExamInfo,
+}) {
+  if (allExamInfo == null) return CareerState.loading;
+  if (allExamInfo.isEmpty) return CareerState.empty;
+  return CareerState.populated;
+}
+
+/// Riga del libretto ottenuta unendo la lista esami e il piano di studi.
+class VoceLibretto {
+  final String nome;
+  final double cfu;
+  final int anno;
+  final double? voto;
+  final bool lode;
+  final bool idoneita;
+  final String data;
+
+  /// Vero se l'esame e' stato tentato ma non risulta ancora superato
+  /// (esito diverso da 'S' su Esse3): come nella versione precedente, va
+  /// comunque mostrato nel libretto, non nascosto.
+  final bool inCorso;
+
+  const VoceLibretto({
+    required this.nome,
+    required this.cfu,
+    required this.anno,
+    required this.voto,
+    required this.lode,
+    required this.idoneita,
+    required this.data,
+    this.inCorso = false,
+  });
+
+  /// Vero se l'esame risulta superato oppure riconosciuto come idoneita'.
+  bool get sostenuto => voto != null || idoneita;
+}
+
+/// Schermata Libretto: medie, filtro per anno di corso ed elenco degli esami.
 class StudentCarrerPage extends StatefulWidget {
   const StudentCarrerPage({super.key});
 
@@ -20,548 +64,397 @@ class StudentCarrerPage extends StatefulWidget {
 }
 
 class _StudentCarrerPageState extends State<StudentCarrerPage> {
-  static const bool _useModernCareerExperience = true;
-  static const double _careerListBottomSpacing = 20;
+  /// Anno di corso selezionato nei filtri; 0 significa "Tutti".
+  int _annoScelto = 0;
 
   @override
   void initState() {
     super.initState();
-    // Aggiorna l'indice della bottom nav bar dopo il build
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        Provider.of<BottomNavBarProvider>(context, listen: false)
-            .updateIndex(0);
-      }
+      if (!mounted) return;
+      context.read<BottomNavBarProvider>().updateIndex(2);
+      _carica();
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final authenticatedUser =
-        Provider.of<AuthProvider>(context, listen: false).authenticatedUser;
-    final totalExamStats =
-        Provider.of<ExamDataProvider>(context).totalExamStudent;
-    final aritmeticAverageStats =
-        Provider.of<ExamDataProvider>(context).aritmeticAverageStatsStudent;
-    final weightedAverageStats =
-        Provider.of<ExamDataProvider>(context).weightedAverageStatsStudent;
-    final allExamInfo = Provider.of<ExamDataProvider>(context).allExamStudent;
-    final averageLoadWarningKey =
-        Provider.of<ExamDataProvider>(context).averageLoadWarningKey;
-    final resolvedTotalExamStats =
-        _resolveTotalExamStats(totalExamStats, allExamInfo);
-    final resolvedWeightedAverageStats =
-        _resolveAverageStats(weightedAverageStats);
+  /// Carica esami, piano di studi e stato dei singoli corsi.
+  Future<void> _carica() async {
+    final user = context.read<AuthProvider>().authenticatedUser?.user;
+    if (user == null) return;
 
-    // Verifica lo stato della carriera
-    CareerState careerState = checkCareerState(
-      totalExamStats: totalExamStats,
-      aritmeticAverageStats: aritmeticAverageStats,
-      weightedAverageStats: weightedAverageStats,
-      allExamInfo: allExamInfo,
-    );
+    await StudentUtils.fetchDataAndUpdateStats(context, user);
+    if (!mounted) return;
 
-    // In base allo stato, mostra il contenuto corretto
-    switch (careerState) {
-      case CareerState.loading:
-        return Scaffold(
-          appBar:
-              NavbarComponent(role: authenticatedUser!.user.grpDes.toString()),
-          body: Center(
-            child: CustomLoadingIndicator(
-              text: AppLocalizations.of(context).translate('loading_career'),
-              slowText:
-                  AppLocalizations.of(context).translate('loading_career_slow'),
-              myColor: AppColors.primaryColor,
-            ),
-          ),
-          bottomNavigationBar: const BottomNavBarComponent(),
-        );
-      case CareerState.empty:
-        return Scaffold(
-          appBar: const NavbarComponent(),
-          body: Column(
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              const SizedBox(height: 80),
-              Center(
-                child: Card(
-                  margin: const EdgeInsets.symmetric(horizontal: 20),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 5,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.school,
-                          size: 50,
-                          color: Colors.orangeAccent,
-                        ),
-                        const SizedBox(height: 15),
-                        Text(
-                          AppLocalizations.of(context).translate('empty_exam'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.detailsColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          bottomNavigationBar: const BottomNavBarComponent(),
-        );
-      case CareerState.populated:
-        return Scaffold(
-          appBar: const NavbarComponent(),
-          body: _useModernCareerExperience
-              ? _buildModernCareer(
-                  context,
-                  totalExamStats: resolvedTotalExamStats,
-                  weightedAverageStats: resolvedWeightedAverageStats,
-                  allExamInfo: allExamInfo!,
-                  averageLoadWarningKey: averageLoadWarningKey,
-                )
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    if (averageLoadWarningKey != null)
-                      _CareerWarningBanner(
-                        message: AppLocalizations.of(context)
-                            .translate(averageLoadWarningKey),
-                      ),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: TotalExamStudentCard(
-                        mediaTrentesimi:
-                            _formatAverageTrenta(weightedAverageStats),
-                        mediaCentesimi:
-                            _formatAverageCentodieci(weightedAverageStats),
-                        totTrentesimi:
-                            _formatAverageBaseTrenta(weightedAverageStats),
-                        totCentesimi:
-                            _formatAverageBaseCentodieci(weightedAverageStats),
-                        cfuPar: '${resolvedTotalExamStats.cfuPar.toInt()}',
-                        cfuTot: '${resolvedTotalExamStats.cfuTot.toInt()}',
-                        examSuperati: resolvedTotalExamStats.numAdSuperate,
-                        examTotali: resolvedTotalExamStats.totAdSuperate,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: ListView.builder(
-                        physics: const ClampingScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          0,
-                          16,
-                          kBottomNavigationBarHeight +
-                              MediaQuery.viewPaddingOf(context).bottom +
-                              _careerListBottomSpacing,
-                        ),
-                        itemCount: allExamInfo!.length,
-                        itemBuilder: (context, index) {
-                          final singleExam = allExamInfo[index];
-                          Color colorCard = singleExam.status.esito != "S"
-                              ? const Color.fromARGB(255, 159, 158, 158)
-                              : AppColors.primaryColor;
-                          String voteExam = singleExam.status.esito != "S"
-                              ? "??"
-                              : singleExam.status.voto != null
-                                  ? singleExam.status.voto!.toInt().toString()
-                                  : "OK";
-                          bool withHonors = singleExam.status.lode == 1;
-                          return SingleExamCard(
-                            key: UniqueKey(),
-                            index: index + 1,
-                            cfuExam: singleExam.cfu!.toInt().toString(),
-                            titleExam: singleExam.nome.toString(),
-                            dateExam: singleExam.status.data != ""
-                                ? '- ${AppLocalizations.of(context).translate('completed')}: ${singleExam.status.data!.toString().split(" ")[0]}'
-                                : "",
-                            voteExam: voteExam,
-                            colorCard: colorCard,
-                            withHonors: withHonors,
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-          bottomNavigationBar: const BottomNavBarComponent(),
-        );
-    }
+    await StudentUtils.allCourseStudent(context, user);
+    if (!mounted) return;
+
+    final corsi = context.read<ExamDataProvider>().allCourseStudent ?? [];
+    if (corsi.isEmpty) return;
+    await StudentUtils.allStatusCourse(context, user, corsi);
   }
 
-  Widget _buildModernCareer(
-    BuildContext context, {
-    required dynamic totalExamStats,
-    required dynamic weightedAverageStats,
-    required List<dynamic> allExamInfo,
-    required String? averageLoadWarningKey,
-  }) {
-    return Column(
-      children: [
-        if (averageLoadWarningKey != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: _CareerWarningBanner(
-              message:
-                  AppLocalizations.of(context).translate(averageLoadWarningKey),
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
-          child: TotalExamStudentCard(
-            mediaTrentesimi: _formatAverageTrenta(weightedAverageStats),
-            mediaCentesimi: _formatAverageCentodieci(weightedAverageStats),
-            totTrentesimi: _formatAverageBaseTrenta(weightedAverageStats),
-            totCentesimi: _formatAverageBaseCentodieci(weightedAverageStats),
-            cfuPar: '${(totalExamStats.cfuPar as num).toInt()}',
-            cfuTot: '${(totalExamStats.cfuTot as num).toInt()}',
-            examSuperati: totalExamStats.numAdSuperate,
-            examTotali: totalExamStats.totAdSuperate,
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            physics: const ClampingScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              16,
-              0,
-              16,
-              kBottomNavigationBarHeight +
-                  MediaQuery.viewPaddingOf(context).bottom +
-                  _careerListBottomSpacing,
-            ),
-            itemCount: allExamInfo.length,
-            itemBuilder: (context, index) {
-              final singleExam = allExamInfo[index];
-              final isPassed = singleExam.status.esito == "S";
-              final withHonors = singleExam.status.lode == 1;
-              final voteExam = !isPassed
-                  ? "??"
-                  : singleExam.status.voto != null
-                      ? singleExam.status.voto!.toInt().toString()
-                      : "OK";
-              final completedDate = singleExam.status.data != ""
-                  ? singleExam.status.data!.toString().split(" ")[0]
-                  : null;
-
-              return _ModernCareerExamCard(
-                titleExam: singleExam.nome.toString(),
-                cfuExam: singleExam.cfu!.toInt().toString(),
-                voteExam: voteExam,
-                isPassed: isPassed,
-                withHonors: withHonors,
-                completedDate: completedDate,
-              );
-            },
-          ),
-        ),
-      ],
-    );
+  /// Solo la data (dd/MM/yyyy), senza l'orario che l'API restituisce sempre
+  /// a 00:00:00 e che non ha senso mostrare per un esame.
+  String _soloData(String raw) {
+    if (raw.trim().isEmpty) return '';
+    final data = DateTime.tryParse(raw);
+    if (data == null) return raw.split(' ').first;
+    return '${data.day.toString().padLeft(2, '0')}/'
+        '${data.month.toString().padLeft(2, '0')}/${data.year}';
   }
 
-  dynamic _resolveTotalExamStats(
-    dynamic totalExamStats,
-    List<dynamic>? allExamInfo,
+  /// Chiave usata per riconoscere lo stesso insegnamento nelle due sorgenti.
+  String _chiave(String? codice, String? nome) {
+    final c = (codice ?? '').trim();
+    return c.isNotEmpty ? c.toUpperCase() : (nome ?? '').trim().toLowerCase();
+  }
+
+  /// Costruisce il libretto direttamente dalla lista esami
+  /// (`/students/myExams`), come nella versione precedente: OGNI esame
+  /// restituito dall'API viene mostrato, anche quelli non ancora superati
+  /// (esito diverso da 'S', mostrati come "In corso"). Il merge con il
+  /// piano di studi era stato provato per arricchire i dati ma finiva per
+  /// nascondere esami veri: rimosso.
+  List<VoceLibretto> _voci(
+    List<ExamData> esami,
+    List<CourseInfo> corsi,
+    Map<String, StatusCourse> stati,
   ) {
-    if (totalExamStats != null) return totalExamStats;
+    final voci = <String, VoceLibretto>{};
 
-    final exams = allExamInfo ?? const [];
-    final passedExams =
-        exams.where((exam) => exam.status.esito == 'S').toList(growable: false);
-    final completedCfu = passedExams.fold<double>(
-      0,
-      (sum, exam) => sum + ((exam.cfu as num?)?.toDouble() ?? 0),
-    );
-    final totalCfu = exams.fold<double>(
-      0,
-      (sum, exam) => sum + ((exam.cfu as num?)?.toDouble() ?? 0),
-    );
+    for (final e in esami) {
+      final esito = (e.status.esito ?? '').toUpperCase();
+      final superato = esito == 'S';
+      final chiave = _chiave(e.codice, e.nome);
 
-    return _CareerSummaryData(
-      totAdSuperate: exams.length,
-      numAdSuperate: passedExams.length,
-      cfuPar: completedCfu,
-      cfuTot: totalCfu,
-    );
+      // L'API restituisce piu' tentativi per lo stesso insegnamento (appelli
+      // falliti/ritirati prima di quello superato): se un tentativo gia'
+      // superato viene seguito da uno non superato, non va sovrascritto,
+      // altrimenti l'esame sparisce da "superati" e finisce in "da
+      // sostenere" pur essendo gia' stato dato (bug segnalato: 11 esami
+      // fatti ma solo 7 risultavano superati).
+      final esistente = voci[chiave];
+      if (esistente != null && esistente.sostenuto && !superato) continue;
+
+      voci[chiave] = VoceLibretto(
+        nome: e.nome ?? AppLocalizations.of(context).translate('exam_fallback'),
+        cfu: (e.cfu ?? 0).toDouble(),
+        anno: e.annoId ?? 1,
+        voto: superato ? e.status.voto : null,
+        lode: superato && (e.status.lode ?? 0) >= 1,
+        idoneita: superato && e.status.voto == null,
+        data: e.status.data ?? '',
+        inCorso: !superato,
+      );
+    }
+
+    // Ordine: sostenuti prima di quelli in corso; a parita' di stato, data
+    // crescente (il primo esame dato in cima, come si legge un libretto vero
+    // via via che si va avanti negli anni). Chi non ha una data valida
+    // (rara, dato mancante dall'API) scivola in fondo al proprio gruppo
+    // invece di alterare l'ordine di chi ce l'ha.
+    final lista = voci.values.toList()
+      ..sort((a, b) {
+        if (a.sostenuto != b.sostenuto) return a.sostenuto ? -1 : 1;
+        final dataA = parseStudentDate(a.data);
+        final dataB = parseStudentDate(b.data);
+        if (dataA == null && dataB == null) {
+          return a.nome.toLowerCase().compareTo(b.nome.toLowerCase());
+        }
+        if (dataA == null) return 1;
+        if (dataB == null) return -1;
+        return dataA.compareTo(dataB);
+      });
+    return lista;
   }
-
-  dynamic _resolveAverageStats(dynamic weightedAverageStats) {
-    return weightedAverageStats;
-  }
-
-  String _formatAverageTrenta(dynamic weightedAverageStats) {
-    if (weightedAverageStats == null) return '--';
-    return (weightedAverageStats.trenta as num).toStringAsFixed(1);
-  }
-
-  String _formatAverageCentodieci(dynamic weightedAverageStats) {
-    if (weightedAverageStats == null) return '--';
-    return (weightedAverageStats.centodieci as num).toStringAsFixed(1);
-  }
-
-  String _formatAverageBaseTrenta(dynamic weightedAverageStats) {
-    if (weightedAverageStats == null) return '30';
-    return weightedAverageStats.baseTrenta.toString();
-  }
-
-  String _formatAverageBaseCentodieci(dynamic weightedAverageStats) {
-    if (weightedAverageStats == null) return '110';
-    return weightedAverageStats.baseCentodieci.toString();
-  }
-}
-
-enum CareerState { loading, empty, populated }
-
-CareerState checkCareerState({
-  required dynamic totalExamStats,
-  required dynamic aritmeticAverageStats,
-  required dynamic weightedAverageStats,
-  required dynamic allExamInfo,
-}) {
-  if (allExamInfo == null) {
-    return CareerState.loading;
-  }
-
-  if (allExamInfo.isEmpty) {
-    return CareerState.empty;
-  }
-
-  return CareerState.populated;
-}
-
-class _CareerSummaryData {
-  final int totAdSuperate;
-  final int numAdSuperate;
-  final double cfuPar;
-  final double cfuTot;
-
-  const _CareerSummaryData({
-    required this.totAdSuperate,
-    required this.numAdSuperate,
-    required this.cfuPar,
-    required this.cfuTot,
-  });
-}
-
-class _CareerWarningBanner extends StatelessWidget {
-  final String message;
-
-  const _CareerWarningBanner({required this.message});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF7E8),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF3C46D)),
-      ),
-      child: Row(
+    final provider = context.watch<ExamDataProvider>();
+    final auth = context.watch<AuthProvider>();
+    final esami = provider.allExamStudent;
+    final stats = provider.totalExamStudent;
+    final avg = provider.weightedAverageStatsStudent;
+    final career = auth.selectedCareer ?? const <String, dynamic>{};
+
+    final tutte = _voci(
+      esami ?? <ExamData>[],
+      provider.allCourseStudent ?? <CourseInfo>[],
+      provider.statusCoursesMap ?? <String, StatusCourse>{},
+    );
+
+    // Gli anni dei filtri nascono dai dati e, se le API indicano una durata
+    // maggiore, la sequenza viene completata (1, 2, 3, 4, 5).
+    final dettaglio = career['dettaglioTratto'];
+    final durata = dettaglio is Map
+        ? int.tryParse((dettaglio['durataAnni'] ?? '').toString()) ?? 0
+        : 0;
+    final anniDati = tutte.map((v) => v.anno).where((a) => a > 0).toSet();
+    final annoMassimo = [
+      anniDati.isEmpty ? 0 : anniDati.reduce((a, b) => a > b ? a : b),
+      durata,
+    ].reduce((a, b) => a > b ? a : b);
+    final anni = [for (var a = 1; a <= annoMassimo; a++) a];
+
+    final mostrate = _annoScelto == 0
+        ? tutte
+        : tutte.where((v) => v.anno == _annoScelto).toList();
+    // Le idoneita' (convalide/riconoscimenti, badge "OK") sono una sezione
+    // a parte: non sono esami con un voto, mescolarle confondeva la lista.
+    final mostrateEsami = mostrate.where((v) => !v.idoneita).toList();
+    final mostrateConvalide = mostrate.where((v) => v.idoneita).toList();
+
+    final sostenute = tutte.where((v) => v.sostenuto).length;
+    final cfuPar = (stats?.cfuPar ?? 0).toDouble();
+    // Fix: se i CFU ottenuti superano il totale dichiarato (dati Esse3 non
+    // ancora aggiornati), il totale sale ad allinearsi — stessa correzione
+    // della home, altrimenti si vede una frazione senza senso.
+    final cfuTotGrezzo = (stats?.cfuTot ?? 0).toDouble();
+    final cfuTot = cfuPar > cfuTotGrezzo ? cfuPar : cfuTotGrezzo;
+    final pct = cfuTot > 0 ? (cfuPar / cfuTot).clamp(0.0, 1.0).toDouble() : 0.0;
+
+    return StudentFrame(
+      bottomNavigationBar: const BottomNavBarComponent(),
+      // Header fisso e solo il resto scorre sotto: stesso schema della Home,
+      // altrimenti l'header scompare scrollando e il contenuto ci finisce
+      // sopra.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.info_outline,
-            color: Color(0xFF9A6700),
-            size: 18,
+          StudentHero(
+            eyebrow: (career['cdsDes'] ??
+                    AppLocalizations.of(context)
+                        .translate('academic_path_title'))
+                .toString(),
+            title: AppLocalizations.of(context).translate('nav_transcript'),
+            bottomSpace: 32,
+            // Stesso blu piatto della home (kStudentBlue), non il gradiente
+            // di default: le altre schermate studente devono avere lo
+            // stesso azzurro, non uno leggermente diverso a testa.
+            background: kStudentBlue,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: Color(0xFF7A5100),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModernCareerExamCard extends StatelessWidget {
-  final String titleExam;
-  final String cfuExam;
-  final String voteExam;
-  final bool isPassed;
-  final bool withHonors;
-  final String? completedDate;
-
-  const _ModernCareerExamCard({
-    required this.titleExam,
-    required this.cfuExam,
-    required this.voteExam,
-    required this.isPassed,
-    required this.withHonors,
-    required this.completedDate,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final statusColor = isPassed ? AppColors.primaryColor : AppColors.lightGray;
-    final accentColor = !isPassed
-        ? AppColors.lightGray
-        : withHonors
-            ? AppColors.successColor
-            : AppColors.detailsColor;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: statusColor.withValues(alpha: 0.12)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryDarkColor.withValues(alpha: 0.07),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // Fisso insieme all'header, come il dock della Home.
+          StudentDock(
+            padding: const EdgeInsets.all(18),
+            child: Row(
               children: [
-                Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Center(
-                    child: Text(
-                      withHonors ? '30L' : voteExam,
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
+                StudentRing(
+                  percent: pct,
+                  value: cfuPar.toInt().toString(),
+                  suffix: '/${cfuTot.toInt()}',
+                  label: AppLocalizations.of(context).translate('cfu_label'),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 18),
                 Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        titleExam.split(' CFU').first,
-                        style: const TextStyle(
-                          color: AppColors.primaryDarkColor,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _CareerMetaChip(
-                            icon: Icons.workspace_premium_outlined,
-                            text: '$cfuExam CFU',
-                          ),
-                          _CareerMetaChip(
-                            icon: isPassed
-                                ? Icons.check_circle_outline_rounded
-                                : Icons.hourglass_bottom_rounded,
-                            text: !isPassed
-                                ? AppLocalizations.of(context)
-                                    .translate('exam_pending_state')
-                                : withHonors
-                                    ? AppLocalizations.of(context)
-                                        .translate('exam_honors_state')
-                                    : AppLocalizations.of(context)
-                                        .translate('exam_passed_state'),
-                          ),
-                        ],
+                      StudentKv(
+                          AppLocalizations.of(context)
+                              .translate('weighted_average_label'),
+                          avg == null
+                              ? '\u2014'
+                              : avg.trenta
+                                  .toStringAsFixed(2)
+                                  .replaceAll('.', ','),
+                          suffix: '/30'),
+                      StudentKv(
+                          AppLocalizations.of(context)
+                              .translate('estimated_grade_label'),
+                          avg == null
+                              ? '\u2014'
+                              : avg.centodieci.toStringAsFixed(0),
+                          suffix: '/110'),
+                      StudentKv(
+                        AppLocalizations.of(context)
+                            .translate('exams_taken_label'),
+                        '$sostenute',
+                        suffix: '/${tutte.length}',
+                        divider: false,
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            if (completedDate != null && completedDate!.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: (isPassed
-                          ? AppColors.successColor
-                          : AppColors.primaryColor)
-                      .withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  '${AppLocalizations.of(context).translate('completed')}: $completedDate',
-                  style: TextStyle(
-                    color: isPassed
-                        ? AppColors.successColor
-                        : AppColors.primaryDarkColor,
-                    fontWeight: FontWeight.w700,
+          ),
+          // Tab anno fissi insieme al dock: solo l'elenco sotto scorre.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: StudentTabs(
+              items: [
+                for (final a in anni)
+                  '$a${AppLocalizations.of(context).translate('year_ordinal_suffix')}',
+                AppLocalizations.of(context).translate('all_years_label'),
+              ],
+              selected: _annoScelto == 0 ? anni.length : _annoScelto - 1,
+              onChanged: (i) =>
+                  setState(() => _annoScelto = i == anni.length ? 0 : i + 1),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 130),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (esami == null)
+                          const SizedBox(height: 280, child: StudentLoading())
+                        else if (mostrate.isEmpty)
+                          StudentEmpty(AppLocalizations.of(context)
+                              .translate('no_exams_this_year'))
+                        else ...[
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: mostrateEsami.map(_rigaCard).toList(),
+                          ),
+                          // Le idoneita' (voto "OK") sono convalide, non
+                          // esami veri e propri: stanno a parte, sotto la
+                          // propria intestazione, invece di mescolarsi nella
+                          // stessa lista.
+                          if (mostrateConvalide.isNotEmpty) ...[
+                            SizedBox(height: mostrateEsami.isEmpty ? 0 : 22),
+                            _intestazioneSezione(AppLocalizations.of(context)
+                                .translate('convalide_section_label',
+                                    fallback: 'Convalide')),
+                            const SizedBox(height: 10),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children:
+                                  mostrateConvalide.map(_rigaCard).toList(),
+                            ),
+                          ],
+                        ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
-}
 
-class _CareerMetaChip extends StatelessWidget {
-  final IconData icon;
-  final String text;
+  /// Intestazione di sezione: testo maiuscolo grigio + linea orizzontale.
+  Widget _intestazioneSezione(String titolo) => Row(
+        children: [
+          Text(
+            titolo.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10.5,
+              letterSpacing: 1.4,
+              fontWeight: FontWeight.w800,
+              color: AppColors.inkFaint,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Divider(height: 1, thickness: 1, color: AppColors.lineColor),
+          ),
+        ],
+      );
 
-  const _CareerMetaChip({
-    required this.icon,
-    required this.text,
-  });
+  /// Card dell'esame: badge del voto, insegnamento, data ed esito, CFU.
+  ///
+  /// Ogni esame e' una card isolata (bordo + raggio + margine), non piu' una
+  /// riga separata da un divisorio dentro un'unica lista: cosi' l'esame con
+  /// lode puo' distinguersi con un trattamento cromatico dedicato invece di
+  /// perdersi identico agli altri.
+  Widget _rigaCard(VoceLibretto v) {
+    // Tutti gli esami sono mostrati, sostenuti o no: quando l'API non
+    // restituisce il voto (idoneita') compare "\u2013", quando l'esame non
+    // e' ancora superato compare il badge "In corso".
+    // Come nella versione precedente: le idoneita' mostrano "OK" nella
+    // casella del voto, non un trattino generico.
+    final Widget badge = v.inCorso
+        ? StudentBadge('\u2013',
+            background: AppColors.primaryPaleColor,
+            foreground: AppColors.primaryDarkColor,
+            dashed: true,
+            fontSize: 15)
+        : v.lode
+            // "30L" con un verde più scuro di quello dei "30" semplici: la
+            // lode si distingue solo qui, non con un trattamento diverso
+            // dell'intera card (tutte le card restano uguali tra loro).
+            ? StudentBadge('${(v.voto ?? 30).toInt()}L',
+                background: kLodeGreen, fontSize: 11)
+            : v.voto != null
+                ? StudentBadge.grade(v.voto)
+                : StudentBadge(AppLocalizations.of(context).translate('ok'),
+                    background: AppColors.primaryPaleColor,
+                    foreground: AppColors.primaryDarkColor,
+                    fontSize: 12);
 
-  @override
-  Widget build(BuildContext context) {
+    final String data = _soloData(v.data);
+    final String esito = v.voto != null
+        ? (v.lode
+            ? AppLocalizations.of(context)
+                .translate('with_honors_label', fallback: 'Con lode')
+            : AppLocalizations.of(context).translate('exam_passed_state'))
+        : v.idoneita
+            ? AppLocalizations.of(context)
+                .translate('suitability_label', fallback: 'Idoneit\u00e0')
+            : AppLocalizations.of(context).translate('exam_passed_state');
+    final String sottotitolo = v.inCorso
+        ? AppLocalizations.of(context).translate('exam_pending_state')
+        : (data.isEmpty ? esito : '$data \u00b7 $esito');
+
+    // Tutte le card sono uguali tra loro: la lode si legge solo dal badge
+    // (verde più scuro + "L"), non da un bordo/sfondo diverso della card.
+    final Color testoSecondario = AppColors.inkSoft;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: AppColors.primaryColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.canvasColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.lineColor),
+        boxShadow: studentShadowSm,
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: AppColors.primaryColor, size: 15),
-          const SizedBox(width: 6),
+          badge,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  v.nome,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkColor,
+                  ),
+                ),
+                if (sottotitolo.trim().isNotEmpty)
+                  Text(
+                    sottotitolo.trim(),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: testoSecondario,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
           Text(
-            text,
-            style: const TextStyle(
-              color: AppColors.primaryDarkColor,
+            '${v.cfu.toInt()} ${AppLocalizations.of(context).translate('cfu_label')}',
+            style: TextStyle(
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              fontSize: 12,
+              color: testoSecondario,
             ),
           ),
         ],

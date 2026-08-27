@@ -55,7 +55,7 @@ class _FeesStudentState extends State<FeesStudent>
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.only(top: 14),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: AppColors.blueGradient,
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(32),
@@ -364,7 +364,7 @@ class _EmptyFeesState extends StatelessWidget {
               Text(
                 text,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: AppColors.primaryDarkColor,

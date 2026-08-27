@@ -70,6 +70,9 @@ class _EventsTeachersPageState extends State<EventsTeachersPage> {
     }).toList();
 
     return Scaffold(
+      // Il contenuto passa dietro la barra di vetro: senza questo la
+      // rifrazione non avrebbe nulla da piegare.
+      extendBody: true,
       appBar: NavbarComponent(
         role: authenticatedUser!.user.grpDes.toString(),
       ),
@@ -80,13 +83,13 @@ class _EventsTeachersPageState extends State<EventsTeachersPage> {
           Center(
             child: Text(
               AppLocalizations.of(context).translate('events_label'),
-              style: const TextStyle(
+              style: TextStyle(
                   color: AppColors.primaryColor,
                   fontSize: 25,
                   fontWeight: FontWeight.bold),
             ),
           ),
-          const Center(
+          Center(
             child: Divider(
               color: AppColors.primaryColor,
               height: 10,
@@ -112,8 +115,8 @@ class _EventsTeachersPageState extends State<EventsTeachersPage> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '${AppLocalizations.of(context).translate('find_string')} ${filteredEvents.length} ${AppLocalizations.of(context).translate('find_string2')}',
-                  style: const TextStyle(
-                    color: Colors.grey,
+                  style: TextStyle(
+                    color: AppColors.inkSoft,
                     fontSize: 12,
                   ),
                 ),
@@ -154,7 +157,7 @@ class _EventsTeachersPageState extends State<EventsTeachersPage> {
                         child: Text(
                           AppLocalizations.of(context)
                               .translate('no_events_found'),
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: AppColors.primaryColor,
                               fontSize: 18,
                               fontWeight: FontWeight.bold),

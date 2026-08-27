@@ -7,10 +7,34 @@ import 'package:appuniparthenope/provider/professor_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'student_utils_function.dart';
+
 /// Classe di utility per le operazioni legate ai professori.
 class ProfessorUtils {
+  /// Precarico della Home docente, eseguito mentre e' ancora a video l'unica
+  /// schermata di caricamento del login: sessione, insegnamenti e aule di
+  /// oggi. Cosi' anche il docente vede una sola attesa e la Home si apre
+  /// gia' popolata invece di riempirsi sotto i suoi occhi.
+  static Future<void> precaricaHomeDocente(BuildContext context) async {
+    final docente = Provider.of<AuthProvider>(context, listen: false)
+        .authenticatedUser
+        ?.user;
+    if (docente == null) return;
+
+    await Future.wait<void>([
+      professorSession(context, docente),
+      allCourseProfessor(context, docente),
+      StudentUtils.allRooms(context),
+    ]);
+  }
+
   /// Ottiene tutti i corsi di un professore.
-  static Future<void> allCourseProfessor(
+  ///
+  /// Restituisce `true` se il caricamento e' andato a buon fine, `false` se
+  /// la richiesta e' fallita: prima veniva solo inghiottita in silenzio, cosi'
+  /// la UI non poteva distinguere "nessun corso" da "richiesta fallita" (in
+  /// entrambi i casi il dato restava null/vuoto per sempre).
+  static Future<bool> allCourseProfessor(
       BuildContext context, User authenticatedUser) async {
     final ProfessorController totalCourseController = ProfessorController();
     final courseDataProvider =
@@ -19,19 +43,38 @@ class ProfessorUtils {
       // Ottiene la sessione del professore per l'anno accademico corrente.
       final professorSession = await totalCourseController.professorSession(
           authenticatedUser, context);
-      if (!context.mounted) return;
+      if (!context.mounted) return false;
 
       // Ottiene l'ID dell'anno accademico dalla sessione del professore.
       final aaId = professorSession.aaId;
+      if (aaId == null) return false;
 
       // Ottiene tutti i corsi del professore usando l'ID dell'anno accademico.
-      final allCourseProfessor = await totalCourseController
-          .fetchAllCourseProfessor(authenticatedUser, aaId!, context);
+      var allCourseProfessor = await totalCourseController
+          .fetchAllCourseProfessor(authenticatedUser, aaId, context);
 
-      // Aggiorna il provider con i corsi del professore.
-      courseDataProvider.setAllCoursesProfessor(allCourseProfessor);
+      // getSession restituisce l'anno accademico "corrente" di calendario
+      // (es. 2026), ma a inizio anno la didattica non e' ancora caricata li':
+      // gli insegnamenti risultano ancora sotto l'anno precedente (es. 2025),
+      // quello dell'ultimo semestre effettivamente insegnato. Senza questo
+      // fallback il docente vede "nessun insegnamento" per mesi, finche'
+      // l'ateneo non pubblica la nuova didattica.
+      final aaIdNumerico = int.tryParse(aaId);
+      var aaIdEffettivo = aaId;
+      if (allCourseProfessor.isEmpty && aaIdNumerico != null) {
+        if (!context.mounted) return false;
+        aaIdEffettivo = (aaIdNumerico - 1).toString();
+        allCourseProfessor = await totalCourseController.fetchAllCourseProfessor(
+            authenticatedUser, aaIdEffettivo, context);
+      }
+
+      // Aggiorna il provider con i corsi del professore e l'aaId con cui
+      // sono stati effettivamente caricati (vedi ProfessorDataProvider.coursesAaId).
+      courseDataProvider.setAllCoursesProfessor(allCourseProfessor,
+          aaId: aaIdEffettivo);
+      return true;
     } catch (_) {
-      return;
+      return false;
     }
   }
 

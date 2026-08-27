@@ -1,6 +1,7 @@
 import 'package:appuniparthenope/main.dart';
 import 'package:appuniparthenope/provider/professor_provider.dart';
 import 'package:appuniparthenope/widget/custom_loading_indicator.dart';
+import 'package:appuniparthenope/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,9 +35,9 @@ class StudentsOverlay extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 10),
-              const Center(
+              Center(
                 child: Text(
-                  'Prenotati',
+                  AppLocalizations.of(context).translate('reservation_number'),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -45,17 +46,19 @@ class StudentsOverlay extends StatelessWidget {
                 ),
               ),
               if (students == null) ...[
-                const Expanded(
+                Expanded(
                   child: CustomLoadingIndicator(
-                    text: 'Caricamento lista studenti...',
+                    text: AppLocalizations.of(context)
+                        .translate('loading_student_list'),
                     myColor: AppColors.detailsColor,
                   ),
                 ),
               ] else if (students.isEmpty) ...[
                 const SizedBox(height: 20),
-                const Center(
+                Center(
                   child: Text(
-                    'Non ci sono prenotati per questo esame',
+                    AppLocalizations.of(context)
+                        .translate('no_students_booked_exam'),
                     style:
                         TextStyle(color: AppColors.primaryColor, fontSize: 14),
                     textAlign: TextAlign.center,
@@ -64,8 +67,8 @@ class StudentsOverlay extends StatelessWidget {
               ] else ...[
                 Center(
                   child: Text(
-                    'Numero di prenotati ${students.length}',
-                    style: const TextStyle(
+                    '${AppLocalizations.of(context).translate('number_of_reservations_prefix')} ${students.length}',
+                    style: TextStyle(
                         color: AppColors.lightGray, fontSize: 12),
                   ),
                 ),
@@ -82,8 +85,9 @@ class StudentsOverlay extends StatelessWidget {
                           children: [
                             Text.rich(
                               TextSpan(
-                                text: 'Studente: ',
-                                style: const TextStyle(
+                                text:
+                                    '${AppLocalizations.of(context).translate('student_role')}: ',
+                                style: TextStyle(
                                   fontSize: 14,
                                   color: AppColors.lightGray,
                                 ),
@@ -91,7 +95,7 @@ class StudentsOverlay extends StatelessWidget {
                                   TextSpan(
                                     text:
                                         '${toCamelCase(student.nomeStudente)} ${toCamelCase(student.cognomeStudente)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       color: AppColors.primaryColor,
                                       fontWeight: FontWeight.bold,
@@ -104,15 +108,16 @@ class StudentsOverlay extends StatelessWidget {
                             ),
                             Text.rich(
                               TextSpan(
-                                text: 'Matricola: ',
-                                style: const TextStyle(
+                                text:
+                                    '${AppLocalizations.of(context).translate('student_id_label')}: ',
+                                style: TextStyle(
                                   fontSize: 14,
                                   color: AppColors.lightGray,
                                 ),
                                 children: [
                                   TextSpan(
                                     text: student.matricola,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       color: AppColors.detailsColor,
                                       fontWeight: FontWeight.bold,
@@ -140,8 +145,8 @@ class StudentsOverlay extends StatelessWidget {
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: const Text(
-                    'Chiudi',
+                  child: Text(
+                    AppLocalizations.of(context).translate('close'),
                     style: TextStyle(
                       color: AppColors.primaryColor,
                     ),

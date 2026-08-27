@@ -28,7 +28,7 @@ class SessionsAvailableProfessorCourses extends StatelessWidget {
             Center(
               child: Text(
                 AppLocalizations.of(context).translate('exams_prof_label'),
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.primaryColor,
                   fontSize: 25,
                   fontWeight: FontWeight.bold,
@@ -42,14 +42,14 @@ class SessionsAvailableProfessorCourses extends StatelessWidget {
                   toCamelCase(checkCourses[0].esame!.split(' CFU')[0])
                       .toString(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.detailsColor,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-              const Divider(
+              Divider(
                 color: AppColors.primaryColor,
                 indent: 50,
                 endIndent: 50,
@@ -72,7 +72,7 @@ class SessionsAvailableProfessorCourses extends StatelessWidget {
               Center(
                 child: Text(
                   AppLocalizations.of(context).translate('no_exams_prof'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.primaryColor,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,

@@ -4,8 +4,8 @@ import 'dart:math';
 class ImageLogic {
   final List<String> universityImages = [
     'assets/university/uni_monte.jpg',
-    'assets/university/uni_cdn.png',
-    'assets/university/uni_centrale.png',
+    'assets/university/uni_cdn.jpg',
+    'assets/university/uni_centrale.jpg',
     'assets/university/uni_medina.jpeg',
     'assets/university/uni_nola.jpeg',
     'assets/university/uni_villadoria.jpeg',

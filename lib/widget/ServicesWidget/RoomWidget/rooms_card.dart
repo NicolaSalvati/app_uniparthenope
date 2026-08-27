@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:appuniparthenope/widget/ServicesWidget/EventWidget/seat_availability.dart';
 import 'package:appuniparthenope/main.dart';
+import 'package:appuniparthenope/app_localizations.dart';
 
 class RoomsCard extends StatelessWidget {
   final String title;
@@ -59,9 +60,10 @@ class RoomsCard extends StatelessWidget {
             Text.rich(
               TextSpan(
                 children: [
-                  const TextSpan(
-                    text: '\u2022 Aula: ',
-                    style: TextStyle(
+                  TextSpan(
+                    text:
+                        '\u2022 ${AppLocalizations.of(context).translate('reservation_room')}: ',
+                    style: const TextStyle(
                       fontSize: 14,
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -69,7 +71,7 @@ class RoomsCard extends StatelessWidget {
                   ),
                   TextSpan(
                     text: '$aula ($descrizioneAula)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.detailsColor,
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -91,7 +93,7 @@ class RoomsCard extends StatelessWidget {
                   ),
                   TextSpan(
                     text: profValue,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.detailsColor,
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -107,9 +109,10 @@ class RoomsCard extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
-                        text: '\u2022 Inizio: ',
-                        style: TextStyle(
+                      TextSpan(
+                        text:
+                            '\u2022 ${AppLocalizations.of(context).translate('room_start_label')}: ',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -117,7 +120,7 @@ class RoomsCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: dateI,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.detailsColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -128,9 +131,10 @@ class RoomsCard extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
-                        text: '\u2022 Ora: ',
-                        style: TextStyle(
+                      TextSpan(
+                        text:
+                            '\u2022 ${AppLocalizations.of(context).translate('time_colum')}: ',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -138,7 +142,7 @@ class RoomsCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: timeI,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.detailsColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -154,9 +158,10 @@ class RoomsCard extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
-                        text: '\u2022 Fine: ',
-                        style: TextStyle(
+                      TextSpan(
+                        text:
+                            '\u2022 ${AppLocalizations.of(context).translate('room_end_label')}: ',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -164,7 +169,7 @@ class RoomsCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: dateF,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.detailsColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -175,9 +180,10 @@ class RoomsCard extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
-                        text: '\u2022 Ora: ',
-                        style: TextStyle(
+                      TextSpan(
+                        text:
+                            '\u2022 ${AppLocalizations.of(context).translate('time_colum')}: ',
+                        style: const TextStyle(
                           fontSize: 14,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -185,7 +191,7 @@ class RoomsCard extends StatelessWidget {
                       ),
                       TextSpan(
                         text: timeF,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.detailsColor,
                           fontWeight: FontWeight.bold,
                         ),
@@ -199,9 +205,9 @@ class RoomsCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                const Text(
-                  'Posti:',
-                  style: TextStyle(
+                Text(
+                  '${AppLocalizations.of(context).translate('room_seats_label')}:',
+                  style: const TextStyle(
                     fontSize: 14,
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
